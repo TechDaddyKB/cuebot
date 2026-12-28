@@ -20,6 +20,9 @@ internal sealed class OverlayStepPlan
 
     public static bool Temporary(SourceFields item) => item.Choice("Type")?.Number is 0 or 1 or 2 or 3 or 7;
 
+    /// <summary>A step that starts the end credits. One that adds a line to them names a section too.</summary>
+    public static bool Plays(SourceFields step) => step.Id("EndCreditsID") is not null && step.Id("EndCreditsSectionID") is null;
+
     public static OverlayStepPlan For(SourceFields step, IReadOnlyList<SourceWidget> widgets, IReadOnlyList<SourceOverlayPage> pages)
     {
         var plan = new OverlayStepPlan();
@@ -28,6 +31,17 @@ internal sealed class OverlayStepPlan
             var found = widgets.Where(w => w.Id.Section == SourceSection.Widgets && w.OwnId == wheel).Take(2).ToArray();
             if (found.Length != 1 || WidgetPlan.For(found[0]).PrizeWheel is null)
                 plan.Block("This spin has no single matching wheel. Choose a wheel in Cuebot.");
+            else
+            {
+                plan.Widget = found[0];
+                plan.Page = found[0].PageId ?? Guid.Empty;
+            }
+        }
+        else if (Plays(step))
+        {
+            var found = widgets.Where(w => w.Id.Section == SourceSection.Widgets && w.OwnId == step.Id("EndCreditsID")).Take(2).ToArray();
+            if (found.Length != 1 || WidgetPlan.For(found[0]).Target != "credits")
+                plan.Block("This step has no single matching credits roll. Choose one in Cuebot.");
             else
             {
                 plan.Widget = found[0];

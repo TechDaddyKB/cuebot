@@ -29,6 +29,9 @@ public enum ProfileImportStatus
 
     /// <summary>It waits in Cuebot, with everything that belongs to it (<see cref="ImportedViewers.Waiting"/>).</summary>
     Waiting,
+
+    /// <summary>Other items bring it over with them, so it has no place of its own; <see cref="ProfileImportItem.Why"/> says how.</summary>
+    Inside,
 }
 
 /// <summary>One item of the source and what an import does with it.</summary>

@@ -69,15 +69,15 @@ internal sealed class WebServiceSteps() : ServiceStep("IFTTTActionModel", "Strea
         var port = context.Settings.Integer("SAMMIPortNumber") is > 0 and <= 65535 and var saved ? saved : SammiPort;
         SubActionDefinition Send(JsonObject message) => context.Make("core.httpRequest", ("method", "POST"),
             ("url", $"http://localhost:{Commands.ChatArgs.Invariant((int)port)}/api"), ("body", context.Text(message.ToJsonString(Plain))), ("contentType", "application/json"));
-        var button = f.Text("ButtonID") ?? "";
+        string Button() => f.Text("ButtonID") ?? "";
         switch (mode)
         {
             case 0:
                 var steps = f.Map("ButtonVariables").Select(v =>
-                    Send(new() { ["request"] = "setVariable", ["name"] = v.Key, ["value"] = v.Value.Text ?? "", ["buttonID"] = button })).ToList();
-                steps.Add(Send(new() { ["request"] = "triggerButton", ["buttonID"] = button }));
+                    Send(new() { ["request"] = "setVariable", ["name"] = v.Key, ["value"] = v.Value.Text ?? "", ["buttonID"] = Button() })).ToList();
+                steps.Add(Send(new() { ["request"] = "triggerButton", ["buttonID"] = Button() }));
                 return steps;
-            case 1: return [Send(new() { ["request"] = "releaseButton", ["buttonID"] = button })];
+            case 1: return [Send(new() { ["request"] = "releaseButton", ["buttonID"] = Button() })];
             case 2: return [Send(new() { ["request"] = "setVariable", ["name"] = f.Text("GlobalVariableName") ?? "", ["value"] = f.Text("GlobalVariableValue") ?? "" })];
             default: return null;
         }
@@ -113,8 +113,7 @@ internal sealed class WebServiceSteps() : ServiceStep("IFTTTActionModel", "Strea
         if (vertical && mode != 3)
             foreach (var (name, key) in new[] { ("Width", "width"), ("Height", "height") })
                 if (f.Integer(name) is > 0 and var size) data[key] = size;
-        var value = f.Text("Value") ?? "";
-        if (field is not null && (value.Length > 0 || field != "filename")) data[field] = value;
+        if (field is not null && f.Text("Value") is var value && (value?.Length > 0 || field != "filename")) data[field] = value ?? "";
         return [context.Make("obs.callVendorRequest", ("vendor", vertical ? "aitum-vertical-canvas" : "aitum-multistream"), ("requestType", request),
             ("requestData", context.Text(data.ToJsonString(Plain))))];
     }

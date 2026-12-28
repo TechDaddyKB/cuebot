@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Cuebot.Core.Actions;
+using Cuebot.Core.BuiltIn;
 using Cuebot.Core.Overlays;
 using Cuebot.Core.Overlays.Widgets;
 using Cuebot.Core.Transfer.Profile.Reports;
@@ -66,6 +67,46 @@ public sealed class OverlayStepImportTests
             {
                 ["$type"] = $"Overlay{kind}V3Model", ["ID"] = id, ["OverlayEndpointID"] = Page,
                 ["Type"] = type, [type == 4 ? "HTML" : "Text"] = "Hello",
+            },
+        };
+    }
+
+    [Fact]
+    public async Task Playing_the_end_credits_hides_and_shows_their_layer_and_a_line_of_text_stays_a_note()
+    {
+        await using var w = new ImportWorld();
+        w.Source.Json["OverlayEndpointsV3"] = new JsonArray(new JsonObject { ["ID"] = Page, ["Name"] = "Main" });
+        w.Source.Json["OverlayWidgetsV3"] = new JsonArray(Widget(Title, "Text", 0), Widget(Code, "EndCredits", 13));
+        w.AddChat("roll", "roll", [Step("OverlayActionModel", 5, new() { ["EndCreditsID"] = Code })]);
+        w.AddChat("line", "line", [Step("OverlayActionModel", 5, new() { ["EndCreditsID"] = Code, ["EndCreditsSectionID"] = Page, ["EndCreditsItemText"] = "Thanks" })]);
+        foreach (var (name, id) in new[] { ("other", Title), ("gone", Page) })
+            w.AddChat(name, name, [Step("OverlayActionModel", 5, new() { ["EndCreditsID"] = id })]);
+        var result = await w.ImportAsync();
+
+        var overlay = Assert.Single(w.Host.Get<OverlayStore>().All());
+        var credits = overlay.Layers.Single(l => l.Type == "custom");
+        var action = w.Host.Action("roll");
+        Assert.True(StepApproval.IsLocked(action));
+        var steps = Assert.Single(action.SubActions).Branches[GroupSubAction.Steps];   // one step before, one box now
+        // An overlay page skips a state it had no time to show, so the layer must stay away for a moment.
+        Assert.Equal(["overlays.layer Hide", "core.delay 1000", "overlays.layer Show"],
+            steps.Select(s => $"{s.Type} {s.Parameters.GetValueOrDefault(s.Type == "core.delay" ? "milliseconds" : "mode", "1000")}"));
+        foreach (var step in steps.Where(s => s.Type == "overlays.layer"))
+            Assert.Equal(OverlayLive.Target(overlay.Id, credits.Id, credits.Name), step.Parameters["layer"]);
+        Assert.Contains("roll from the start", Reasons("roll"), StringComparison.Ordinal);
+
+        foreach (var name in new[] { "line", "other", "gone" })
+            Assert.Equal("note", ServiceStepTable.Show(Assert.Single(w.Host.Action(name).SubActions)));
+        Assert.Contains("take no lines of your own", Reasons("line"), StringComparison.Ordinal);
+        foreach (var name in new[] { "other", "gone" })
+            Assert.Contains("no single matching credits roll", Reasons(name), StringComparison.Ordinal);
+
+        string Reasons(string name) => string.Join("\n", result.Plan.Items.Single(i => i.Name == name).Reasons.Select(r => r.Text));
+        static JsonObject Widget(string id, string kind, int type) => new()
+        {
+            ["Name"] = kind, ["IsEnabled"] = true, ["Item"] = new JsonObject
+            {
+                ["$type"] = $"Overlay{kind}V3Model", ["ID"] = id, ["OverlayEndpointID"] = Page, ["Type"] = type,
             },
         };
     }

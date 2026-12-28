@@ -37,6 +37,7 @@ public sealed class MoveStatusRow : MoveFoldRow
         (ProfileImportStatus.YouChanged, "Stays as you made it", "You changed it in Cuebot, so the backup does not replace it."),
         (ProfileImportStatus.YouDeleted, "Stays away", "You deleted it in Cuebot, so it does not come back."),
         (ProfileImportStatus.Clash, "Cuebot has its own", "What you already have in its place stays."),
+        (ProfileImportStatus.Inside, "Part of other items", "It comes in with what uses it and has no entry of its own."),
         (ProfileImportStatus.Waiting, "Waits", "It waits in Cuebot until it is clear who these viewers are."),
         (ProfileImportStatus.Skipped, "Does not come in", "Open it to see why."),
         (ProfileImportStatus.Unchanged, "Already the same", "Nothing to do."),

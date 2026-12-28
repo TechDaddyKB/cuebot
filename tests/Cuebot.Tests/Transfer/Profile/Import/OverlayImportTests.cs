@@ -527,12 +527,12 @@ public sealed class OverlayImportTests : IAsyncLifetime
     [InlineData("Goal", 11, "'GoalType':2,'Segments':[{'Name':'Next','Amount':500}],'ProgressColor':'#00ff00'", "goal", "{'type':'follower','title':'Next','goal':500,'period':'total','measure':'count','barColor':'#00ff00'}", "counts all platforms")]
     [InlineData("Goal", 11, "'GoalType':0,'SegmentType':0,'Segments':[{'Name':'One','Amount':10},{'Name':'Two','Amount':20}],'FollowAmount':1", "goalladder", "{'goal':'Mine'}")]
     [InlineData("Chat", 12, "'AddMessagesToTop':true,'MessageRemovalTime':30,'HideExclamationMessages':true,'UsernamesToIgnore':['one','two'],'BackgroundColor':'#000000'", "", "{'direction':'top','hideAfter':30,'hideCommands':true,'ignoredUsers':'one, two','background':'#000000','showAlerts':false}")]
-    [InlineData("EndCredits", 13, "'RunEndlessly':true,'Header':{'Text':'Thanks'},'Sections':[{'Type':21}]", "credits", "{'title':'Thanks','loop':true,'nameSize':40}", "speed")]
-    [InlineData("EndCredits", 13, "'Sections':[{'Type':60},{'Type':900}]", "credits", "{'loop':false}", "speed", "cannot tell what it showed", "other parts stay behind")]
+    [InlineData("EndCredits", 13, "'RunEndlessly':true,'Header':{'Text':'Thanks'},'Sections':[{'Type':21}]", "credits", "{'title':'Thanks','loop':true,'nameSize':40}", "speed", "fills the whole overlay")]
+    [InlineData("EndCredits", 13, "'Sections':[{'Type':60},{'Type':900}]", "credits", "{'loop':false}", "speed", "cannot tell what it showed", "other parts stay behind", "fills the whole overlay")]
     [InlineData("EventList", 15, "'Follows':true,'KickSubscriptions':true,'TotalToShow':9,'AddToTop':true", "eventlist", "{'showFollower':true,'showSubscriber':true,'showRaid':false,'maxItems':9,'direction':'top'}", "writes the lines")]
     [InlineData("Leaderboard", 16, "'LeaderboardType':2,'TwitchBitsDataRange':1,'TotalToShow':5,'Header':{'Text':'Top'}", "topspenders", "{'period':'week','platform':'Twitch','count':5,'title':'Top'}", "all spending on Twitch")]
-    [InlineData("PersistentEmoteEffect", 19, "'AnimationType':1,'PerEmoteShown':4,'EmoteWidth':50,'Duration':8", "emoterain", "{'style':'float','perMessage':4,'size':50,'duration':8,'command':'','alertBursts':false}")]
-    [InlineData("PersistentEmoteEffect", 19, "'AnimationType':4", "emoterain", "{'style':'rain'}", "fall like rain")]
+    [InlineData("PersistentEmoteEffect", 19, "'AnimationType':1,'PerEmoteShown':4,'EmoteWidth':50,'Duration':8", "emoterain", "{'style':'float','perMessage':4,'size':50,'duration':8,'command':'','alertBursts':false}", "fills the whole overlay")]
+    [InlineData("PersistentEmoteEffect", 19, "'AnimationType':4", "emoterain", "{'style':'rain'}", "fall like rain", "fills the whole overlay")]
     [InlineData("Poll", 20, "'UseWithTwitchPolls':true,'BarColor':'#abcdef'", "poll", "{'show':'poll','source':'twitch','barColor':'#abcdef','textSize':40}")]
     [InlineData("GameQueue", 14, "'TotalToShow':1,'BackgroundColor':'#000000','BorderColor':'red'", "viewerqueue", "{'title':'','joinText':'','maxItems':1,'showNumbers':false,'textSize':40,'textColor':'#112233','bold':true,'align':'left','background':'#000000','borderColor':'red'}", "in one box")]
     [InlineData("PersistentTimer", 8, "'InitialAmount':3600", "subathon", "{'timer':'Mine','timeSize':40,'timeColor':'#112233'}", "waits until you start it")]
@@ -587,8 +587,9 @@ public sealed class OverlayImportTests : IAsyncLifetime
     /// <summary>The import tells these differences and no others, and the report tells them too.</summary>
     private static void Told(ProfileImportItem item, string[] told)
     {
-        string[] import = [.. item.Notes, .. item.KeptOff];
-        Assert.Equal(told.Length, import.Length);
+        // SourceDetailWidgetTests has every detail that is only named.
+        string[] import = [.. item.Notes.Concat(item.KeptOff).Where(t => !t.StartsWith("Not brought over: ", StringComparison.Ordinal))];
+        Assert.True(told.Length == import.Length, string.Join('\n', import));
         Assert.All(told, words => Assert.Contains(import, t => t.Contains(words, StringComparison.Ordinal)));
         Assert.All(import, t => Assert.Contains(item.Reasons, r => r.Text == t));
         Assert.True(item.Outcome is MoveOutcome.Differs or MoveOutcome.NeedsYou, item.Outcome.ToString());

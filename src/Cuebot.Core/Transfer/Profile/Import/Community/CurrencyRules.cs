@@ -53,7 +53,9 @@ internal static class CurrencyRules
         rules.FollowBonus = Amount("OnFollowBonus", "for a follow");
         rules.SubscriptionBonus = Amount("OnSubscribeBonus", "for a subscription");
         rules.RaidBonus = Amount("OnHostBonus", "for a raid");
-        if (fields.Choice("SpecialTracking")?.Number == 4) notes.Add("Viewers got it for Bits. Cuebot does not pay for Bits by itself: make an action for that.");
+        var tracked = fields.Choice("SpecialTracking")?.Number ?? 0;
+        if (tracked is not (0 or 4)) notes.Add("Viewers got it for something of a platform that no longer exists.");
+        if (tracked == 4) notes.Add("Viewers got it for Bits. Cuebot does not pay for Bits by itself: make an action for that.");
 
         if (source.MaxAmount is > 0 and < NoLimit) rules.MaxBalance = source.MaxAmount;
         else if (source.MaxAmount <= 0) notes.Add("The most a viewer could have was 0. In Cuebot there is no limit until you set one.");

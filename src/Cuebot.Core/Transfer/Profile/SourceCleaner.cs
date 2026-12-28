@@ -56,7 +56,7 @@ internal sealed class SourceCleaner(SecretScanner scanner, IReadOnlyDictionary<G
                 items.Add(new(name, Value(value, rule, at.In(name))));
             }
         }
-        return new SourceFields(Together(items, type.Name, at), kind) { HasUnreadDetails = log.UnreadDetails != before };
+        return new SourceFields(Together(items, type.Name, at), kind) { HasUnreadDetails = log.UnreadDetails != before, Record = type.Name };
     }
 
     /// <summary>The text of a field, cleaned; empty when it is missing or no text.</summary>
@@ -277,7 +277,7 @@ internal sealed class SourceCleaner(SecretScanner scanner, IReadOnlyDictionary<G
     {
         if (fields["Value"] is not { Kind: not SourceValueKind.None } || (fields.Choice("ActionType") is { Name: not null } type && !IsAitumSecret(type.Number))) return fields;
         log.Login("AitumActionModel.Value");
-        return new SourceFields([.. fields.Select(f => f.Key == "Value" ? new(f.Key, SourceValue.Removed) : f)], fields.Kind) { HasUnreadDetails = fields.HasUnreadDetails };
+        return new SourceFields([.. fields.Select(f => f.Key == "Value" ? new(f.Key, SourceValue.Removed) : f)], fields.Kind) { HasUnreadDetails = fields.HasUnreadDetails, Record = fields.Record };
     }
 
     public static bool IsAitumSecret(long actionType) => actionType is 19 or 20;

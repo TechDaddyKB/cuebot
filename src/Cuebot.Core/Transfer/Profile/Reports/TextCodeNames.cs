@@ -20,6 +20,8 @@ internal sealed class TextCodeNames
     private readonly HashSet<string> _ranked = new(StringComparer.Ordinal);
     private readonly HashSet<string> _points = new(StringComparer.Ordinal);
     private readonly HashSet<string> _extras = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _inventories = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _inventoryLeaders = new(StringComparer.Ordinal);
 
     private readonly Dictionary<string, string?> _counterNames = new(StringComparer.OrdinalIgnoreCase);
     private readonly IReadOnlyDictionary<string, string>? _shared;
@@ -35,7 +37,14 @@ internal sealed class TextCodeNames
         _ownQuotes = !string.IsNullOrWhiteSpace(profile.Settings.Text("QuotesFormat"));
         foreach (var counter in profile.Counters) Add(_counters, counter.Name);
         foreach (var currency in profile.Currencies) AddCurrency(currency.Identifier, currency.IsRankSystem);
-        foreach (var inventory in profile.Inventories) Add(_extras, inventory.Identifier);
+        foreach (var inventory in profile.Inventories)
+        {
+            Add(_extras, inventory.Identifier);
+            Add(_inventories, inventory.Identifier);
+            if (Word(inventory.Identifier) is not { Length: > 0 } word) continue;
+            // The first in one inventory: of everything in it, of how many kinds of items, or of one item.
+            foreach (var what in inventory.Items.Select(i => Word(i.Name)).Append("").Append("total").Append("unique")) _inventoryLeaders.Add("top" + word + what);
+        }
         foreach (var pass in profile.StreamPasses) Add(_extras, pass.Fields.Text("SpecialIdentifier"));
         foreach (var command in profile.Commands.Where(c => c.Enabled))
             foreach (var step in Enabled(command.Steps).Where(s => s.Fields.Flag("MakeGloballyUsable")))
@@ -79,9 +88,24 @@ internal sealed class TextCodeNames
     /// <summary>The other bot keeps only letters and digits of a name.</summary>
     private static void Add(HashSet<string> names, string? name)
     {
-        var word = string.Concat((name ?? "").Where(char.IsLetterOrDigit)).ToLowerInvariant();
+        var word = Word(name);
         if (word.Length > 0) names.Add(word);
     }
+
+    private static string Word(string? name) => string.Concat((name ?? "").Where(char.IsLetterOrDigit)).ToLowerInvariant();
+
+    /// <summary>The code asks about an inventory of this profile, which does not come over.</summary>
+    public bool IsInventory(string name)
+    {
+        if (_inventories.Count == 0) return false;
+        var rest = name;
+        if (name.StartsWith("top", StringComparison.Ordinal)) rest = name[3..].TrimStart(['0', '1', '2', '3', '4', '5', '6', '7', '8', '9']);
+        else if (name.IndexOf("user", StringComparison.Ordinal) is >= 0 and var at && Starts(_inventories, name) is null) rest = name[(at + 4)..];
+        return Starts(_inventories, rest) is not null;
+    }
+
+    private bool IsInventoryLeader(string name) =>
+        Starts(_inventoryLeaders, name) is { } length && name.AsSpan(length).StartsWith("user", StringComparison.Ordinal);
 
     /// <summary>"topcoins" before "username".</summary>
     public bool IsLeader(string prefix) => prefix.StartsWith("top", StringComparison.Ordinal) && _points.Contains(prefix[3..]);
@@ -130,6 +154,10 @@ internal sealed class TextCodeNames
             var rest = name[3..].TrimStart(['0', '1', '2', '3', '4', '5', '6', '7', '8', '9']);
             if (_points.Contains(rest)) return TextCodes.Number(name[3..^rest.Length]) is >= 1 and <= 100 ? TextCodeStatus.Answered : TextCodeStatus.NotYet;
             if (Starts(_extras, rest) is not null) return TextCodeStatus.NotYet;
+        }
+        else if (IsInventoryLeader(name))
+        {
+            return TextCodeStatus.NotYet;
         }
         else if (Starts(_points, name) is { } all && name[all..] is var end && (end is "alltotal" or "alltotaldisplay" || end.StartsWith("rankcount", StringComparison.Ordinal)))
         {

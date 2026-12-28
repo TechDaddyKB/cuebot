@@ -50,6 +50,9 @@ public enum MoveGroup
 /// <param name="Where">The parts it is about ("Step 2 (Sound)"), or "" for the whole item.</param>
 public sealed record MoveReason(MoveOutcome Outcome, string Where, string Text)
 {
+    /// <summary>It names what the streamer had set and what did not come over. Everything else of the item did.</summary>
+    public bool IsLeftBehind { get; init; }
+
     public override string ToString() => $"{nameof(MoveReason)} ({Outcome})";
 }
 
@@ -93,6 +96,9 @@ public sealed class MoveItem
     public required MoveOutcome Outcome { get; init; }
     public IReadOnlyList<MoveReason> Reasons { get; init; } = [];
     public IReadOnlyList<MoveTextCode> TextCodes { get; init; } = [];
+
+    /// <summary>A setting that other items bring over with them, such as the time between timers.</summary>
+    public bool IsPartOfOthers { get; init; }
 
     public override string ToString() => $"{nameof(MoveItem)} ({Group}, {Outcome})";
 }
@@ -169,6 +175,12 @@ public sealed class MoveReport
     /// <summary>For the anonymous summary: known kinds only.</summary>
     public IReadOnlyList<MoveKeyCount> Kinds { get; init; } = [];
     public long UnknownCount { get; init; }
+
+    /// <summary>How many details the streamer had set and the import does not bring over. 0 when no import was planned.</summary>
+    public long LeftBehindCount { get; init; }
+
+    /// <summary>The items whose details were compared with what a plan uses of them, or null without a plan.</summary>
+    internal IReadOnlySet<SourceId>? Detailed { get; init; }
 
     /// <summary>Rows found in the source and missing from this report. Not zero means Cuebot has a mistake.</summary>
     public long NotAccountedFor => Totals.Sum(t => Math.Abs(t.NotAccountedFor));

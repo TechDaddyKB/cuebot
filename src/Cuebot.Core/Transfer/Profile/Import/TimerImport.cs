@@ -40,11 +40,14 @@ internal sealed class TimerImport : IProfileImportPart
             var item = builder.Item(new SourceId(SourceSection.Settings, "timers"), "Timers that take turns", MoveGroup.Timers, "Timer group");
             Add(item, "Timers", settings.Integer("TimerCommandsInterval", DefaultMinutes), settings.Integer("TimerCommandsMinimumMessages", DefaultMessages), shared);
         }
+        var used = GroupUse.Of(builder.Source);
         foreach (var group in builder.Source.CommandGroups)
             if (own.TryGetValue(group, out var members)) Add(builder.Item(group.Id), group.Name, group.TimerInterval, 0, members);
-            else builder.Item(group.Id).Skip("Its commands carry the name of the group. There is nothing else to bring over.");
+            else if (!used.IsUsed(group)) builder.Item(group.Id).Skip(GroupUse.EmptyGroup);
+            else builder.Item(group.Id).ComesInside(used.HasUnusedTime(group) ? $"{GroupUse.GroupComes} {GroupUse.UnusedTime}" : GroupUse.GroupComes);
         foreach (var cooldown in builder.Source.CooldownGroups)
-            builder.Item(cooldown.Id).Skip("Its time is written into every command that shares it.");
+            if (used.IsUsed(cooldown)) builder.Item(cooldown.Id).ComesInside(GroupUse.CooldownComes);
+            else builder.Item(cooldown.Id).Skip(GroupUse.EmptyCooldown);
 
         void Add(ProfileImportDraft item, string name, long minutes, long messages, List<SourceCommand> members)
         {
@@ -72,6 +75,7 @@ internal sealed class TimerImport : IProfileImportPart
             {
                 Id = builder.IdOf(timer.Id, "member"), Enabled = timer.Enabled, ActionId = builder.IdOf(timer.Id, CommandImport.ActionRole),
             };
+            using var reads = builder.Reads.Follow();
             if (timer.Platform is { } platform && platform.Number is not (0 or ViewerAccounts.EveryPlatform))
             {
                 if (ViewerAccounts.Platforms.TryGetValue(platform.Number, out var name)) member.Platforms = [name];

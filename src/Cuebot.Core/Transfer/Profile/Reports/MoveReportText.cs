@@ -167,6 +167,7 @@ public static class MoveReportText
         foreach (var status in Enum.GetValues<TextCodeStatus>()) Line($"  {status}: {N(report.Items.Count(i => i.TextCodes.Any(c => c.Status == status)))}");
         Line();
         Line($"Not recognised: {N(report.UnknownCount)}");
+        Line($"Details that do not come over: {N(report.LeftBehindCount)}");
         Line($"Not accounted for: {N(report.NotAccountedFor)}");
         return text.ToString();
     }

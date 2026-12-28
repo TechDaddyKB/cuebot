@@ -39,7 +39,7 @@ internal sealed class ViewerPerson
 }
 
 /// <summary>Amounts that cannot move, whoever has them.</summary>
-/// <param name="Currency">The index in <see cref="ViewerPeople.Currencies"/>, -1 for minutes, -2 for a currency that is gone.</param>
+/// <param name="Currency">The index in <see cref="ViewerPeople.Currencies"/>, -1 for minutes, -2 for a currency that is gone, -3 for strikes.</param>
 internal sealed record ViewerLoss(int Currency, string Why, long Count, decimal Sum);
 
 /// <summary>
@@ -56,6 +56,9 @@ internal sealed class ViewerPeople
     public const string Negative = "Below zero, which Cuebot does not have.";
     public const string TooLarge = "Too large to be real.";
     public const string NoCurrency = "Points that no longer exist in the other bot.";
+    public const string RepeatedStrikes = "The same viewer was saved more than once. Cuebot counts their strikes once and never adds them up.";
+    public const string UnclearStrikes = "The same viewer was saved with different numbers of strikes, so none of them is used.";
+    public const string NoStrikes = "Not a possible number of strikes.";
 
     private const int CancelEvery = 1000;
     private const int LongestId = 64;
@@ -74,6 +77,9 @@ internal sealed class ViewerPeople
     public int Commands { get; private set; }
     public int Strikes { get; private set; }
     public int BadStrikes { get; private set; }
+
+    /// <summary>The strikes of all rows: what counts for the people, and the losses of index -3.</summary>
+    public decimal StrikeTotal { get; private set; }
     public HashSet<Guid> Welcomes { get; } = [];
     public int ConflictingWelcomes { get; private set; }
     public int Items { get; private set; }
@@ -167,7 +173,7 @@ internal sealed class ViewerPeople
             {
                 if (row.Strikes != 0)
                 {
-                    if (row.Strikes is < 0 or > 1_000_000 || person.Strikes != 0 && person.Strikes != row.Strikes) person.Strikes = -1;
+                    if (!IsStrikes(row.Strikes) || person.Strikes != 0 && person.Strikes != row.Strikes) person.Strikes = -1;
                     else person.Strikes = (int)row.Strikes;
                 }
                 if (row.Welcome is { } welcome)
@@ -175,6 +181,7 @@ internal sealed class ViewerPeople
             }
             if (person.Strikes > 0) people.Strikes++;
             if (person.Strikes < 0) people.BadStrikes++;
+            LoseStrikes(group, person.Strikes);
             if (person.Welcome == Guid.Empty) people.ConflictingWelcomes++;
             else if (person.Welcome is { } id)
             {
@@ -204,12 +211,26 @@ internal sealed class ViewerPeople
             parents[Math.Max(a, b)] = Math.Min(a, b);
         }
 
+        void LoseStrikes(List<Row> group, int counted)
+        {
+            foreach (var row in group)
+            {
+                if (row.Strikes == 0) continue;
+                people.StrikeTotal += row.Strikes;
+                if (counted < 0) Lose(-3, IsStrikes(row.Strikes) ? UnclearStrikes : NoStrikes, row.Strikes);
+                else if (counted > 0) counted = 0;   // this row stands for the viewer
+                else Lose(-3, RepeatedStrikes, row.Strikes);
+            }
+        }
+
         void Lose(int currency, string why, decimal amount)
         {
             var now = losses.GetValueOrDefault((currency, why));
             losses[(currency, why)] = (now.Count + 1, now.Sum + amount);
         }
     }
+
+    private static bool IsStrikes(long count) => count is >= 0 and <= 1_000_000;
 
     internal static Guid WelcomeKey(SourceProfile source, Guid command) =>
         SourceProfileIds.Derive(source.Info.Id.ToString("D"), $"welcome/{command:D}");

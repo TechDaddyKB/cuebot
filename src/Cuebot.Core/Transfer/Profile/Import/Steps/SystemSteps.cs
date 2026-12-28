@@ -85,7 +85,11 @@ internal sealed class SystemSteps : ISourceStepTranslator
 
         StepTranslation Result(Actions.SubActionDefinition request)
         {
-            if (fields.Integer("ResponseType") == 0) return StepTranslation.Of(request);
+            if (fields.Integer("ResponseType") == 0)
+            {
+                SourceReads.Forget(fields, "JSONToSpecialIdentifiers");
+                return StepTranslation.Of(request);
+            }
             var read = new List<Actions.SubActionDefinition>();
             foreach (var (key, name) in fields.Map("JSONToSpecialIdentifiers"))
             {

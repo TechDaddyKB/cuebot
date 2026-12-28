@@ -247,7 +247,7 @@ internal static class StepChecks
     {
         foreach (var check in Filled(f, mode == 2 ? "GlobalVariableName" : "ButtonID", mode == 2 ? "variable" : "button")) yield return check;
         // Words of a viewer could change what the message to SAMMI says, as nothing marks its quotes.
-        var texts = mode == 2 ? [f.Text("GlobalVariableName"), f.Text("GlobalVariableValue")]
+        var texts = mode == 2 ? [f.Text("GlobalVariableName"), f.Text("GlobalVariableValue")] : mode == 1 ? [f.Text("ButtonID")]
             : f.Map("ButtonVariables").SelectMany(v => new[] { v.Key, v.Value.Text }).Append(f.Text("ButtonID"));
         if (texts.Any(HasCode)) yield return Blocked("Cuebot cannot safely put text codes into a message to SAMMI yet.");
     }
@@ -256,6 +256,6 @@ internal static class StepChecks
     {
         if (f.Choice("Plugin")?.Number is not (0 or 1)) yield return Missing("Aitum program");
         if (mode is 3 or 22 or 23 && Empty(f, "Value")) yield return Missing(mode == 3 ? "scene" : "output");
-        if (HasCode(f.Text("Value"))) yield return Blocked("Cuebot cannot safely put text codes into a message to Aitum yet.");
+        if (mode is 3 or 13 or 16 or 22 or 23 && HasCode(f.Text("Value"))) yield return Blocked("Cuebot cannot safely put text codes into a message to Aitum yet.");
     }
 }

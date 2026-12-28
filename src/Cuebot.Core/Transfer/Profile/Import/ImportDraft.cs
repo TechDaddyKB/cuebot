@@ -58,6 +58,7 @@ public sealed class ProfileImportDraft
     internal List<ImportPart> Parts { get; } = [];
     internal string? Skipped { get; private set; }
     internal string? Clashes { get; private set; }
+    internal string? Inside { get; private set; }
 
     internal List<string> Notes { get; } = [];
     internal List<string> KeptOff { get; } = [];
@@ -76,6 +77,9 @@ public sealed class ProfileImportDraft
 
     /// <summary>The item is not brought over.</summary>
     public void Skip(string why) => Skipped ??= why;
+
+    /// <summary>Other items bring it over with them. It has no place of its own in Cuebot.</summary>
+    public void ComesInside(string how) => Inside ??= how;
 
     /// <summary>Cuebot has something of its own there. The item is not brought over.</summary>
     public void Clash(string why) => Clashes ??= why;

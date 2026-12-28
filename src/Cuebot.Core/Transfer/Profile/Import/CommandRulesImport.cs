@@ -51,7 +51,11 @@ internal sealed class CommandRulesImport(ProfileImportBuilder builder, IImportLi
             }
             else groups = [Groups.GetValueOrDefault(single, "")];
         }
-        else groups = [.. listed.Select(r => Groups.GetValueOrDefault(r, "")).Distinct()];
+        else
+        {
+            SourceReads.Mark(fields, "UserRole");   // from before there were lists; the list decides
+            groups = [.. listed.Select(r => Groups.GetValueOrDefault(r, "")).Distinct()];
+        }
         if (groups.Contains("@Everyone")) return [];
         if (groups.Count == 0 || groups.Contains("")) return No("a role it does not have", unknown, out problem);
 
@@ -115,8 +119,8 @@ internal sealed class CommandRulesImport(ProfileImportBuilder builder, IImportLi
                         rules.Add(new() { Kind = RequirementKind.Viewers, Amount = fields.Integer("Amount"), Seconds = Seconds(fields.Integer("TimeSpan")), RunForEachViewer = fields.Flag("RunForEachUser") });
                     }
                     break;
-                case "SettingsRequirementModel":
-                    if (fields.Flag("DeleteChatMessageWhenRun")) item.Note("The other bot deleted the chat message of this command. Cuebot leaves it.");
+                case DeleteMessageRule.Kind:
+                    if (DeleteMessageRule.NoteOf(command, fields, builder.Source.Settings) is { } note) item.Note(note);
                     break;
                 default:
                     Unsupported("a rule it does not know", "It has a rule Cuebot does not know.");
@@ -153,7 +157,7 @@ internal sealed class CommandRulesImport(ProfileImportBuilder builder, IImportLi
         void Cooldown(SourceFields fields)
         {
             if (fields.Choice("Type")?.Number is not { } type || type is < 0 or > 3) { Unsupported("its cooldown", "Its cooldown could not be read."); return; }
-            var group = (fields.Text("GroupName") ?? "").Trim();
+            var group = type is 2 or 3 ? (fields.Text("GroupName") ?? "").Trim() : "";
             if (type is 2 or 3 && group.Length == 0) { Unsupported("its cooldown", "Its shared cooldown has no name."); return; }
             var seconds = Seconds(type is 2 or 3 ? _groupSeconds.GetValueOrDefault(group) : fields.Integer("IndividualAmount"));
             if (seconds == 0) return;

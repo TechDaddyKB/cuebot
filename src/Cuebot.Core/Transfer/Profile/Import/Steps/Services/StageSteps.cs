@@ -26,15 +26,17 @@ internal sealed class StageSteps() : ServiceStep("MeldStudioActionModel", "Lumia
     private static SubActionDefinition[]? Meld(SourceFields f, long? mode, SourceStepContext context)
     {
         SubActionDefinition Do(string type, params (string, string)[] settings) => context.Make("meldstudio." + type, settings);
-        var (scene, layer, track) = (("scene", context.Text(f.Text("SceneName"))), ("layer", context.Text(f.Text("LayerName"))), ("track", context.Text(f.Text("AudioTrackName"))));
+        (string, string) Scene() => ("scene", context.Text(f.Text("SceneName")));
+        (string, string) Layer() => ("layer", context.Text(f.Text("LayerName")));
+        (string, string) Track() => ("track", context.Text(f.Text("AudioTrackName")));
         return mode switch
         {
-            0 => [Do("showScene", scene)],
-            1 => [Do("setLayerVisibility", scene, layer, ("state", Switch(f, "State", "Visible", "Hidden")))],
-            2 => [Do("setEffectState", scene, layer, ("effect", context.Text(f.Text("EffectName"))), ("state", Switch(f, "State", "Enabled", "Disabled")))],
-            3 => [Do("setTrackMuted", track, ("state", Switch(f, "State", "Muted", "Not Muted")))],
-            4 => [Do("setTrackMonitoring", track, ("state", Switch(f, "State", "Monitoring", "Not Monitoring")))],
-            5 => [Do("setTrackGain", track, ("gain", Gain(f.Number("AudioTrackGain"))))],
+            0 => [Do("showScene", Scene())],
+            1 => [Do("setLayerVisibility", Scene(), Layer(), ("state", Switch(f, "State", "Visible", "Hidden")))],
+            2 => [Do("setEffectState", Scene(), Layer(), ("effect", context.Text(f.Text("EffectName"))), ("state", Switch(f, "State", "Enabled", "Disabled")))],
+            3 => [Do("setTrackMuted", Track(), ("state", Switch(f, "State", "Muted", "Not Muted")))],
+            4 => [Do("setTrackMonitoring", Track(), ("state", Switch(f, "State", "Monitoring", "Not Monitoring")))],
+            5 => [Do("setTrackGain", Track(), ("gain", Gain(f.Number("AudioTrackGain"))))],
             6 => [Do("takeScreenshot")],
             7 => [Do("streaming", ("state", Switch(f, "State", "Start", "Stop")))],
             8 => [Do("recording", ("state", Switch(f, "State", "Start", "Stop")))],
@@ -48,7 +50,11 @@ internal sealed class StageSteps() : ServiceStep("MeldStudioActionModel", "Lumia
         decibels <= -60 ? "0" : StepTexts.Text(Math.Round((decimal)Math.Pow(10, Math.Min(decibels, 0) / 20), 4));
 
     /// <summary>The trigger has its values in an order and no names; one left empty keeps what the trigger has.</summary>
-    private static string Parameters(SourceFields f, SourceStepContext context) =>
-        string.Join('\n', f.List("Parameters").Select((p, i) => (Value: context.Text(StepChecks.Words(p.Fields, "Value")), Index: i))
+    private static string Parameters(SourceFields f, SourceStepContext context)
+    {
+        SourceReads.Same(f, "ClubhouseID");   // where the streamer found the trigger
+        foreach (var parameter in f.List("Parameters")) SourceReads.Same(parameter.Fields, "Type");   // every value is sent as text
+        return string.Join('\n', f.List("Parameters").Select((p, i) => (Value: context.Text(StepChecks.Words(p.Fields, "Value")), Index: i))
             .Where(p => p.Value.Length > 0).Select(p => $"{Commands.ChatArgs.Invariant(p.Index)}={p.Value}"));
+    }
 }

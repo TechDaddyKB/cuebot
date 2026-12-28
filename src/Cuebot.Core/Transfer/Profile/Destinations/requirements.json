@@ -8,7 +8,7 @@
     {"key":"RankRequirementModel","status":"works","targets":[{"kind":"store","id":"PointsService"}],"reason":"req_rank_tables","plan":"done"},
     {"key":"RequirementsSetModel","status":"works","targets":[{"kind":"feature","id":"CommandService"}],"reason":"req_check_charge_refund","plan":"done"},
     {"key":"RoleRequirementModel","status":"works","targets":[{"kind":"store","id":"CommandStore"}],"reason":"req_role_explicit_groups","plan":"done"},
-    {"key":"SettingsRequirementModel","status":"differs","reason":"req_chat_options","plan":"done"},
+    {"key":"SettingsRequirementModel","status":"works","targets":[{"kind":"subAction","id":"chat.moderate"}],"reason":"req_chat_options","plan":"done"},
     {"key":"ThresholdRequirementModel","status":"works","targets":[{"kind":"feature","id":"CommandService"}],"reason":"req_threshold_viewers","plan":"done"}
   ]
 }
