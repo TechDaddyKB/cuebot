@@ -39,11 +39,11 @@ The report in Cuebot tells you this for each of your own commands. This is the o
 | Your notes and titles for viewers | Only if you want them. |
 | Hotkeys | Come in **off**. Cuebot cannot wait for a key to be let go. |
 | **Works differently** | |
-| Commands that deleted the viewer's message | The action gets a first step, **Delete the chat message**, for Twitch, YouTube and Kick. The message stays if you, a moderator or a VIP wrote it, or if the command is refused. On YouTube each one costs [quota](../chat/moderation.md#youtube-quota). Chat games leave the message. |
+| Commands that deleted the viewer's message | Review and approve **Delete the chat message** for Twitch, YouTube and Kick. Mix It Up could ask to delete even a refused command. Cuebot tries only when the action starts and it has the message ID. Messages from you, moderators and VIPs stay. On YouTube each one costs [quota](../chat/moderation.md#youtube-quota). Chat games leave the message. |
 | Moderation rules and strikes | Come in **only watching**. Bans are never imported. |
 | Spin, Slots, Duel, Steal and Heist | Come in as [chat games](../chat/chat-games.md), **off**. A game with unclear bets or payouts stays behind. |
 | Overlays | Become overlays with a new address. Most widgets have a Cuebot widget that looks a little different. Live totals and timers start fresh. |
-| Starting the end credits | Hides the credits roll for a second and shows it again, so it rolls from the start. Adding a line of your own text does not come over. |
+| Starting the end credits | Hides the credits roll for a second and shows it again, so it rolls from the start. A step that adds a line of text becomes a disabled note. |
 | Code you wrote for a widget or page | Comes in hidden and does not run until you read and approve it. |
 | Prize wheel | Comes over with its prizes and chances. Its prize actions come in **off**. |
 | Voices and sounds | Speech gets the same voice, or a voice on your computer. Sounds need their file on this computer. |
@@ -99,8 +99,12 @@ The report starts with your commands, timers and events. Click a number to see o
 
 Click a line to read why. An item gets the answer of its worst part, so one missing step can mark a whole command.
 
-Under a line you can also find **Not brought over**, with the options you had set that Cuebot leaves behind. Options you
-never changed are not in the list.
+Look under **Not brought over** for options that stay in your backup. Cuebot groups repeated notes and leaves known
+defaults off the list. Check shared waits before switching on commands. If two waits have names that differ only in
+capital letters or spaces at the ends, Cuebot uses the first time in the backup for both.
+
+The report also shows how many points, minutes and strikes come over, wait or stay out, and why. Old account dates,
+roles and personal command lists stay in your backup. Cuebot checks current roles before letting someone use a command.
 
 - **To do** lists what only you can do.
 - **Voices** shows which voice will speak for each old voice. **Listen** plays a local one. Your stream may pick up the
@@ -204,7 +208,7 @@ So let viewers earn and spend in Mix It Up until you switch.
 
 ### I have switched
 
-Stopped using Mix It Up? Import one last backup, then click **I have switched…**. From now on the points and watch time in
+Stopped using Mix It Up? Import one last backup, then click **I have switched…**. From now on the points, watch time and strikes in
 Cuebot count, and a later import leaves them alone. Clicked too early? **I still use my other bot…** takes it back, until
 you finish the import.
 
@@ -267,8 +271,8 @@ Logins and keys **never** come over. In Cuebot:
 
 - **Auto-moderation only watches at first.** It writes in its log what it would do, and touches nobody.
 - **Strikes add up.** The import shows how many strikes are in the backup, how many come in, how many wait, and which ones
-  do not count and why. If the backup has a viewer twice, their strikes are never added together: the same number
-  counts once, and two different numbers do not count at all.
+  do not count and why. If the backup has a viewer twice, the same number counts once. If the numbers disagree, neither
+  counts. A saved zero counts as a number. A missing count does not.
 - **Bans are never imported.** Words that led to a ban go under **The worst words**. You choose what happens with them.
 - If you already made rules in Cuebot, yours stay and the imported ones do not come in.
 - **Games come in off.** Check the bets, chances and replies first. Steal also needs your permission to take points.
