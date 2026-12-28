@@ -22,9 +22,11 @@ internal sealed class FakeRemix
     private readonly CancellationTokenSource _stop = new();
     private readonly Stopwatch _clock = Stopwatch.StartNew();
 
-    public FakeRemix(FakeSocket socket)
+    /// <param name="setup">Runs before the first request is answered (changing the lists later races with the answers).</param>
+    public FakeRemix(FakeSocket socket, Action<FakeRemix>? setup = null)
     {
         _socket = socket;
+        setup?.Invoke(this);
         Loop = Task.Run(RunAsync);
     }
 
@@ -291,8 +293,7 @@ public sealed class PngtuberRemixFeatureTests : IAsyncLifetime
     private async Task<FakeRemix> ConnectAsync(Action<FakeRemix>? setup = null)
     {
         await _remix.ConnectAsync();
-        var fake = new FakeRemix(await _env.Server.NextAsync());
-        setup?.Invoke(fake);
+        var fake = new FakeRemix(await _env.Server.NextAsync(), setup);
         await Wait.UntilAsync(() => _remix.StatusMessage.Contains("sprites"), "connected");
         return fake;
     }
