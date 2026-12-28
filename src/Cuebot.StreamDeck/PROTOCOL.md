@@ -11,7 +11,7 @@ reference for both; the formats are covered by `tests/Cuebot.StreamDeck.Tests` (
   from pairing.
 - **Pairing** (loopback only, no token): `POST /api/v1/pair` with `{}` answers `{request, number, expiresInSeconds}`. The
   plugin shows the number, Cuebot's window asks the streamer to compare it and click Allow. `POST /api/v1/pair/answer`
-  with `{request}` answers `{state}`: `waiting`, `denied`, `expired`, or `allowed` with `token` (once). See
+  with `{request}` answers `{state}`: `waiting`, `denied`, `expired`, or `allowed` with `token`, to be used within 30 seconds. See
   [SERVERS.md](../../docs/SERVERS.md).
   Origins follow the API rules: the plugin runs in Node and sends none.
 - Text frames, one JSON object each, at most 1 MB. Unknown types and fields are ignored, so either side can add fields.

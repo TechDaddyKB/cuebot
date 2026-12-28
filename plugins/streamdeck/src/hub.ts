@@ -2,7 +2,7 @@ import streamDeck, { type Action, type FeedbackPayload, type KeyAction } from "@
 import WebSocket from "ws";
 import { CuebotClient } from "./client.js";
 import { fetchImageAsDataUri, KeyRegistry, type KeyTarget } from "./keys.js";
-import { Pairing } from "./pairing.js";
+import { Pairing, sameConnection } from "./pairing.js";
 import { handlePiMessage } from "./pi-bridge.js";
 import { type ActionSummary, connectionFrom, type DeviceInfo, type GlobalSettings, type KeySettings, PLUGIN_UUID } from "./protocol.js";
 
@@ -93,10 +93,12 @@ const pairing = new Pairing({
 	now: () => Date.now(),
 	show: (message) => client.pause({ state: "connecting", message }),
 	fail: (message) => {
-		if (!client.isConnected) client.pause({ state: "error", message });   // a pasted token may have connected meanwhile
+		if (!client.isConnected) client.pause({ state: "error", message }, true);   // a pasted token may have connected meanwhile
 	},
-	done: async (token) => {
-		const settings = { ...(await streamDeck.settings.getGlobalSettings<GlobalSettings>()), token };
+	done: async (token, asked) => {
+		const current = await streamDeck.settings.getGlobalSettings<GlobalSettings>();
+		if (!sameConnection(current, asked)) return;   // something else was entered meanwhile
+		const settings = { ...current, token };
 		await streamDeck.settings.setGlobalSettings(settings);
 		client.configure(connectionFrom(settings));
 	},
@@ -128,7 +130,10 @@ export async function start(): Promise<void> {
 	streamDeck.devices.onDeviceDidDisconnect(sendDevices);
 	streamDeck.devices.onDeviceDidChange(sendDevices);
 
-	streamDeck.settings.onDidReceiveGlobalSettings<GlobalSettings>((ev) => client.configure(connectionFrom(ev.settings)));
+	streamDeck.settings.onDidReceiveGlobalSettings<GlobalSettings>((ev) => {
+		pairing.settingsChanged(ev.settings);
+		client.configure(connectionFrom(ev.settings));
+	});
 	const settings = await streamDeck.settings.getGlobalSettings<GlobalSettings>();
 	client.configure(connectionFrom(settings));
 }

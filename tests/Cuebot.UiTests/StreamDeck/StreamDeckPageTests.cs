@@ -78,7 +78,7 @@ public sealed class StreamDeckPageTests : IAsyncDisposable
         Assert.False(vm.HasPaired);
         var (request, secret) = _servers.Pairing.Start("Stream Deck plugin");
         _servers.Pairing.Answer(request.Id, allow: true);
-        _servers.Pairing.Collect(secret);
+        _servers.Pairing.Connect((string?)_servers.Pairing.Collect(secret)["token"]);
         UiPump.Pump();
         Assert.StartsWith("Stream Deck plugin, allowed on ", Assert.Single(vm.Paired).Text);
         var list = window.GetVisualDescendants().OfType<ItemsControl>().Single(i => i.Name == "PairedApps");

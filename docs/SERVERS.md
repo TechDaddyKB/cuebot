@@ -698,9 +698,10 @@ Module: `src/Cuebot.Server/Api` (`ApiServer` routing, `ApiOperations` shared wit
   `WWW-Authenticate: Bearer`.
 - **Pairing** (`ApiPairing`), the only two routes without a token: `POST /api/v1/pair` and `/api/v1/pair/answer`. They let
   the Stream Deck plugin ask for access and collect a token of its own after the streamer clicks Allow in the main
-  window. Rules: API on, JSON POST, loopback peer and loopback `Host`, and no `Origin`, `Sec-Fetch-Site` or `Referer` at
+  window. Rules: API on, JSON POST, loopback peer and loopback `Host`, and no `Origin`, `Sec-Fetch-Site`, `Referer` or proxy header at
   all, whatever `allowedOrigins` says (a browser is never the plugin). One request at a time (409), 2 minutes to answer,
-  30 seconds of quiet after a refusal or no answer (429). Only the window may answer: nothing in the REST API, MCP, the
+  30 seconds of quiet after a refusal or no answer (429). After Allow the program has 30 seconds to collect its token and
+  connect; only that first connection puts it on the list. Only the window may answer: nothing in the REST API, MCP, the
   mod portal or the phone app does. The token (32 random bytes) opens the WebSocket routes with
   `IApiWebSocketRoute.AcceptsPairing` (the Stream Deck's) and nothing else; `servers.json` keeps only its SHA-256
   (`api.paired`). Remove on the Stream Deck page deletes it and cuts the connection. Regenerate does not touch it.

@@ -78,11 +78,11 @@ public sealed class JsonFile<T> : IDisposable where T : class, new()
 
     public void ScheduleSave()
     {
-        var text = SecretJson.Serialize(Value, _path);
         lock (_gate)
         {
+            // Inside the lock: a save that began earlier must not replace the text of a later one.
+            _pending = SecretJson.Serialize(Value, _path);
             _snapshot = null;
-            _pending = text;
             if (_disposed) Flush();   // no timer any more: a late edit during shutdown is written straight away
             else _timer.Change(Debounce, Timeout.InfiniteTimeSpan);
         }

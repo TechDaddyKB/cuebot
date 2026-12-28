@@ -41,14 +41,27 @@ public sealed class PatreonWebhookHandler(JsonFile<WebhooksSettings> settings, E
     private PatreonContext Context(bool isTest) =>
         new(Tracker.Currency, Clock.GetUtcNow(), isTest ? 0 : Options.StaleHours, Tracker.FindTier);
 
+    /// <summary>
+    /// The campaign in every "Send test" of Patreon's webhook page: Patreon's own "Engineering at Patreon". Those deliveries
+    /// carry no test flag, and are signed like real ones.
+    /// </summary>
+    internal const string TestCampaignId = "11410294";
+
+    private static bool IsPatreonTest(JsonElement root) =>
+        root.Child("data")?.Path("relationships.campaign.data").Str("id") == TestCampaignId;
+
     private protected override bool Verify(WebhookDelivery delivery) =>
         WebhookVerification.CheckHmacMd5Hex(Settings.Secret.Trim(), delivery.Body, delivery.Header("X-Patreon-Signature"));
 
     private protected override IReadOnlyList<WebhookEvent> Map(WebhookDelivery delivery)
     {
         var topic = delivery.Header("X-Patreon-Event").Trim();
-        var e = Map(topic, JsonReaders.ParseBody(delivery.BodyText), isTest: false, Context(isTest: false));
+        var root = JsonReaders.ParseBody(delivery.BodyText);
+        var isTest = IsPatreonTest(root);
+        var e = Map(topic, root, isTest, Context(isTest));
         if (e is null) return [];
+        // Every click on "Send test" sends the same body: only the delivery id tells a retry from a second click.
+        if (isTest) return [e];
         var id = WebhookFilters.Text(e.Args, "id");
         List<string> keys = [$"{topic}:{WebhookVerification.BodyHash(delivery.Body)}"];
         // A re-sent new pledge names the same pledge start; a later new pledge of the same member has a later one.
@@ -62,7 +75,8 @@ public sealed class PatreonWebhookHandler(JsonFile<WebhooksSettings> settings, E
     private protected override IReadOnlyList<WebhookEvent>? Sample(string kind) =>
         Samples.TryGetValue(kind, out var sample) && Map(sample.Topic, JsonReaders.ParseBody(sample.Json), isTest: true, Context(isTest: true)) is { } e ? [e] : null;
 
-    private protected override Task EnrichAsync(WebhookEvent e, CancellationToken ct) => Tracker.EnrichAsync(e, ct);
+    private protected override Task EnrichAsync(WebhookEvent e, CancellationToken ct) =>
+        e.Args["isTest"] is true ? Task.CompletedTask : Tracker.EnrichAsync(e, ct);
 
     private protected override IReadOnlyList<BotEvent> BeforePublish(WebhookEvent e)
     {

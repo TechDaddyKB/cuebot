@@ -32,6 +32,9 @@ public sealed class ApiPairing(Func<ServerSettings> settings, Action save, Actio
     /// <summary>After "Don't allow", or a request nobody answered, no new one for this long: a program cannot keep asking.</summary>
     public static readonly TimeSpan Quiet = TimeSpan.FromSeconds(30);
 
+    /// <summary>After the streamer's answer the program has this long to collect it and connect.</summary>
+    public static readonly TimeSpan Grace = TimeSpan.FromSeconds(30);
+
     public const int MaxPaired = 20;
 
     private readonly TimeProvider _time = time ?? TimeProvider.System;
@@ -45,6 +48,8 @@ public sealed class ApiPairing(Func<ServerSettings> settings, Action save, Actio
         public PairingRequest Request { get; } = request;
         public byte[] SecretHash { get; } = secretHash;
         public bool? Allowed { get; set; }
+        /// <summary>Made when the answer is collected. The program counts as connected only once it uses it.</summary>
+        public string? Token { get; set; }
         public ITimer? Timer { get; set; }
         public void Dispose() => Timer?.Dispose();
     }
@@ -73,7 +78,7 @@ public sealed class ApiPairing(Func<ServerSettings> settings, Action save, Actio
                 refused.Dispose();
                 _waiting = null;
             }
-            if (_waiting is not null) throw new ApiException(409, "Another request is waiting in Cuebot. Answer it there, or try again in 2 minutes.");
+            if (_waiting is not null) throw new ApiException(409, "Another program is connecting right now. Answer it in Cuebot, or try again in 2 minutes.");
             if (now < _quietUntil) throw new ApiException(429, $"Try again in {Math.Ceiling((_quietUntil - now).TotalSeconds)} seconds.");
             if (Paired.Count >= MaxPaired) throw new ApiException(409, "Too many programs are connected. Remove one on Cuebot's Stream Deck page.");
             request = new PairingRequest(Guid.NewGuid(), name, RandomNumberGenerator.GetInt32(0, 10_000).ToString("0000", CultureInfo.InvariantCulture), now + Lifetime);
@@ -95,6 +100,7 @@ public sealed class ApiPairing(Func<ServerSettings> settings, Action save, Actio
             if (_waiting is not { Allowed: null } waiting || waiting.Request.Id != request) return false;
             waiting.Allowed = allow;
             name = waiting.Request.Name;
+            waiting.Timer?.Change(Grace, Timeout.InfiniteTimeSpan);   // an answer in the last second still gets through
             if (!allow) _quietUntil = _time.GetUtcNow() + Quiet;
         }
         log(allow ? $"{name}: allowed to connect" : $"{name}: not allowed to connect");
@@ -104,47 +110,60 @@ public sealed class ApiPairing(Func<ServerSettings> settings, Action save, Actio
 
     /// <summary>
     /// What the program gets when it asks for its answer: "waiting", "denied", "expired", or "allowed" with its token.
-    /// The token is made here and given once, so an answer nobody collects leaves nothing behind.
+    /// Asking again gives the same token until it is used: the first reply may have been lost on the way.
     /// </summary>
     internal JsonObject Collect(string? secret)
     {
-        string token;
         lock (_gate)
         {
             if (_waiting is not { } waiting || string.IsNullOrEmpty(secret)
                 || !CryptographicOperations.FixedTimeEquals(waiting.SecretHash, Hash(secret))) return State("expired");
             if (waiting.Allowed is null) return State("waiting");
-            _waiting = null;
-            waiting.Dispose();
-            if (waiting.Allowed == false) return State("denied");
-            token = ApiToken.Generate();
-            var app = new PairedApp { Name = waiting.Request.Name, PairedAt = _time.GetUtcNow(), TokenHash = Convert.ToHexString(Hash(token)) };
-            // A new list each time: the settings may be written while this runs.
-            settings().Api.Paired = [.. Paired, app];
-            save();
+            if (waiting.Allowed == false)
+            {
+                _waiting = null;
+                waiting.Dispose();
+                return State("denied");
+            }
+            var answer = State("allowed");
+            answer["token"] = waiting.Token ??= ApiToken.Generate();
+            return answer;
         }
-        Changed?.Invoke();
-        var answer = State("allowed");
-        answer["token"] = token;
-        return answer;
 
         static JsonObject State(string state) => new() { ["state"] = state };
     }
 
-    /// <summary>For a connection with a paired program's token: a token that ends when the program is removed. Null when the token is not one.</summary>
+    /// <summary>
+    /// For a connection with a paired program's token: a token that ends when the program is removed. Null when the token
+    /// is not one. The first use of a new token puts the program on the list.
+    /// </summary>
     internal CancellationToken? Connect(string? token)
     {
         if (string.IsNullOrEmpty(token)) return null;
         var hash = Hash(token);
+        var added = false;
+        CancellationTokenSource? source;
         lock (_gate)
         {
             Guid? found = null;
             foreach (var app in Paired)
                 if (Matches(app.TokenHash, hash)) found = app.Id;
+            if (found is null && _waiting is { Allowed: true, Token: { } fresh } waiting && CryptographicOperations.FixedTimeEquals(Hash(fresh), hash))
+            {
+                _waiting = null;
+                waiting.Dispose();
+                var app = new PairedApp { Name = waiting.Request.Name, PairedAt = _time.GetUtcNow(), TokenHash = Convert.ToHexString(hash) };
+                // A new list each time: the settings may be written while this runs.
+                settings().Api.Paired = [.. Paired, app];
+                save();
+                found = app.Id;
+                added = true;
+            }
             if (found is not { } id) return null;
-            if (!_connected.TryGetValue(id, out var source)) _connected[id] = source = new CancellationTokenSource();
-            return source.Token;
+            if (!_connected.TryGetValue(id, out source)) _connected[id] = source = new CancellationTokenSource();
         }
+        if (added) Changed?.Invoke();
+        return source.Token;
     }
 
     /// <summary>Takes the permission back and ends the program's connections.</summary>

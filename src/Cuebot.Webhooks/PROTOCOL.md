@@ -25,7 +25,7 @@ deduplicated.
 publishes a built-in sample locally, marked `isTest`, without verification. Deliveries sent by a service's own test
 button are marked `isTest` where the service says so (Fourthwall `testMode`, Shopify `"test": true` in the body — a
 documented sample-payload field — or an `X-Shopify-Test: true` header, seen in captured deliveries but not documented,
-Ko-fi's placeholder transaction id); Patreon and Throne test sends carry no test flag.
+Ko-fi's placeholder transaction id, Patreon's sample campaign 11410294); Throne's test sends carry no test flag.
 
 | Route | Verification | What the user enters |
 | --- | --- | --- |
@@ -41,7 +41,7 @@ Custom hooks were tried on 2026-12-28 through the shared relay: the 3 good calls
 **How to send a real test** (through the relay, verified like a real delivery):
 
 - Ko-fi: ko-fi.com/manage/webhooks → the test buttons (donation, subscription, commission, shop order); all reuse one transaction id.
-- Patreon: patreon.com/portal/registration/register-webhooks → *Send Test* next to each trigger (no test flag; `posts:publish` cannot be test-sent). (Patreon does not document this path; check in the dashboard.)
+- Patreon: patreon.com/portal/registration/register-webhooks → *Send Test* next to each trigger (no test flag, but always the campaign 11410294, which marks them `isTest`; every click is published).
 - Shopify: Settings → Notifications → Webhooks → ⋯ next to the webhook → *Send test* (whether it sets `"test": true`, the header, or both is not documented).
 - Fourthwall: Settings → For developers → Webhooks → *Send test notification* (arrives with `testMode: true`).
 - Throne: Settings → Integrations → Webhooks → the test button. (Throne does not document this path; check in the dashboard.)

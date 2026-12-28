@@ -181,6 +181,26 @@ public sealed class PatreonFeatureTests : IDisposable
     }
 
     [Fact]
+    public void Patreons_own_test_sends_are_tests_and_change_no_totals()
+    {
+        var root = JsonNode.Parse(Pledge)!;
+        root["data"]!["relationships"]!["campaign"]!["data"]!["id"] = PatreonWebhookHandler.TestCampaignId;
+        root["data"]!["attributes"]!["pledge_relationship_start"] = "2025-03-02T13:37:00.000+00:00";
+        root["data"]!["attributes"]!["last_charge_date"] = "2025-03-02T13:37:00.000+00:00";
+        var body = root.ToJsonString();
+        for (var click = 0; click < 2; click++) Assert.Equal(WebhookOutcome.Handled, Send("members:pledge:create", body));
+        Assert.Equal(2, _h.Events(PatreonEventTypes.PledgeCreated).Count());
+        var e = Last(PatreonEventTypes.PledgeCreated);
+        Assert.Equal((true, false), (e.Args["isTest"], e.Args["isStale"]));
+        Assert.Equal(WebhookOutcome.Handled, Send("members:pledge:update", body));
+        Assert.Equal("upgrade", Last(PatreonEventTypes.PledgeUpdated).Args["direction"]);
+        Assert.Equal(0, _patreon.Tracker.Totals().PaidCount);
+
+        Assert.Equal(WebhookOutcome.Handled, Send("members:pledge:create", Pledge));
+        Assert.Equal((false, 1), (Last(PatreonEventTypes.PledgeCreated).Args["isTest"], _patreon.Tracker.Totals().PaidCount));
+    }
+
+    [Fact]
     public void Tier_filter_matches_titles_with_commas_lists_and_picks_by_id()
     {
         var gold = Pledge.Replace("\"title\": \"Supporter\"", "\"title\": \"Gold, Silver & Bronze\"", StringComparison.Ordinal);

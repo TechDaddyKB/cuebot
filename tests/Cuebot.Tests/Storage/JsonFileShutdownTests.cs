@@ -25,6 +25,36 @@ public class JsonFileShutdownTests
         return condition();
     }
 
+    public sealed class Slow
+    {
+        internal static Action? WhileReading;
+        private string _name = "";
+        public string Name
+        {
+            get { var name = _name; Interlocked.Exchange(ref WhileReading, null)?.Invoke(); return name; }
+            set => _name = value;
+        }
+    }
+
+    [Fact]
+    public async Task A_save_that_began_earlier_does_not_replace_a_later_one()
+    {
+        using var dir = new TempDir();
+        using var log = new AppLog(new AppPaths(dir.Path));
+        using var file = new JsonFile<Slow>(Path.Combine(dir.Path, "slow.json"), log);
+        file.Value.Name = "old";
+        Task later = Task.CompletedTask;
+        Slow.WhileReading = () =>
+        {
+            later = Task.Run(() => { file.Value.Name = "new"; file.ScheduleSave(); });
+            later.Wait(300);   // it now waits its turn
+        };
+        file.ScheduleSave();
+        await later;
+        file.Flush();
+        Assert.Contains("new", File.ReadAllText(file.FilePath));
+    }
+
     [Fact]
     public void A_failed_save_after_the_log_closed_does_not_throw()
     {

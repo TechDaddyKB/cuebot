@@ -20,7 +20,7 @@ public sealed partial class MainWindowViewModel
     public bool HasPairingRequest => PairingRequest is not null;
 
     public string PairingText => PairingRequest is { } r
-        ? $"Connect the {r.Name}? It wants to run your actions. Click Allow only if you just clicked Connect there and it shows the number {r.Number}."
+        ? $"Connect the {r.Name}? It can then run your actions, turn them on or off, and read and change your global variables. Click Allow only if you just clicked Connect there and it shows the number {r.Number}."
         : "";
 
     // The request on the button, so a new one that comes just before the click is not answered by it.

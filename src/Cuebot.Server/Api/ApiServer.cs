@@ -185,10 +185,14 @@ public sealed class ApiServer : IAsyncDisposable
         }
     }
 
+    private static readonly string[] ForwardingHeaders = ["Forwarded", "X-Forwarded-For", "X-Forwarded-Host", "X-Real-IP", "Via", "CF-Connecting-IP"];
+
     private static bool IsProgramHere(HttpContext context)
     {
         var headers = context.Request.Headers;
         if (headers.Origin.Count > 0 || headers.ContainsKey("Sec-Fetch-Site") || headers.ContainsKey("Referer")) return false;
+        // A tunnel or proxy on this computer passes on requests from outside.
+        if (ForwardingHeaders.Any(headers.ContainsKey)) return false;
         if (context.Connection.RemoteIpAddress is not { } remote || !IPAddress.IsLoopback(remote.IsIPv4MappedToIPv6 ? remote.MapToIPv4() : remote)) return false;
         var host = context.Request.Host.Host.Trim('[', ']');
         return host.Equals("localhost", StringComparison.OrdinalIgnoreCase) || (IPAddress.TryParse(host, out var ip) && IPAddress.IsLoopback(ip));

@@ -61,7 +61,9 @@ public sealed class PairingTests : IAsyncLifetime
     {
         var request = await AskAsync();
         Assert.True(Pairing.Answer(Pairing.Pending!.Id, allow: true));
-        return (string)(await AnswerAsync(request))["token"]!;
+        var token = (string)(await AnswerAsync(request))["token"]!;
+        using var first = await ConnectAsync(token);   // the first connection puts it on the list
+        return token;
     }
 
     private async Task<ClientWebSocket> ConnectAsync(string token, string route = "streamdeck")
@@ -74,25 +76,25 @@ public sealed class PairingTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Allow_gives_a_token_once_and_only_its_hash_is_kept()
+    public async Task Allow_gives_a_token_and_only_its_hash_is_kept()
     {
         var request = await AskAsync();
         Assert.Equal("waiting", (string?)(await AnswerAsync(request))["state"]);
         Assert.Empty(Pairing.Paired);
         Assert.True(Pairing.Answer(Pairing.Pending!.Id, allow: true));
         Assert.Null(Pairing.Pending);
-        Assert.Empty(Pairing.Paired);   // nothing until it is collected
 
         var answer = await AnswerAsync(request);
         var token = (string)answer["token"]!;
         Assert.Equal("allowed", (string?)answer["state"]);
+        Assert.Equal(token, (string?)(await AnswerAsync(request))["token"]);   // the first reply may have been lost
+        Assert.Empty(Pairing.Paired);
+        using var socket = await ConnectAsync(token);
+        Assert.Equal(WebSocketState.Open, socket.State);
         Assert.Equal("expired", (string?)(await AnswerAsync(request))["state"]);
         Assert.Single(Pairing.Paired);
         Assert.DoesNotContain(token, JsonSerializer.Serialize(_manager.Settings, Json.Options));
         Assert.DoesNotContain(token, string.Join('\n', _h.Log.Recent().Select(e => e.Message)));
-
-        using var socket = await ConnectAsync(token);
-        Assert.Equal(WebSocketState.Open, socket.State);
     }
 
     [Fact]
@@ -161,6 +163,8 @@ public sealed class PairingTests : IAsyncLifetime
     [InlineData("Origin", "http://localhost:3000")]
     [InlineData("Origin", "null")]
     [InlineData("Sec-Fetch-Site", "same-origin")]
+    [InlineData("X-Forwarded-For", "203.0.113.5")]
+    [InlineData("CF-Connecting-IP", "203.0.113.5")]
     [InlineData("Host", "evil.example")]
     [InlineData("Host", "cuebot.local")]
     public async Task Web_pages_cannot_ask(string header, string value)
@@ -220,13 +224,22 @@ public sealed class PairingTests : IAsyncLifetime
         Assert.Equal("expired", (string?)pairing.Collect(secret)["state"]);
         Assert.Equal(429, Assert.Throws<ApiException>(() => pairing.Start("Test")).Status);
         time.Advance(ApiPairing.Quiet);
-        pairing.Start("Test");
-        Assert.NotNull(pairing.Pending);
+        (request, secret) = pairing.Start("Test");
 
-        // Allowed but never collected: nothing is left behind.
-        Assert.True(pairing.Answer(pairing.Pending!.Id, allow: true));
-        time.Advance(ApiPairing.Lifetime);
+        // Allowed in the last second: there is still time to collect it. Never used: nothing is left behind.
+        time.Advance(ApiPairing.Lifetime - TimeSpan.FromSeconds(1));
+        Assert.True(pairing.Answer(request.Id, allow: true));
+        time.Advance(TimeSpan.FromSeconds(5));
+        var token = (string?)pairing.Collect(secret)["token"];
+        time.Advance(ApiPairing.Grace);
+        Assert.Null(pairing.Connect(token));
         Assert.Empty(pairing.Paired);
+
+        (request, secret) = pairing.Start("Test");
+        pairing.Answer(request.Id, allow: true);
+        Assert.NotNull(pairing.Connect((string?)pairing.Collect(secret)["token"]));
+        time.Advance(ApiPairing.Lifetime);
+        Assert.Single(pairing.Paired);
     }
 
     private sealed class Clock : TimeProvider
@@ -238,7 +251,7 @@ public sealed class PairingTests : IAsyncLifetime
 
         public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
         {
-            var timer = new Timer(() => callback(state), _now + dueTime);
+            var timer = new Timer(this, () => callback(state), _now + dueTime);
             _timers.Add(timer);
             return timer;
         }
@@ -249,12 +262,12 @@ public sealed class PairingTests : IAsyncLifetime
             foreach (var timer in _timers.Where(t => !t.Done && t.Due <= _now).ToArray()) timer.Fire();
         }
 
-        private sealed class Timer(Action run, DateTimeOffset due) : ITimer
+        private sealed class Timer(Clock clock, Action run, DateTimeOffset due) : ITimer
         {
-            public DateTimeOffset Due { get; } = due;
+            public DateTimeOffset Due { get; private set; } = due;
             public bool Done { get; private set; }
             public void Fire() { Done = true; run(); }
-            public bool Change(TimeSpan dueTime, TimeSpan period) => false;
+            public bool Change(TimeSpan dueTime, TimeSpan period) { Due = clock._now + dueTime; return true; }
             public void Dispose() => Done = true;
             public ValueTask DisposeAsync() { Done = true; return default; }
         }

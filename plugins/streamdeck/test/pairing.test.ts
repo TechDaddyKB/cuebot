@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Pairing, pairingUrl } from "../src/pairing.js";
+import { Pairing, pairingUrl, sameConnection } from "../src/pairing.js";
 
 type Answer = { status: number; body: Record<string, unknown> };
 
@@ -40,6 +40,8 @@ describe("Pairing", () => {
 		[[asked, state("denied")], "not to allow"],
 		[[asked, state("waiting")], "in time"],
 		[[{ status: 404, body: {} }], "REST API is off"],
+		[[asked, state("waiting"), { status: 404, body: {} }], "REST API is off"],
+		[[asked, new Error("closed")], "stopped answering"],
 		[[{ status: 401, body: {} }], "too old"],
 		[[{ status: 429, body: { error: "Try again in 12 seconds." } }], "12 seconds"],
 		[[Object.assign(new Error("fetch failed"), { cause: new Error("connect ECONNREFUSED 127.0.0.1:7475") })], "not running"],
@@ -48,6 +50,23 @@ describe("Pairing", () => {
 		await pairing.start({});
 		expect(seen.failed.join()).toContain(text);
 		expect(seen.tokens).toEqual([]);
+	});
+
+	it("keeps asking through a server error", async () => {
+		const { pairing, seen } = setup([asked, { status: 503, body: {} }, state("allowed", { token: "cb_own" })]);
+		await pairing.start({});
+		expect(seen.tokens).toEqual(["cb_own"]);
+	});
+
+	it("stops without a word when another connection is entered meanwhile", async () => {
+		const { pairing, seen } = setup([asked, state("allowed", { token: "cb_own" })]);
+		const started = pairing.start({ port: "7475" });
+		pairing.settingsChanged({ port: 7475 as never, token: " " });   // the same
+		pairing.settingsChanged({ port: "8000", token: "typed" });
+		await started;
+		expect(seen.tokens).toEqual([]);
+		expect(seen.failed).toEqual([]);
+		expect(sameConnection({ host: " a " }, { host: "a", token: "" })).toBe(true);
 	});
 
 	it("asks only on this computer", () => {

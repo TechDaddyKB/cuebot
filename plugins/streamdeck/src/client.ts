@@ -105,10 +105,13 @@ export class CuebotClient {
 		this.#open();
 	}
 
-	/** Stops trying and shows this instead (while connecting with a click, or when that failed). Reconnect tries again. */
-	pause(status: Status): void {
+	/** Stops trying and shows this instead (while connecting with a click). With `resume`, a connection that was set up is tried again. */
+	pause(status: Status, resume = false): void {
 		this.#teardown();
-		this.#setStatus(status);
+		if (resume && this.#connection) {
+			this.#attempts = 4;   // 16 s: long enough to read why the click did not work
+			this.#failed(status.message);
+		} else this.#setStatus(status);
 	}
 
 	/** Drops the connection and connects again now. */

@@ -11,8 +11,8 @@ export type PairingDeps = {
 	/** What the settings page shows while the streamer has to click in Cuebot. */
 	show: (message: string) => void;
 	fail: (message: string) => void;
-	/** The token Cuebot made for this plugin. */
-	done: (token: string) => Promise<void> | void;
+	/** The token Cuebot made for this plugin, for the connection settings it was asked with. */
+	done: (token: string, asked: GlobalSettings) => Promise<void> | void;
 };
 
 const LOCAL = ["127.0.0.1", "localhost", "::1", "[::1]"];
@@ -22,20 +22,25 @@ const LOCAL = ["127.0.0.1", "localhost", "::1", "[::1]"];
  * Allow in Cuebot. Cuebot only takes this from its own computer.
  */
 export class Pairing {
-	#running = false;
+	#asked: GlobalSettings | null = null;
 
 	constructor(private readonly deps: PairingDeps) {}
 
 	async start(settings: GlobalSettings): Promise<void> {
-		if (this.#running) return;
-		this.#running = true;
+		if (this.#asked) return;
+		this.#asked = settings;
 		try {
 			await this.#run(settings);
 		} catch (error) {
-			this.deps.fail(error instanceof Error ? error.message : String(error));
+			if (this.#asked === settings) this.deps.fail(error instanceof Error ? error.message : String(error));
 		} finally {
-			this.#running = false;
+			if (this.#asked === settings) this.#asked = null;
 		}
+	}
+
+	/** Another host, port or token was entered meanwhile: that one counts, so stop asking. */
+	settingsChanged(settings: GlobalSettings): void {
+		if (this.#asked && !sameConnection(this.#asked, settings)) this.#asked = null;
 	}
 
 	async #run(settings: GlobalSettings): Promise<void> {
@@ -46,17 +51,33 @@ export class Pairing {
 		const { request, number, expiresInSeconds } = asked.body;
 		if (asked.status !== 200 || typeof request !== "string") throw new Error(refusal(asked));
 		this.deps.show(`Click Allow in Cuebot if it shows the number ${String(number)}`);
-		const end = this.deps.now() + (Number(expiresInSeconds) || 120) * 1000;
+		// Cuebot says when the time is up; a click in the last second gets a little longer.
+		const end = this.deps.now() + (Number(expiresInSeconds) || 120) * 1000 + 30_000;
+		let lost = 0;
 		while (this.deps.now() < end) {
 			await this.deps.wait(1000);
-			const answer = await this.deps.post(`${base}/answer`, { request }).catch(() => null);   // Cuebot restarts its server: ask again
-			if (!answer || answer.body.state === "waiting") continue;
-			if (answer.body.state === "allowed" && typeof answer.body.token === "string") return void (await this.deps.done(answer.body.token));
+			if (this.#asked !== settings) return;
+			const answer = await this.deps.post(`${base}/answer`, { request }).catch(() => null);
+			if (this.#asked !== settings) return;
+			if (!answer || answer.status >= 500) {
+				// Cuebot restarts its server: ask again for a while.
+				if (++lost >= 20) throw new Error("Cuebot stopped answering. Click Connect to ask again.");
+				continue;
+			}
+			lost = 0;
+			if (answer.status !== 200) throw new Error(refusal(answer));
+			if (answer.body.state === "waiting") continue;
+			if (answer.body.state === "allowed" && typeof answer.body.token === "string") return void (await this.deps.done(answer.body.token, settings));
 			if (answer.body.state === "denied") throw new Error("Cuebot was told not to allow this. Click Connect to ask again.");
 			break;
 		}
 		throw new Error("Nobody clicked Allow in Cuebot in time. Click Connect to ask again.");
 	}
+}
+
+export function sameConnection(a: GlobalSettings, b: GlobalSettings): boolean {
+	const text = (value: unknown): string => (value ?? "").toString().trim();
+	return text(a.host) === text(b.host) && text(a.port) === text(b.port) && text(a.token) === text(b.token);
 }
 
 /** The address to ask. Only on this computer: from another one the token has to be typed. */
