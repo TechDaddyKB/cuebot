@@ -39,11 +39,11 @@ internal sealed class SourceReadLog
     }
 
     /// <summary>Only the declaring type of an unknown field comes from the schema. Never echo an input name.</summary>
-    public void Unknown(SourceSection section, string type, string? field)
+    public void Unknown(SourceSection section, string type, string? field, long count = 1)
     {
         UnreadDetails++;
         var key = (section, field is null ? OtherName : type, field is null ? null : OtherName);
-        _unknown[key] = _unknown.GetValueOrDefault(key) + 1;
+        _unknown[key] = _unknown.GetValueOrDefault(key) + count;
     }
 
     public void UnknownTables(long count)

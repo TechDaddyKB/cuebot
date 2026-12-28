@@ -61,11 +61,11 @@ public sealed partial class MoveReportBuilder
             {
                 var mapping = new Import.GameMapping(_profile, command, id => _profile.Currencies.Count(c => c.OwnId == id) == 1 ? id.ToString("D") : null);
                 if (mapping.Read() is null) draft.Add(MoveOutcome.NeedsYou, "Game", Import.GameImport.Skipped);
-                else _tasks.Add(MoveTaskKind.Review, Import.GameImport.Check, draft.Name);
+                else Todo(draft, MoveTaskKind.Review, Import.GameImport.Check);
                 foreach (var text in mapping.Review.Distinct(StringComparer.Ordinal))
                 {
                     draft.Add(MoveOutcome.NeedsYou, "Game", text);
-                    _tasks.Add(MoveTaskKind.Review, text, draft.Name);
+                    Todo(draft, MoveTaskKind.Review, text);
                 }
             }
             Command(draft, command, "");
@@ -94,11 +94,18 @@ public sealed partial class MoveReportBuilder
                 CountKind(_catalog.LookupRequirement(rule.Kind));
                 draft.Add(MoveOutcome.NeedsALook, where, wait);
             }
-            else if (rule.IsKnown) Judge(draft, _catalog.LookupRequirement(rule.Kind), where);
-            else draft.Add(MoveOutcome.NeedsALook, where, "Cuebot does not know this rule. Without it, the wrong people could use the command.");
+            else if (Import.GameMapping.IsGame(command) || Import.RuleProblem.Of(command, rule, _profile).ToArray() is not { Length: > 0 } problems)
+            {
+                if (rule.IsKnown) Judge(draft, _catalog.LookupRequirement(rule.Kind), where);
+                else draft.Add(MoveOutcome.NeedsALook, where, "Cuebot does not know this rule. Without it, the wrong people could use the command.");
+            }
+            else
+            {
+                // What Cuebot does with rules of this kind is no promise for this one.
+                CountKind(_catalog.LookupRequirement(rule.Kind));
+                foreach (var problem in problems) draft.Add(MoveOutcome.StaysOff, where, problem.Why);
+            }
             var fields = rule.Fields;
-            if (rule.Kind == "RoleRequirementModel" && TierProblem(fields, command.EventType?.Number is not (220 or 221) && _profile.Settings.Flag("ExplicitUserRoleRequirements")) is { } problem)
-                draft.Add(MoveOutcome.NeedsALook, where, problem);
             if (rule.Kind == "ThresholdRequirementModel" && fields.Integer("Amount") > 1 && fields.Flag("RunForEachUser"))
                 draft.Add(MoveOutcome.Differs, where, ViewerTargetNote);
             if (rule.Kind == Import.DeleteMessageRule.Kind && Import.DeleteMessageRule.NoteOf(command, fields, _profile.Settings) is { } deletes)
@@ -107,21 +114,14 @@ public sealed partial class MoveReportBuilder
                 if (deletes == Import.DeleteMessageRule.Note && (_reads is null || _planned.Contains(command.Id)))
                 {
                     draft.Add(MoveOutcome.NeedsYou, where, Import.DeleteMessageRule.Review);
-                    _tasks.Add(MoveTaskKind.Review, Import.DeleteMessageRule.Review, draft.Name);
+                    Todo(draft, MoveTaskKind.Review, Import.DeleteMessageRule.Review);
                 }
             }
-            if (rule.Kind switch
-            {
-                "CooldownRequirementModel" => fields.Choice("Type") is null
-                    || fields.Choice("Type")?.Number is 2 or 3 && string.IsNullOrWhiteSpace(fields.Text("GroupName")),
-                "CurrencyRequirementModel" => fields.Choice("RequirementType") is null || fields.Id("CurrencyID") is null || !command.IsGame && BadCost(fields),
-                "RankRequirementModel" => fields.Choice("MatchType") is null || fields.Id("RankSystemID") is null,
-                "ArgumentsRequirementModel" => fields.List("Items").Any(i => i.Fields.Choice("Type") is null),
-                _ => false,
-            }) draft.Add(MoveOutcome.NeedsALook, where, "Part of this rule is missing. Check who can use the command and what it costs.");
             Ask(draft, fields, where);
             Details(draft, fields, where);
         }
+        if (!Import.GameMapping.IsGame(command) && command.Requirements.Count(r => r.Kind == "ThresholdRequirementModel" && r.Fields.Integer("Amount") > 1) > 1)
+            draft.Add(MoveOutcome.StaysOff, inside.TrimEnd(',', ' '), Import.RuleProblem.Targets.Why);
         Steps(draft, command.Steps, inside + "Step ");
         // Command names, rule names and reward identifiers are literals. Costs and feedback settings are numbers.
         Ask(draft, command.Fields, inside);
@@ -169,7 +169,7 @@ public sealed partial class MoveReportBuilder
             foreach (var check in _steps.Checks(step))
             {
                 draft.Add(check.Outcome, where, check.Text);
-                if (check.Outcome == MoveOutcome.NeedsYou) _tasks.Add(check.Task, check.Text, draft.Name);
+                if (check.Outcome == MoveOutcome.NeedsYou) Todo(draft, check.Task, check.Text);
             }
             if ((Import.LocalReview.Problem(step) ?? Import.CommandStep.Problem(step, _profile, id => _own.GetValueOrDefault(id))) is { } problem) draft.Add(MoveOutcome.NeedsYou, where, problem);
             if (step.Kind == "SoundActionModel" && step.Fields.Integer("ActionType") != 1 && NoOutput(step)) draft.Add(MoveOutcome.NeedsYou, where, Import.AudioSteps.MissingDevice);
@@ -177,12 +177,12 @@ public sealed partial class MoveReportBuilder
             if (Import.LocalReview.MissingFile(step) is { } missing)
             {
                 draft.Add(MoveOutcome.NeedsYou, where, missing);
-                _tasks.Add(MoveTaskKind.PickFile, missing, draft.Name);
+                Todo(draft, MoveTaskKind.PickFile, missing);
             }
             if (step.Risk.HasFlag(SourceRisk.PageCode) && !OverlayStepPlan.Temporary(step.Fields.Map("OverlayItemV3")))
                 draft.Add(MoveOutcome.Differs, where, "This overlay has its own page code. Cuebot cannot tell yet if you changed it. Your changes stay off until you read them.");
-            _hasSteps |= step.IsKnown;
-            if (step.IsKnown) _services.Add(Compact(step.Kind[..^"ActionModel".Length]));
+            _hasSteps |= step.IsKnown && !draft.IsClosed;
+            if (step.IsKnown && !draft.IsClosed) _services.Add(Compact(step.Kind[..^"ActionModel".Length]));
             // The speech rule asks about the service itself, once for all steps.
             Ask(draft, step.Fields, where, spoken ? "ProviderType" : "");
             StepCodes(draft, step);
@@ -203,7 +203,7 @@ public sealed partial class MoveReportBuilder
         {
             const string review = "Check and approve changes to many viewers’ points before running this step.";
             draft.Add(MoveOutcome.NeedsYou, where, review);
-            _tasks.Add(MoveTaskKind.Review, review, draft.Name);
+            Todo(draft, MoveTaskKind.Review, review);
         }
 
         var service = step.Kind switch
@@ -222,11 +222,11 @@ public sealed partial class MoveReportBuilder
             },
             _ => null,
         };
-        if (service is null) return;
+        if (service is null || draft.IsClosed) return;
         _services.Add(Compact(service));
         var connect = MoveTasks.Connect(service);
         draft.Add(MoveOutcome.NeedsYou, where, connect);
-        _tasks.Add(MoveTaskKind.SignIn, connect, draft.Name);
+        Todo(draft, MoveTaskKind.SignIn, connect);
     }
 
     /// <summary>What Cuebot's own step can do that needs approval. Where there are more steps, one with a file is only made when a file is set, which the risk of the step tells.</summary>
@@ -250,6 +250,7 @@ public sealed partial class MoveReportBuilder
     /// <summary>A command that runs another one works only as well as that one does, however long the chain is.</summary>
     private void FollowCalls()
     {
+        _calls.RemoveAll(c => c.Caller.IsClosed);
         var callers = _calls.Where(c => _commands.ContainsKey(c.Called)).ToLookup(c => _commands[c.Called], c => c.Caller);
         foreach (var (caller, called) in _calls)
             if (!_commands.TryGetValue(called, out var target)) caller.Add(MoveOutcome.NeedsALook, "", "It runs a command that is no longer in this backup.");
@@ -260,14 +261,14 @@ public sealed partial class MoveReportBuilder
         var own = _drafts.ToDictionary(d => d, d => d.Outcome);
         var changed = new Queue<Draft>(_commands.Values.Where(d => d.Outcome > MoveOutcome.Ready));
         while (changed.TryDequeue(out var called))
-            foreach (var caller in callers[called])
+            foreach (var caller in called.IsClosed ? [] : callers[called])
                 if (caller.Outcome < called.Outcome)
                 {
                     caller.Raise(called.Outcome);
                     changed.Enqueue(caller);
                 }
         foreach (var (caller, id) in _calls.Distinct())
-            if (_commands.TryGetValue(id, out var called) && called != caller && called.Outcome > own[caller])
+            if (_commands.TryGetValue(id, out var called) && called != caller && !called.IsClosed && called.Outcome > own[caller])
                 caller.Add(called.Outcome, "", $"It runs \"{called.Name}\", and for that one the answer is: {MoveTexts.Title(called.Outcome)}.");
     }
 
@@ -315,7 +316,7 @@ public sealed partial class MoveReportBuilder
         {
             var question = $"What did you choose for \"{MoveTexts.Words(name)}\": {string.Join(" or ", choice.Meanings.Select(MoveTexts.Words))}? The backup does not say which.";
             draft.Add(MoveOutcome.NeedsYou, where, question);
-            _tasks.Add(MoveTaskKind.Question, question, draft.Name);
+            Todo(draft, MoveTaskKind.Question, question);
         }
         foreach (var item in value.Items) Ask(draft, name, item, where);
         if (value.Kind == SourceValueKind.Map) Ask(draft, value.Fields, where);

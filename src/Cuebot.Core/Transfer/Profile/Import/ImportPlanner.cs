@@ -93,10 +93,14 @@ public sealed class ImportPlanner
                 if (drafts.TryAdd(draft.Source, draft))
                     decided.Add(draft.Source, Decide(draft, options, current, source.Info.Saved, edits));
         }
-        // A report that was made without a plan, or for other choices, does not know which details stay behind.
+        var counted = drafts.Values.Where(d => d.Counted is not null).GroupBy(d => (d.Source.Section, d.Name)).ToDictionary(g => g.Key, g => Count(g).ToList());
+        foreach (var rows in builder.Counts.GroupBy(c => (c.Source.Section, c.Name))) counted[rows.Key] = [.. rows.Select(Counted)];
+        // The report says what this plan decided. One that was made without a plan, or for other choices, is made new.
         // Waiting accounts, edited strikes and the decision to skip all viewers can change between previews.
-        if (builder.Viewers is not null || report?.Detailed?.SetEquals(planned) != true)
-            report = MoveReportBuilder.Build(source, voices, options.Speech, Links, cancel, viewers, builder.Reads, planned, builder.Viewers?.Preview, skippedViewers);
+        var decisions = new MoveDecisions(drafts.Values.Where(d => d.Counted is null).ToDictionary(d => d.Source, d => decided[d.Source] is var made
+            ? new MoveDecision(made.Status, made.Why, made.IsFinal, d.KeptOff, d.Blocked, d.Placeholders) : null!), planned, counted.Values.SelectMany(c => c)) { QuoteDates = options.QuoteDates };
+        if (builder.Viewers is not null || report?.Decided != decisions.Stamp)
+            report = MoveReportBuilder.Build(source, voices, options.Speech, Links, cancel, viewers, builder.Reads, decisions, builder.Viewers?.Preview, skippedViewers);
         foreach (var line in report.Items)
             if (line.Id is { } id && drafts.TryGetValue(id, out var draft))
                 foreach (var left in line.Reasons.Where(r => r.IsLeftBehind)) draft.Note(left.Where.Length > 0 ? $"{left.Where}: {left.Text}" : left.Text);
@@ -105,14 +109,21 @@ public sealed class ImportPlanner
 
         var items = new List<ProfileImportItem>();
         var listed = new HashSet<SourceId>();
-        var counted = drafts.Values.Where(d => d.Counted is not null).GroupBy(d => (d.Source.Section, d.Name)).ToDictionary(g => g.Key, g => Count(g).ToList());
-        foreach (var rows in builder.Counts.GroupBy(c => (c.Source.Section, c.Name))) counted[rows.Key] = [.. rows.Select(Counted)];
         foreach (var line in report.Items)
         {
             // Rows that could not be read stay with the report: the import never sees them.
             if (line.Id is null && line.Outcome != MoveOutcome.NotRead && builder.Replaced.Contains(line.Section))
             {
-                if (counted.Remove((line.Section, line.Name), out var rows)) items.AddRange(rows);
+                if (counted.GetValueOrDefault((line.Section, line.Name)) is { } rows && rows.FindIndex(r => r.Count == line.Count && r.Reasons.All(line.Reasons.Contains)) is >= 0 and var at)
+                {
+                    var row = rows[at];
+                    items.Add(new()
+                    {
+                        Source = row.Source, Name = row.Name, Group = row.Group, Kind = row.Kind, Count = row.Count, Outcome = line.Outcome, Reasons = line.Reasons,
+                        Status = row.Status, Why = row.Why, BackupIsNewer = row.BackupIsNewer,
+                    });
+                    rows.RemoveAt(at);
+                }
                 continue;
             }
             var draft = line.Id is { } id && listed.Add(id) ? drafts.GetValueOrDefault(id) : null;
@@ -144,20 +155,22 @@ public sealed class ImportPlanner
         // One line for all rows that share their fate.
         IEnumerable<ProfileImportItem> Count(IEnumerable<ProfileImportDraft> rows) => rows
             .GroupBy(d => (d.Source.Section, d.Group, d.Name, d.Kind, Reason: d.Counted!, decided[d.Source].Status, decided[d.Source].Why, decided[d.Source].Newer))
-            .Select(g => new ProfileImportItem
-            {
-                Source = new SourceId(g.Key.Section, ""), Name = g.Key.Name, Group = g.Key.Group, Kind = g.Key.Kind, Count = g.LongCount(), Outcome = g.Key.Reason.Outcome,
-                Reasons = g.Key.Reason.Text.Length > 0 ? [g.Key.Reason] : [], Status = g.Key.Status, Why = g.Key.Why, BackupIsNewer = g.Key.Newer,
-            });
+            .Select(g => Rows(new SourceId(g.Key.Section, ""), g.Key.Name, g.Key.Group, g.Key.Kind, g.LongCount(), g.Key.Reason, g.Key.Status, g.Key.Why, g.Key.Newer));
 
         ProfileImportItem Counted(CountedRows rows)
         {
             var item = decided[rows.Item];
             var comes = item.Status is ProfileImportStatus.New or ProfileImportStatus.Changed or ProfileImportStatus.Unchanged;
+            return Rows(rows.Source, rows.Name, rows.Group, rows.Kind, rows.Count, rows.Reason, comes ? rows.Status ?? item.Status : item.Status, comes ? rows.Why : item.Why, item.Newer);
+        }
+
+        static ProfileImportItem Rows(SourceId source, string name, MoveGroup group, string kind, long count, MoveReason judged, ProfileImportStatus status, string why, bool newer)
+        {
+            var reasons = MoveDecisions.Settle(status, why, judged);
             return new()
             {
-                Source = rows.Source, Name = rows.Name, Group = rows.Group, Kind = rows.Kind, Count = rows.Count, Outcome = rows.Reason.Outcome, Reasons = [rows.Reason],
-                Status = comes ? rows.Status ?? item.Status : item.Status, Why = comes ? rows.Why : item.Why, BackupIsNewer = item.Newer,
+                Source = source, Name = name, Group = group, Kind = kind, Count = count, Outcome = reasons.Max(r => r.Outcome), Reasons = [.. reasons.Where(r => r.Text.Length > 0)],
+                Status = status, Why = why, BackupIsNewer = newer,
             };
         }
     }
@@ -180,13 +193,14 @@ public sealed class ImportPlanner
     }
 
     /// <param name="Older">The file is older than the last one used, or does not say how old it is, whatever was answered about that.</param>
-    private sealed record Decision(ProfileImportStatus Status, string Why, bool Newer, List<Part> Parts, bool Older = false);
+    /// <param name="IsFinal">It stays out, and not because of what it is.</param>
+    private sealed record Decision(ProfileImportStatus Status, string Why, bool Newer, List<Part> Parts, bool Older = false, bool IsFinal = false);
 
     private Decision Decide(ProfileImportDraft draft, ProfileImportOptions options,
         Dictionary<IImportStore, IReadOnlyDictionary<string, string>> current, DateTimeOffset? saved, List<ProfileImportEdit> edits)
     {
-        if (draft.Clashes is { } clash) return new(ProfileImportStatus.Clash, clash, false, []);
-        if (draft.Skipped is { } why) return new(ProfileImportStatus.Skipped, why, false, []);
+        if (draft.Clashes is { } clash) return new(ProfileImportStatus.Clash, clash, false, [], IsFinal: true);
+        if (draft.Skipped is { } why) return new(ProfileImportStatus.Skipped, why, false, [], IsFinal: draft.IsLeftOut);
         if (draft.Inside is { } how) return new(ProfileImportStatus.Inside, how, false, []);
         if (draft.Parts.Count == 0) return new(ProfileImportStatus.Skipped, "Cuebot cannot bring this over yet.", false, []);
 
@@ -223,7 +237,7 @@ public sealed class ImportPlanner
             else changed = true;
         }
 
-        if (options.Leave.Contains(draft.Source)) return new(ProfileImportStatus.Skipped, "You left it out.", false, []);
+        if (options.Leave.Contains(draft.Source)) return new(ProfileImportStatus.Skipped, "You left it out.", false, [], IsFinal: true);
         var status = deleted ? ProfileImportStatus.YouDeleted : edited ? ProfileImportStatus.YouChanged
             : changed || added && parts.Any(p => p.Now is not null) ? ProfileImportStatus.Changed : added ? ProfileImportStatus.New : ProfileImportStatus.Unchanged;
         // A counted line (for example quotes) can stand for many independent choices.
@@ -239,7 +253,7 @@ public sealed class ImportPlanner
             edits.Add(new(draft.Source, label, deleted));
         }
         if ((deleted || edited) && !options.TakeBackupVersion.Contains(draft.Source))
-            return new(status, deleted ? "You deleted it in Cuebot, so it stays away." : "You changed it in Cuebot, so it stays as it is.", newer, []);
+            return new(status, deleted ? "You deleted it in Cuebot, so it stays away." : "You changed it in Cuebot, so it stays as it is.", newer, [], IsFinal: deleted);
         older &= !deleted && !edited;
         if (older && !options.UseOlderBackup && !options.TakeBackupVersion.Contains(draft.Source))
             return new(ProfileImportStatus.Skipped, (saved is null ? "This file does not say when it was made, so it may be older than the last one." : "This file is older than the last one used for this item.") + " Choose its version to replace the current one.", false, [], true);
@@ -314,7 +328,7 @@ public sealed class ImportPlanner
         KeptOff = draft?.KeptOff ?? [], Notes = draft?.Notes ?? [], Placeholders = draft?.Placeholders ?? [],
     };
 
-    /// <summary>Something the import could not do never looks as if it works.</summary>
+    /// <summary>Something the import could not do never looks as if it works. The lines of the report know that already.</summary>
     private static MoveOutcome Held(MoveOutcome outcome, ProfileImportDraft? draft) =>
         draft is { KeptOff.Count: > 0 } or { Placeholders.Count: > 0 } && outcome < MoveOutcome.NeedsYou ? MoveOutcome.NeedsYou : outcome;
 

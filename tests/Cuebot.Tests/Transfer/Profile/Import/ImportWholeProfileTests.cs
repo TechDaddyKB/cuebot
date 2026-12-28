@@ -37,6 +37,13 @@ public sealed class ImportWholeProfileTests : IDisposable
         Assert.Equal(report.Items.Select(i => (i.Section, i.Name, i.Outcome, i.Count)),
             plan.Items.Take(report.Items.Count).Select(i => (i.Source.Section, i.Name, i.Outcome, i.Count)));
         Assert.All(plan.Items.Where(i => !i.IsWritten), i => Assert.NotEqual("", i.Why));
+        // Nothing that stays out or has to stay off is promised, and no line says a thing twice.
+        var promised = plan.Items.Where(i => i.Name != "Settings you did not use" && i.Outcome is MoveOutcome.Ready or MoveOutcome.Differs && (i.KeptOff.Count > 0 || i.Status is ProfileImportStatus.Skipped or ProfileImportStatus.YouDeleted or ProfileImportStatus.Clash))
+            .Select(i => $"{i.Source.Section} {i.Name}: {i.Status} {i.Outcome}. {i.Why} {string.Join(' ', i.KeptOff)}").ToList();
+        Assert.True(promised.Count == 0, string.Join('\n', promised));
+        var twice = plan.Report.Items.SelectMany(i => i.Reasons.GroupBy(r => (r.Where, r.Text)).Where(g => g.Count() > 1).Select(g => $"{i.Name}: {g.Key}")).ToList();
+        Assert.True(twice.Count == 0, string.Join('\n', twice));
+        Assert.Equal(0, plan.Report.NotAccountedFor);
         foreach (var command in source.Commands.Where(CommandImport.HasAction))
         {
             var item = plan.Items.Single(i => i.Source == command.Id);

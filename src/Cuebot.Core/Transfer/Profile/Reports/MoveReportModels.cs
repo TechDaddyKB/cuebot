@@ -179,8 +179,8 @@ public sealed class MoveReport
     /// <summary>How many details the streamer had set and the import does not bring over. 0 when no import was planned.</summary>
     public long LeftBehindCount { get; init; }
 
-    /// <summary>The items whose details were compared with what a plan uses of them, or null without a plan.</summary>
-    internal IReadOnlySet<SourceId>? Detailed { get; init; }
+    /// <summary>The decisions of the plan it was made for (<see cref="MoveDecisions.Stamp"/>), or null without a plan.</summary>
+    internal string? Decided { get; init; }
 
     /// <summary>Rows found in the source and missing from this report. Not zero means Cuebot has a mistake.</summary>
     public long NotAccountedFor => Totals.Sum(t => Math.Abs(t.NotAccountedFor));

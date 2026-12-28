@@ -89,7 +89,7 @@ public sealed partial class MoveReportBuilder
     private void Quotes()
     {
         var entry = _catalog.LookupDatabaseTable("Quotes");
-        foreach (var group in QuoteRules.Of(_profile).GroupBy(q => (q.IsHidden, q.Outcome, q.Name, q.Why)).OrderBy(g => g.Key.IsHidden).ThenBy(g => g.Key.Outcome).ThenBy(g => g.Key.Name, StringComparer.Ordinal))
+        foreach (var group in QuoteRules.Of(_profile, _decisions?.QuoteDates ?? SourceDateOrder.Unclear).GroupBy(q => (q.IsHidden, q.Outcome, q.Name, q.Why)).OrderBy(g => g.Key.IsHidden).ThenBy(g => g.Key.Outcome).ThenBy(g => g.Key.Name, StringComparer.Ordinal))
         {
             var (isHidden, outcome, name, why) = group.Key;
             var draft = Counted(SourceSection.Quotes, MoveGroup.Quotes, name, group.LongCount(), entry)!;

@@ -86,7 +86,7 @@ public sealed class ImportCommandTests : IAsyncLifetime
         if (list) fields["UserRoleList"] = new JsonArray(500, 600);
         var (command, item) = await OneAsync([Rule("RoleRequirementModel", fields)]);
         AssertUnsupported(command.ExtraRules!.Requirements!.Single(), item);
-        Assert.Contains(item.Reasons, r => r.Outcome == MoveOutcome.NeedsALook && item.KeptOff.Contains(r.Text));
+        Assert.Contains(item.Reasons, r => r.Outcome == MoveOutcome.StaysOff && item.KeptOff.Contains(r.Text));
     }
 
     [Theory]

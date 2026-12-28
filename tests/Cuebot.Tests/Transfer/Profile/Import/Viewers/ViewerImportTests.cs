@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Cuebot.Core.Points;
 using Cuebot.Core.Transfer;
 using Cuebot.Core.Transfer.Profile;
@@ -312,6 +313,27 @@ public sealed class ViewerImportTests : IAsyncDisposable
         // Report and import count the same.
         var viewers = plan.Items.Where(i => i.Group == MoveGroup.Viewers).GroupBy(i => (i.Name, i.Outcome)).ToDictionary(g => g.Key, g => g.Sum(i => i.Count));
         Assert.Equal(plan.Report.Items.Where(i => i.Group == MoveGroup.Viewers).ToDictionary(i => (i.Name, i.Outcome), i => i.Count).OrderBy(i => i.Key.Name), viewers.OrderBy(i => i.Key.Name));
+    }
+
+    [Fact]
+    public async Task An_account_without_id_and_name_is_told_and_given_to_nobody()
+    {
+        _w.Add("Twitch:1", 100, 10);
+        var data = JsonNode.Parse((string)_w.Source.Viewers[0].Data!)!;
+        data["PlatformData"]!["Kick"] = new JsonObject { ["Platform"] = 7, ["DisplayName"] = ViewerWorld.MarkerName, ["Roles"] = new JsonArray(800), ["FollowDate"] = ViewerWorld.Ago(30) };
+        _w.Source.Viewers[0] = _w.Source.Viewers[0] with { Data = data.ToJsonString() };
+
+        var plan = (await _w.ImportAsync()).Plan;
+
+        const string note = "1 account without ID or name could not be used.";
+        Assert.Contains(note, MoveReportText.Text(plan.Report), StringComparison.Ordinal);
+        Assert.Contains(note, MoveReportText.Html(plan.Report), StringComparison.Ordinal);
+        foreach (var text in new[] { MoveReportText.Text(plan.Report), MoveReportText.Html(plan.Report), MoveReportText.Anonymous(plan.Report), _w.State(), string.Join('\n', _w.Files.Select(f => ImportWorld.ReadShared(Path.Combine(_w.Host.Folder, f)))) })
+            Assert.DoesNotContain(ViewerWorld.MarkerName, text, StringComparison.Ordinal);
+        Assert.Equal((100, 10), (_w.Own("twitch", "1"), _w.Minutes("twitch", "1")));
+        Assert.Equal((0, 0), (_w.Links.Groups.Count, _w.Viewers.Waiting().Count));
+        Assert.Equal(1, plan.Viewers!.Written);
+        Assert.False((await _w.PlanAsync()).HasChanges);
     }
 
     public ValueTask DisposeAsync() => _w.DisposeAsync();

@@ -30,7 +30,7 @@ internal static class GameImport
         {
             const string clash = "Another game or chat command uses these words. Choose a different command before switching the game on.";
             item.KeepOff(clash);
-            builder.Tasks.Add(new(MoveTaskKind.Review, clash, [game.Name]));
+            if (!builder.Options.Leave.Contains(command.Id)) builder.Tasks.Add(new(MoveTaskKind.Review, clash, [game.Name]));
         }
         var converter = new SourceTextConverter(builder) { Versus = game.Versus };
         foreach (var (inner, reply) in mapping.Replies)

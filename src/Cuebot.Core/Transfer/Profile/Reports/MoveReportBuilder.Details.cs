@@ -4,7 +4,7 @@ namespace Cuebot.Core.Transfer.Profile.Reports;
 public sealed partial class MoveReportBuilder
 {
     private readonly SourceReads? _reads;
-    private readonly HashSet<SourceId> _planned = [];
+    private readonly IReadOnlySet<SourceId> _planned;
     private readonly HashSet<SourceCommand> _untouched = new(ReferenceEqualityComparer.Instance);
 
     /// <summary>One item, or one part of it. An item that does not come over has a reason that stands for all of it.</summary>

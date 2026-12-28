@@ -29,16 +29,15 @@ internal sealed class CommandRulesImport(ProfileImportBuilder builder, IImportLi
     /// <summary>The groups a role of the source means; none for everybody.</summary>
     /// <param name="exactTier">Only one subscriber tier fits, not the ones above it.</param>
     /// <param name="problem">What Cuebot cannot check, and how to say that about a command.</param>
-    internal static List<string> GroupsOf(SourceFields fields, bool exact, bool exactTier, out (string What, string Why)? problem)
+    internal static List<string> GroupsOf(SourceFields fields, bool exact, bool exactTier, out RuleProblem? problem)
     {
-        const string unknown = "Who may use it is not clear: Cuebot has no group for that role.";
         problem = null;
-        if (fields.Text("PatreonBenefitID") is { Length: > 0 }) return No("Patreon benefits", "Only some Patreon members may use it. Cuebot cannot check that.", out problem);
-        if (fields.Text("TrovoCustomRole") is { Length: > 0 }) return No("a role it does not have", unknown, out problem);
+        if (fields.Text("PatreonBenefitID") is { Length: > 0 }) return No(RuleProblem.Patreon, out problem);
+        if (fields.Text("TrovoCustomRole") is { Length: > 0 }) return No(RuleProblem.TrovoRole, out problem);
 
         List<string> groups;
         var listed = fields.List("UserRoleList").Select(r => r.Choice?.Number ?? -1).ToList();
-        if (MoveReportBuilder.TierProblem(fields, exactTier) is { } tierProblem) return No("its subscriber tier", tierProblem, out problem);
+        if (MoveReportBuilder.TierProblem(fields, exactTier) is { } tierProblem) return No(new("its subscriber tier", tierProblem), out problem);
         if (listed.Count == 0 && fields.Choice("UserRole")?.Number is { } single)
         {
             if (single == 100) return [];
@@ -46,7 +45,7 @@ internal sealed class CommandRulesImport(ProfileImportBuilder builder, IImportLi
             {
                 // Everybody from this role up. In the other bot a subscriber stands above a VIP.
                 var from = single switch { 301 => 300, 501 => 500, 601 => 600, _ => single };
-                if (LowToHigh.All(r => r.Role != from)) return No("a role it does not have", unknown, out problem);
+                if (LowToHigh.All(r => r.Role != from)) return No(RuleProblem.UnknownRole, out problem);
                 groups = [.. LowToHigh.Where(r => r.Role >= from).Select(r => r.Group)];
             }
             else groups = [Groups.GetValueOrDefault(single, "")];
@@ -57,7 +56,7 @@ internal sealed class CommandRulesImport(ProfileImportBuilder builder, IImportLi
             groups = [.. listed.Select(r => Groups.GetValueOrDefault(r, "")).Distinct()];
         }
         if (groups.Contains("@Everyone")) return [];
-        if (groups.Count == 0 || groups.Contains("")) return No("a role it does not have", unknown, out problem);
+        if (groups.Count == 0 || groups.Contains("")) return No(RuleProblem.UnknownRole, out problem);
 
         var subscribers = groups.IndexOf(BuiltInGroups.Subscribers);
         if (subscribers >= 0)
@@ -66,13 +65,13 @@ internal sealed class CommandRulesImport(ProfileImportBuilder builder, IImportLi
             if (lowest && fields.Integer("SubscriberTier") is var tier && tier >= 2) groups[subscribers] = tier == 2 ? BuiltInGroups.SubscribersT2 : BuiltInGroups.SubscribersT3;
             // Nobody may be let in who could not use it before.
             if (lowest && fields.Text("YouTubeMembershipLevelID") is { Length: > 0 })
-                return No("one YouTube membership level", "Only one YouTube membership level may use it. Cuebot cannot check that.", out problem);
+                return No(RuleProblem.YouTubeLevel, out problem);
         }
         return groups;
 
-        static List<string> No(string what, string why, out (string What, string Why)? problem)
+        static List<string> No(RuleProblem why, out RuleProblem? problem)
         {
-            problem = (what, why);
+            problem = why;
             return [];
         }
     }
@@ -90,11 +89,8 @@ internal sealed class CommandRulesImport(ProfileImportBuilder builder, IImportLi
             switch (rule.Kind)
             {
                 case "RoleRequirementModel":
-                    if (fields.Choice("StreamingPlatform") is { } only && only.Number is not (0 or ViewerAccounts.EveryPlatform))
-                    {
-                        if (ViewerAccounts.Platforms.TryGetValue(only.Number, out var named)) platform = named;
-                        else Unsupported("a platform it does not have", "Only viewers of a platform Cuebot does not have may use it.");
-                    }
+                    if (RuleProblem.Platform(fields) is { } unknown) Unsupported(unknown, fields, "StreamingPlatform");
+                    else if (fields.Choice("StreamingPlatform") is { } only && ViewerAccounts.Platforms.TryGetValue(only.Number, out var named)) platform = named;
                     Role(fields);
                     break;
                 case "CooldownRequirementModel":
@@ -107,7 +103,7 @@ internal sealed class CommandRulesImport(ProfileImportBuilder builder, IImportLi
                     Rank(fields);
                     break;
                 case "InventoryRequirementModel":
-                    Unsupported("inventory items", "It takes items from an inventory. Cuebot has no inventories yet.");
+                    Unsupported(RuleProblem.Inventory, fields);
                     break;
                 case "ArgumentsRequirementModel":
                     foreach (var word in fields.List("Items")) Word(word.Fields);
@@ -123,26 +119,33 @@ internal sealed class CommandRulesImport(ProfileImportBuilder builder, IImportLi
                     if (DeleteMessageRule.NoteOf(command, fields, builder.Source.Settings) is { } note) item.Note(note);
                     break;
                 default:
-                    Unsupported("a rule it does not know", "It has a rule Cuebot does not know.");
+                    Unsupported(RuleProblem.Unknown, fields);
                     break;
             }
         }
         // Two targets for the number of viewers cannot both be counted.
-        if (rules.Count(r => r.Kind == RequirementKind.Viewers) > 1) Unsupported("two viewer targets", "It waits for two different numbers of viewers.");
+        if (rules.Count(r => r.Kind == RequirementKind.Viewers) > 1) Unsupported(RuleProblem.Targets, SourceFields.Empty);
         return rules.Count == 0 ? null : new CommandRules { Requirements = rules, Feedback = Feedback() };
 
-        void Unsupported(string what, string why)
+        // What was read only to find that out does not come over.
+        void Unsupported(RuleProblem problem, SourceFields fields, params ReadOnlySpan<string> names)
         {
-            rules.Add(new() { Kind = RequirementKind.Unsupported, Name = what });
-            item.KeepOff(why);
+            rules.Add(new() { Kind = RequirementKind.Unsupported, Name = problem.What });
+            item.Block(problem.Why);
+            SourceReads.Forget(fields, names);
         }
 
         void Role(SourceFields fields)
         {
+            if (RuleProblem.Role(command, fields, builder.Source, out var groups) is { } problem)
+            {
+                var everybody = fields.Choice("UserRole")?.Number == 100;   // what a rule without a role means
+                Unsupported(problem, fields, "UserRole", "UserRoleList", "SubscriberTier", "PatreonBenefitID", "TrovoCustomRole", "YouTubeMembershipLevelID");
+                if (everybody) SourceReads.Same(fields, "UserRole");
+                return;
+            }
             var exact = builder.Source.Settings.Flag(ExactRoles);
-            var eventTier = command.EventType?.Number is 220 or 221;
-            var groups = GroupsOf(fields, exact, exact && !eventTier, out var problem);
-            if (problem is { } p) { Unsupported(p.What, p.Why); return; }
+            var eventTier = RuleProblem.HasEventTier(command);
             if (groups.Count == 0) return;
             if (fields.List("UserRoleList") is var listed && listed.Any(r => r.Choice?.Number == 400) || listed.Count == 0 && fields.Choice("UserRole")?.Number == 400)
                 item.Note("Regulars are viewers with enough watch time. Set the hours on the Users & Groups page.");
@@ -156,9 +159,9 @@ internal sealed class CommandRulesImport(ProfileImportBuilder builder, IImportLi
 
         void Cooldown(SourceFields fields)
         {
-            if (fields.Choice("Type")?.Number is not { } type || type is < 0 or > 3) { Unsupported("its cooldown", "Its cooldown could not be read."); return; }
+            if (RuleProblem.Cooldown(fields) is { } problem) { Unsupported(problem, fields); return; }
+            var type = fields.Choice("Type")!.Number;
             var group = type is 2 or 3 ? (fields.Text("GroupName") ?? "").Trim() : "";
-            if (type is 2 or 3 && group.Length == 0) { Unsupported("its cooldown", "Its shared cooldown has no name."); return; }
             var seconds = Seconds(type is 2 or 3 ? _groupSeconds.GetValueOrDefault(group) : fields.Integer("IndividualAmount"));
             if (seconds == 0) return;
             if (type is 2 or 3)
@@ -180,13 +183,11 @@ internal sealed class CommandRulesImport(ProfileImportBuilder builder, IImportLi
 
         void Cost(SourceFields fields)
         {
-            var currency = fields.Id("CurrencyID") is { } id ? builder.Source.Currencies.FirstOrDefault(c => c.OwnId == id) : null;
-            if (currency is null) { Unsupported("its price", "It costs points that no longer exist."); return; }
-            if (fields.Choice("RequirementType")?.Number is not { } type || type is < 0 or > 2) { Unsupported("its price", "Its price could not be read."); return; }
-            if (MoveReportBuilder.BadCost(fields)) { Unsupported("its price", "Its price could not be read."); return; }
+            if (RuleProblem.Cost(fields, builder.Source) is { } problem) { Unsupported(problem, fields); return; }
+            var (currency, type) = (RuleProblem.Currency(fields, "CurrencyID", builder.Source)!, fields.Choice("RequirementType")!.Number);
             if (links.Currency(currency) is not { } name)
             {
-                Unsupported($"the price in {MoveTexts.Line(currency.Name)}", $"Cuebot could not link the points for this price ({MoveTexts.Line(currency.Name)}). Check the currency before enabling it.");
+                Unsupported(new($"the price in {MoveTexts.Line(currency.Name)}", $"Cuebot could not link the points for this price ({MoveTexts.Line(currency.Name)}), so it stays off. Check the currency first."), fields);
                 return;
             }
             rules.Add(new()
@@ -198,13 +199,11 @@ internal sealed class CommandRulesImport(ProfileImportBuilder builder, IImportLi
 
         void Rank(SourceFields fields)
         {
-            var system = fields.Id("RankSystemID") is { } id ? builder.Source.Currencies.FirstOrDefault(c => c.OwnId == id) : null;
-            var rank = fields.Text("RankName") ?? "";
-            if (system is null || system.Ranks.All(r => r.Name != rank)) { Unsupported("its rank", "It needs a rank that no longer exists."); return; }
-            if (fields.Choice("MatchType")?.Number is not { } match || match is < 0 or > 2) { Unsupported("its rank", "The rank it needs could not be read."); return; }
+            if (RuleProblem.Rank(fields, builder.Source) is { } problem) { Unsupported(problem, fields); return; }
+            var (system, rank, match) = (RuleProblem.Currency(fields, "RankSystemID", builder.Source)!, fields.Text("RankName") ?? "", fields.Choice("MatchType")!.Number);
             if (links.Rank(system, rank) is not { } link)
             {
-                Unsupported("ranks", $"Cuebot could not link the rank {MoveTexts.Line(rank)}. Check the rank before enabling it.");
+                Unsupported(new("ranks", $"Cuebot could not link the rank {MoveTexts.Line(rank)}, so it stays off. Check the rank first."), fields);
                 return;
             }
             rules.Add(new() { Kind = RequirementKind.Rank, Currency = link.Currency, Name = link.Rank, Comparison = match switch { 0 => RankComparison.AtLeast, 1 => RankComparison.Equal, _ => RankComparison.AtMost } });
@@ -212,7 +211,8 @@ internal sealed class CommandRulesImport(ProfileImportBuilder builder, IImportLi
 
         void Word(SourceFields fields)
         {
-            if (fields.Choice("Type")?.Number is not { } type || type is < 0 or > 3) { Unsupported("its words", "Which words it needs could not be read."); return; }
+            if (RuleProblem.Word(fields) is { } problem) { Unsupported(problem, fields); return; }
+            var type = fields.Choice("Type")!.Number;
             var name = SetTextStep.NameOf(fields.Text("Name"));
             if (name.Length == 0) name = "word";
             // The same name twice would never let anybody through.

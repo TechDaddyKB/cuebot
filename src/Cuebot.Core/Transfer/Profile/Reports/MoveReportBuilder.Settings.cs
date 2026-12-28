@@ -28,11 +28,11 @@ public sealed partial class MoveReportBuilder
         {
             var rules = Add(new Draft { Section = SourceSection.Settings, Group = MoveGroup.Settings, Name = ModerationImport.Name, Kind = "Settings", Count = moderation }, ModerationImport.Source);
             rules.Add(MoveOutcome.Differs, "", ModerationImport.Watch);
-            _tasks.Add(MoveTaskKind.Review, ModerationImport.Watch, rules.Name);
+            Todo(rules, MoveTaskKind.Review, ModerationImport.Watch);
             ModerationImport.Read(_profile.Settings, null, id => _own.TryGetValue(id, out var c) && CommandImport.CanLink(c) ? id : null, text =>
             {
                 rules.Add(MoveOutcome.NeedsYou, "", text);
-                _tasks.Add(MoveTaskKind.Review, text, rules.Name);
+                Todo(rules, MoveTaskKind.Review, text);
             });
         }
         long unused = 0;
@@ -179,7 +179,7 @@ public sealed partial class MoveReportBuilder
     private void Hide(Draft draft)
     {
         draft.Add(MoveOutcome.NeedsYou, "", "Something in it looked like a key, password or private address and was taken out. Enter it again if it is needed.");
-        _tasks.Add(MoveTaskKind.EnterKey, "Enter the keys, passwords or private addresses again that were taken out of these items.", draft.Name);
+        Todo(draft, MoveTaskKind.EnterKey, "Enter the keys, passwords or private addresses again that were taken out of these items.");
     }
 
     /// <summary>The item a place inside it belongs to: "command/a0/c2" is in "command".</summary>
@@ -245,6 +245,8 @@ public sealed partial class MoveReportBuilder
             yield return $"{MoveTexts.Title(lost.Key)}: viewers still have amounts of {N(lost.Count())} that no longer exist in the other bot. They stay in your original backup.";
         foreach (var problem in report.Problems.GroupBy(p => (p.Section, Text: ProblemText(p.Code))).Where(g => g.Key.Text.Length > 0))
             yield return $"{MoveTexts.Title(problem.Key.Section)}: {N(problem.Sum(p => p.Count))} {problem.Key.Text}";
+        if (report.Problems.Where(p => p.Code == SourceProblemCode.NamelessAccount).Sum(p => p.Count) is > 0 and var nameless)
+            yield return $"{Many(nameless, "account")} without ID or name could not be used.";
         if (report.LeftOut.Count > 0)
             yield return $"Cuebot left out {Many(report.LeftOut.Sum(l => l.Count), "detail")} from older records or other services. Check your original backup for these.";
         if (report.RedactionCount > 0)

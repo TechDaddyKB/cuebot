@@ -56,6 +56,9 @@ public enum SourceProblemCode
     /// <summary>A viewer without any platform account.</summary>
     NoAccount,
 
+    /// <summary>A platform account with details but without an id and a name. It is left out and given to nobody.</summary>
+    NamelessAccount,
+
     /// <summary>The same platform account is in more than one viewer row. See <see cref="SourceViewers.SharedAccounts"/>.</summary>
     DuplicateAccount,
 

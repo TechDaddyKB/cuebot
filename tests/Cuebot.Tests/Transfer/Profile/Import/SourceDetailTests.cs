@@ -39,7 +39,7 @@ public abstract class SourceDetailRun
             wrong.AddRange(row.Where(r => r.Verdict == "both").Select(r => $"It moved, and the report says it did not: {r.Case.Name}. {r.Said}"));
             var became = row.Any(r => r.Verdict is "moved" or "both") ? "moved" : row.All(r => r.Verdict == "behind") ? "behind" : "told";
             // A shared field must still prove its effect in the test for its own kind of item.
-            if (became != known.Decision && !(became != "moved" && checkedElsewhere.Contains(known.Type))) wrong.Add($"{row.Key} is \"{known.Decision}\" in the list and was {became}.");
+            if (became != known.Decision && !(became != "moved" && checkedElsewhere.Contains(known.Type))) wrong.Add($"{row.Key} is \"{known.Decision}\" in the list and was {became}. {string.Join(" | ", row.Take(5).Select(r => $"{r.Case.Name}: {r.Verdict}. {r.Said}"))}");
         }
         Assert.True(wrong.Count == 0, $"{wrong.Count} details:\n" + string.Join('\n', wrong.Take(40)));
     }

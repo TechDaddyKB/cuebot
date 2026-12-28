@@ -62,7 +62,7 @@ internal sealed class OverlayImport(OverlayStore overlays, SubathonService subat
             var pageId = widget.PageId ?? Guid.Empty;
             if (!pages.TryGetValue(pageId, out var page))
                 pages[pageId] = page = Page(builder, SourceId.Of(SourceSection.OverlayPages, pageId), "", SourceFields.Empty);
-            if (page.Problem is { } problem) item.Skip(problem);
+            if (page.Problem is { } problem) item.LeaveOut(problem);
             else Widget(builder, widget, plan, item, page.Overlay, timerNames, goalNames);
         }
         foreach (var widget in builder.Source.Widgets.Where(w => w.Id.Section == SourceSection.OldWidgets)) builder.Item(widget.Id).Skip("It is a widget of an old kind that the other bot no longer uses. Make it again in Cuebot.");

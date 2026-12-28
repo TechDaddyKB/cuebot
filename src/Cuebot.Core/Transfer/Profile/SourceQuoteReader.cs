@@ -16,6 +16,9 @@ internal sealed class SourceQuoteReader(SourceDatabase database, SourceCleaner c
         var names = new List<string> { "ID", "Quote" };
         var game = Add("GameName");
         var date = Add("DateTime");
+        // Newer versions may save more about a quote.
+        var others = database.Filled("Quotes", [.. columns.Where(c => !names.Contains(c, StringComparer.OrdinalIgnoreCase))]);
+        if (others > 0) log.Unknown(Section, "Quote", "", others);
         var rows = new List<(SourceId Id, long Number, string Text, string? Game, string? Date)>();
         long count = 0, size = 0;
         foreach (var row in database.Rows("Quotes", names, limits.RowBytes, cancel))
