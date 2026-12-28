@@ -111,7 +111,8 @@ public sealed class ApiServer : IAsyncDisposable
         // An Assistant conversation's own token works on /mcp only.
         var assistant = isMcp ? Mcp.AssistantFor(token) : null;
         // A program the streamer allowed gets the WebSocket routes made for it and nothing else.
-        var paired = context.WebSockets.IsWebSocketRequest && FindWebSocketRoute(route) is { AcceptsPairing: true } ? _pairing.Connect(token) : null;
+        var paired = context.WebSockets.IsWebSocketRequest && FindWebSocketRoute(route) is { AcceptsPairing: true } && IsLoopback(context.Connection.RemoteIpAddress)
+            ? _pairing.Connect(token) : null;
         if (assistant is not null) context.Items[McpServer.ConfirmItem] = assistant;
         else if (paired is null && !ApiToken.Matches(settings.Api.Token, token))
         {
@@ -185,15 +186,18 @@ public sealed class ApiServer : IAsyncDisposable
         }
     }
 
-    private static readonly string[] ForwardingHeaders = ["Forwarded", "X-Forwarded-For", "X-Forwarded-Host", "X-Real-IP", "Via", "CF-Connecting-IP"];
+    private static readonly string[] ForwardingHeaders = ["Forwarded", "X-Real-IP", "Via", "CF-Connecting-IP", "True-Client-IP"];
+
+    private static bool IsLoopback(IPAddress? address) =>
+        address is not null && IPAddress.IsLoopback(address.IsIPv4MappedToIPv6 ? address.MapToIPv4() : address);
 
     private static bool IsProgramHere(HttpContext context)
     {
         var headers = context.Request.Headers;
         if (headers.Origin.Count > 0 || headers.ContainsKey("Sec-Fetch-Site") || headers.ContainsKey("Referer")) return false;
         // A tunnel or proxy on this computer passes on requests from outside.
-        if (ForwardingHeaders.Any(headers.ContainsKey)) return false;
-        if (context.Connection.RemoteIpAddress is not { } remote || !IPAddress.IsLoopback(remote.IsIPv4MappedToIPv6 ? remote.MapToIPv4() : remote)) return false;
+        if (ForwardingHeaders.Any(headers.ContainsKey) || headers.Keys.Any(k => k.StartsWith("X-Forwarded-", StringComparison.OrdinalIgnoreCase))) return false;
+        if (!IsLoopback(context.Connection.RemoteIpAddress)) return false;
         var host = context.Request.Host.Host.Trim('[', ']');
         return host.Equals("localhost", StringComparison.OrdinalIgnoreCase) || (IPAddress.TryParse(host, out var ip) && IPAddress.IsLoopback(ip));
     }

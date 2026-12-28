@@ -269,7 +269,7 @@ at the top of the page says what Cuebot sees, for example that the REST API is o
 | Waiting for the plugin... | The key's settings have not heard from the plugin yet. If it stays, restart the Stream Deck app. |
 | Click Connect. With Cuebot on another computer, paste its API token (Cuebot's Stream Deck page) | The plugin is not connected yet. See [Step 3](#step-3-connect-the-plugin-to-cuebot). |
 | Click Allow in Cuebot if it shows the number ... | Cuebot is waiting for you. Open its window and answer at the top. |
-| The plugin says you chose not to allow it, or that nobody answered in time | Click **Connect** again after 30 seconds. |
+| The plugin says you chose not to allow it, or that nobody answered in time | Click **Connect** again after 30 seconds. After several times you wait longer. |
 | Cuebot is not running or its REST API is off | Start Cuebot, and click **Turn on the REST API** on the **Set up** card. |
 | Cuebot refused the token (click Connect, or copy it again from Cuebot's Stream Deck page) | The plugin was removed in Cuebot, or the token is wrong or was renewed. Click **Connect**, or copy the token again. |
 | Cuebot refused the connection (origin not allowed) | Cuebot did not trust where the connection came from. Check that **Host** and **Port** point at Cuebot's REST API. |

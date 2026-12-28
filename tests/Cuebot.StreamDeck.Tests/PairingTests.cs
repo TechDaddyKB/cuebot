@@ -138,7 +138,9 @@ public sealed class PairingTests : IAsyncLifetime
     public async Task Refusing_ends_it_and_keeps_it_quiet_for_a_moment()
     {
         var request = await AskAsync();
-        Assert.Equal(HttpStatusCode.Conflict, (await PostAsync("pair")).Status);   // one at a time: nothing changes under the mouse
+        var second = await PostAsync("pair");
+        Assert.Equal(HttpStatusCode.Conflict, second.Status);   // one at a time: nothing changes under the mouse
+        Assert.Contains("click Don't allow there", second.Body.ToString().Replace("\\u0027", "'", StringComparison.Ordinal), StringComparison.Ordinal);
         var id = Pairing.Pending!.Id;
         Assert.True(Pairing.Answer(id, allow: false));
         Assert.False(Pairing.Answer(id, allow: true));
@@ -165,6 +167,8 @@ public sealed class PairingTests : IAsyncLifetime
     [InlineData("Sec-Fetch-Site", "same-origin")]
     [InlineData("X-Forwarded-For", "203.0.113.5")]
     [InlineData("CF-Connecting-IP", "203.0.113.5")]
+    [InlineData("X-Forwarded-Proto", "https")]
+    [InlineData("True-Client-IP", "203.0.113.5")]
     [InlineData("Host", "evil.example")]
     [InlineData("Host", "cuebot.local")]
     public async Task Web_pages_cannot_ask(string header, string value)
@@ -240,6 +244,45 @@ public sealed class PairingTests : IAsyncLifetime
         Assert.NotNull(pairing.Connect((string?)pairing.Collect(secret)["token"]));
         time.Advance(ApiPairing.Lifetime);
         Assert.Single(pairing.Paired);
+    }
+
+    [Fact]
+    public void Each_refusal_in_a_row_doubles_the_pause()
+    {
+        var time = new Clock();
+        var settings = new ServerSettings();
+        var pairing = new ApiPairing(() => settings, () => { }, _ => { }, time);
+        void Refuse() => pairing.Answer(pairing.Start("Test").Request.Id, allow: false);
+        void QuietFor(TimeSpan wait)
+        {
+            time.Advance(wait - TimeSpan.FromSeconds(1));
+            Assert.Equal(429, Assert.Throws<ApiException>(() => pairing.Start("Test")).Status);
+            time.Advance(TimeSpan.FromSeconds(1));
+        }
+        foreach (var seconds in new[] { 30, 60, 120, 240, 480, 900, 900 })
+        {
+            Refuse();
+            QuietFor(TimeSpan.FromSeconds(seconds));
+        }
+
+        // A program that was allowed and connected starts again at the short pause.
+        var (request, secret) = pairing.Start("Test");
+        pairing.Answer(request.Id, allow: true);
+        Assert.NotNull(pairing.Connect((string?)pairing.Collect(secret)["token"]));
+        Refuse();
+        QuietFor(ApiPairing.Quiet);
+        pairing.Start("Test");
+    }
+
+    [Fact]
+    public async Task A_program_without_its_hash_is_not_listed_and_the_hash_is_a_secret()
+    {
+        await PairAsync();
+        Assert.True(Attribute.IsDefined(typeof(PairedApp).GetProperty(nameof(PairedApp.TokenHash))!, typeof(SecretAttribute)));
+        _manager.Settings.Api.Paired = [.. _manager.Settings.Api.Paired.Select(p => new PairedApp { Id = p.Id, Name = p.Name })];
+        Assert.Empty(Pairing.Paired);
+        Assert.Null(Pairing.Connect(""));
+        Assert.Null(Pairing.Connect(null));
     }
 
     private sealed class Clock : TimeProvider

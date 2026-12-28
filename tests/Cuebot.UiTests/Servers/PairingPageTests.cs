@@ -64,6 +64,24 @@ public sealed class PairingPageTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task Switching_the_api_off_stops_it_at_once()
+    {
+        _servers.Settings.Api = new() { Enabled = true, Port = 0, Token = "t" };
+        await _servers.StartAsync();
+        try
+        {
+            Assert.True(_servers.Api.IsRunning);
+            new ServersViewModel(_servers).ApiEnabled = false;
+            for (var i = 0; i < 100 && _servers.Api.IsRunning; i++) { await Task.Delay(50); UiPump.Pump(); }
+            Assert.False(_servers.Api.IsRunning);
+        }
+        finally
+        {
+            await _servers.DisposeAsync();
+        }
+    }
+
+    [AvaloniaFact]
     public void New_deck_token_replaces_the_old_one()
     {
         var vm = new ServersViewModel(_servers);

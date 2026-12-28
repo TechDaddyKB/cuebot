@@ -262,7 +262,16 @@ public sealed partial class ServersViewModel : PageViewModel
     public bool ApiEnabled
     {
         get => Settings.Api.Enabled;
-        set { Settings.Api.Enabled = value; if (value) _servers.EnsureApiToken(); Changed(); RaiseApiChanged(); }
+        set
+        {
+            if (Settings.Api.Enabled == value) return;
+            Settings.Api.Enabled = value;
+            if (value) _servers.EnsureApiToken();
+            Changed();
+            RaiseApiChanged();
+            // Off means off now, also for a Stream Deck that is connected. Everything else waits for Apply.
+            if (!value) _ = _servers.RestartAsync(ServerKind.Api);
+        }
     }
 
     public string ApiAddress { get => Settings.Api.Address; set { Settings.Api.Address = value.Trim(); Changed(); RaiseApiChanged(); } }

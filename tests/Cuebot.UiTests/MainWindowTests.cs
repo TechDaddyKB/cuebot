@@ -74,7 +74,7 @@ public sealed class MainWindowTests : IAsyncDisposable
     }
 
     [AvaloniaFact]
-    public void A_program_that_wants_to_connect_is_answered_only_in_the_window()
+    public async Task A_program_that_wants_to_connect_is_answered_only_in_the_window()
     {
         var (window, vm) = Open();
         var pairing = _host.Get<Cuebot.Server.ServerManager>().Pairing;
@@ -86,11 +86,16 @@ public sealed class MainWindowTests : IAsyncDisposable
         Assert.Empty(_host.Get<Cuebot.Core.Requests.StreamRequests>().Pending);   // mods and phones answer those
         Save(window, "pairing-banner");
 
+        // A click meant for what was there before the question came does nothing.
+        var allow = banner.GetVisualDescendants().OfType<Button>().Single(b => b.Content as string == "Allow");
+        Assert.False(allow.IsEffectivelyEnabled);
+        for (var i = 0; i < 100 && !allow.IsEffectivelyEnabled; i++) { await Task.Delay(50); Pump(); }
+        Assert.True(allow.IsEffectivelyEnabled);
+
         // A click meant for an earlier request does not answer this one.
         vm.AllowPairingCommand.Execute(request with { Id = Guid.NewGuid() });
         Assert.NotNull(pairing.Pending);
 
-        var allow = banner.GetVisualDescendants().OfType<Button>().Single(b => b.Content as string == "Allow");
         allow.Command!.Execute(allow.CommandParameter);
         Pump();
         Assert.False(banner.IsVisible);

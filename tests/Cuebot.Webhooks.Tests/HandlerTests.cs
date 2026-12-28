@@ -218,11 +218,31 @@ public sealed class HandlerTests : IDisposable
         custom.Hooks.Add(new CustomWebhookSettings { Name = "door", Token = "tok", Enabled = false });
 
         Assert.Equal(WebhookOutcome.NotConfigured, custom.Handle(Harness.Delivery("custom", "{}", path: "dor", query: "token=tok", id: "a")));
-        Assert.Equal("No hook named 'dor'; check the name after /custom/.", custom.LastDelivery!.Detail);
+        Assert.Equal("No hook has the name in this address; check the name after /custom/.", custom.LastDelivery!.Detail);
 
         Assert.Equal(WebhookOutcome.Ignored, custom.Handle(Harness.Delivery("custom", "{}", path: "door", query: "token=tok", id: "b")));
         Assert.Equal("Hook 'door' is switched off.", custom.LastDelivery!.Detail);
         Assert.Empty(_h.Published);
+    }
+
+    [Fact]
+    public void A_custom_hooks_token_in_the_address_is_not_shown_or_passed_on()
+    {
+        var custom = new CustomWebhookHandler(_h.Settings, _h.Bus, _h.Log);
+        custom.Hooks.Add(new CustomWebhookSettings { Name = "door", Token = "tok+1" });
+        foreach (var path in new[] { "door/tok+1", "door/tok%2B1" })
+        {
+            var delivery = Harness.Delivery("custom", "{}", path: path, query: "token=tok%2B1");
+            Assert.Equal("door/***", custom.PublicPath(delivery));
+            Assert.Equal(WebhookOutcome.Handled, custom.Handle(delivery));
+        }
+        Assert.All(_h.Published, e => Assert.DoesNotContain(e.Args.Values, v => v?.ToString()?.Contains("tok+1", StringComparison.Ordinal) == true));
+
+        // Token first: no hook has that name, so nothing of the address is shown.
+        var wrong = Harness.Delivery("custom", "{}", path: "tok+1/door");
+        Assert.Equal(WebhookOutcome.NotConfigured, custom.Handle(wrong));
+        Assert.Equal("", custom.PublicPath(wrong));
+        Assert.DoesNotContain("tok", custom.LastDelivery!.Detail, StringComparison.Ordinal);
     }
 
     [Fact]

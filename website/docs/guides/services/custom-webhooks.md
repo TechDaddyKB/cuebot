@@ -157,7 +157,7 @@ secret in the address is wrong. So look in Cuebot: the **Custom webhooks** card 
 | "Enter a name (letters, digits, dashes)" | Type a hook name before **Add hook**. |
 | "A hook named '...' already exists" | Pick another name, or use the existing hook. |
 | **Rejected**: "The custom hook token did not match; the delivery was dropped." | The token in the address is wrong or old (after **New token**). Copy it again. |
-| **NotConfigured**: "No hook named '...'; check the name after /custom/." | The name in the address does not match any hook. Check the spelling after `/custom/`. |
+| **NotConfigured**: "No hook has the name in this address; check the name after /custom/." | The name in the address does not match any hook. Check the spelling after `/custom/`. |
 | **Ignored**: "Hook '...' is switched off." | Switch that hook **On**. |
 | The caller gets 404 (own relay) | The route secret in the address is wrong. Copy the start of the address again from **Webhook URLs**. |
 | The caller gets 405 or 413 | Use `GET`, `POST` or `PUT`, and send less than 1 MB. |

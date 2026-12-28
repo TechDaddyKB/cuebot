@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
+using Cuebot.Core.Storage;
 
 namespace Cuebot.Server.Api;
 
@@ -12,7 +13,11 @@ public sealed class PairedApp
     public string Name { get; set; } = "";
     public DateTimeOffset PairedAt { get; set; }
 
-    /// <summary>SHA-256 of its token (32 random bytes). The token itself is only ever with the program.</summary>
+    /// <summary>
+    /// SHA-256 of its token (32 random bytes). The token itself is only ever with the program. Kept with the secrets, which
+    /// are in no backup: restoring one does not bring a removed program back.
+    /// </summary>
+    [Secret]
     public string TokenHash { get; set; } = "";
 }
 
@@ -29,8 +34,12 @@ public sealed class ApiPairing(Func<ServerSettings> settings, Action save, Actio
 {
     public static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(2);
 
-    /// <summary>After "Don't allow", or a request nobody answered, no new one for this long: a program cannot keep asking.</summary>
+    /// <summary>
+    /// After "Don't allow", or a request nobody answered, no new one for this long, twice as long after each further one: a
+    /// program cannot keep asking.
+    /// </summary>
     public static readonly TimeSpan Quiet = TimeSpan.FromSeconds(30);
+    public static readonly TimeSpan MaxQuiet = TimeSpan.FromMinutes(15);
 
     /// <summary>After the streamer's answer the program has this long to collect it and connect.</summary>
     public static readonly TimeSpan Grace = TimeSpan.FromSeconds(30);
@@ -42,6 +51,7 @@ public sealed class ApiPairing(Func<ServerSettings> settings, Action save, Actio
     private readonly Dictionary<Guid, CancellationTokenSource> _connected = [];
     private Waiting? _waiting;
     private DateTimeOffset _quietUntil = DateTimeOffset.MinValue;
+    private int _refused;   // in a row
 
     private sealed class Waiting(PairingRequest request, byte[] secretHash) : IDisposable
     {
@@ -63,7 +73,8 @@ public sealed class ApiPairing(Func<ServerSettings> settings, Action save, Actio
         get { lock (_gate) return _waiting is { Allowed: null } w ? w.Request : null; }
     }
 
-    public IReadOnlyList<PairedApp> Paired => settings().Api.Paired;
+    /// <summary>Without its hash (a restored backup, secrets that cannot be read) an entry lets nobody in and is not shown.</summary>
+    public IReadOnlyList<PairedApp> Paired => [.. settings().Api.Paired.Where(p => p.TokenHash.Length > 0)];
 
     /// <summary>A new request. Its secret goes to the program that asked, which collects the answer with it.</summary>
     internal (PairingRequest Request, string Secret) Start(string name)
@@ -78,7 +89,7 @@ public sealed class ApiPairing(Func<ServerSettings> settings, Action save, Actio
                 refused.Dispose();
                 _waiting = null;
             }
-            if (_waiting is not null) throw new ApiException(409, "Another program is connecting right now. Answer it in Cuebot, or try again in 2 minutes.");
+            if (_waiting is not null) throw new ApiException(409, "Cuebot is already asking about another program. If you did not start that one, click Don't allow there, then try again.");
             if (now < _quietUntil) throw new ApiException(429, $"Try again in {Math.Ceiling((_quietUntil - now).TotalSeconds)} seconds.");
             if (Paired.Count >= MaxPaired) throw new ApiException(409, "Too many programs are connected. Remove one on Cuebot's Stream Deck page.");
             request = new PairingRequest(Guid.NewGuid(), name, RandomNumberGenerator.GetInt32(0, 10_000).ToString("0000", CultureInfo.InvariantCulture), now + Lifetime);
@@ -101,7 +112,7 @@ public sealed class ApiPairing(Func<ServerSettings> settings, Action save, Actio
             waiting.Allowed = allow;
             name = waiting.Request.Name;
             waiting.Timer?.Change(Grace, Timeout.InfiniteTimeSpan);   // an answer in the last second still gets through
-            if (!allow) _quietUntil = _time.GetUtcNow() + Quiet;
+            if (!allow) BeQuiet();
         }
         log(allow ? $"{name}: allowed to connect" : $"{name}: not allowed to connect");
         Changed?.Invoke();
@@ -154,7 +165,8 @@ public sealed class ApiPairing(Func<ServerSettings> settings, Action save, Actio
                 waiting.Dispose();
                 var app = new PairedApp { Name = waiting.Request.Name, PairedAt = _time.GetUtcNow(), TokenHash = Convert.ToHexString(hash) };
                 // A new list each time: the settings may be written while this runs.
-                settings().Api.Paired = [.. Paired, app];
+                settings().Api.Paired = [.. settings().Api.Paired, app];
+                _refused = 0;
                 save();
                 found = app.Id;
                 added = true;
@@ -175,7 +187,7 @@ public sealed class ApiPairing(Func<ServerSettings> settings, Action save, Actio
         {
             name = Paired.FirstOrDefault(p => p.Id == id)?.Name;
             if (name is null) return;
-            settings().Api.Paired = [.. Paired.Where(p => p.Id != id)];
+            settings().Api.Paired = [.. settings().Api.Paired.Where(p => p.Id != id)];
             _connected.Remove(id, out source);
             save();
         }
@@ -185,6 +197,12 @@ public sealed class ApiPairing(Func<ServerSettings> settings, Action save, Actio
         Changed?.Invoke();
     }
 
+    private void BeQuiet()
+    {
+        var wait = Quiet * Math.Pow(2, Math.Min(_refused++, 10));
+        _quietUntil = _time.GetUtcNow() + (wait < MaxQuiet ? wait : MaxQuiet);
+    }
+
     private void Expire(Waiting waiting)
     {
         lock (_gate)
@@ -192,7 +210,7 @@ public sealed class ApiPairing(Func<ServerSettings> settings, Action save, Actio
             if (_waiting != waiting) return;
             _waiting = null;
             waiting.Dispose();
-            if (waiting.Allowed is null) _quietUntil = _time.GetUtcNow() + Quiet;
+            if (waiting.Allowed is null) BeQuiet();
         }
         Changed?.Invoke();
     }
