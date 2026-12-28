@@ -53,6 +53,7 @@ internal static class CurrencyRules
         rules.FollowBonus = Amount("OnFollowBonus", "for a follow");
         rules.SubscriptionBonus = Amount("OnSubscribeBonus", "for a subscription");
         rules.RaidBonus = Amount("OnHostBonus", "for a raid");
+        if (rules.RaidBonus > 0) notes.Add("Its bonus for a host was paid for raids. Cuebot calls it the raid bonus.");
         var tracked = fields.Choice("SpecialTracking")?.Number ?? 0;
         if (tracked is not (0 or 4)) notes.Add("Viewers got it for something of a platform that no longer exists.");
         if (tracked == 4) notes.Add("Viewers got it for Bits. Cuebot does not pay for Bits by itself: make an action for that.");

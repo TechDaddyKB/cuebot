@@ -74,7 +74,7 @@
     "record_command_webhook": "Paste the new webhook link into your service. The old link stays private.",
     "record_user_data": "Cuebot groups viewers by account ID. It writes the total to one account or waits for a match.",
     "req_chat_options": "Cuebot has its own chat menu. Only imported chat commands can delete their starting message.",
-    "req_check_charge_refund": "Cuebot will check the rules before taking points and give them back if the command fails.",
+    "req_check_charge_refund": "Cuebot will check the rules before taking points. If a later step fails, the points stay spent. You can change that in the command’s rules.",
     "req_cooldown_groups": "Your cooldowns will move too, including limits shared by several commands.",
     "req_inventory_deferred": "Cuebot cannot check inventory. The command stays blocked and the item details stay in the backup.",
     "req_rank_tables": "Cuebot will check viewer ranks and notice when they change.",

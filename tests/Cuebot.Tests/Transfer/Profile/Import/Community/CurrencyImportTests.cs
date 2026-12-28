@@ -67,6 +67,8 @@ public sealed class CurrencyImportTests : IAsyncLifetime
         foreach (var name in new[] { "Coins", "Levels" })
             Assert.Equal(Line(plan, name).Notes, plan.Report.Items.Single(i => i.Section == SourceSection.Currencies && i.Name == name).Reasons.Select(r => r.Text));
         Assert.NotEmpty(Line(plan).Notes);
+        Assert.Contains(Line(plan).Notes, n => n.Contains("was paid for raids", StringComparison.Ordinal));
+        Assert.DoesNotContain(Line(plan, "Levels").Notes, n => n.Contains("was paid for raids", StringComparison.Ordinal));
     }
 
     [Fact]
