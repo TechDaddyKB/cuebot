@@ -33,7 +33,9 @@ public static class SecretJson
     // Only a private, normalized viewer snapshot may skip the JSON tree. A new property that
     // could contain secrets, or even a single non-scalar value, needs the usual traversal.
     private static readonly bool PlainViewers =
-        MembersOf(typeof(UserVariablesDocument)).All(m => !m.IsSecret && (IsLeaf(m.Property.PropertyType) || m.Property.Name == nameof(UserVariablesDocument.Users))) &&
+        MembersOf(typeof(UserVariablesDocument)).All(m => !m.IsSecret && (IsLeaf(m.Property.PropertyType) || m.Property.Name == nameof(UserVariablesDocument.Users) ||
+            m.Property.PropertyType == typeof(List<OpenStake>) || m.Property.PropertyType == typeof(Dictionary<string, DateTimeOffset>))) &&
+        MembersOf(typeof(OpenStake)).All(m => !m.IsSecret && IsLeaf(m.Property.PropertyType)) &&
         MembersOf(typeof(UserVariablesRecord)).All(m => !m.IsSecret && (IsLeaf(m.Property.PropertyType) || m.Property.Name == nameof(UserVariablesRecord.Variables)));
 
     private static readonly bool PlainMinutes =
@@ -84,6 +86,8 @@ public static class SecretJson
         using var stream = File.OpenRead(path);
         var document = JsonSerializer.Deserialize<UserVariablesDocument>(stream, ReadOptions);
         if (document?.Users is null) return null;
+        foreach (var bet in document.OpenBets ?? [])
+            if (bet is null || Reference(bet.Platform) || Reference(bet.Id) || Reference(bet.Variable)) return null;
         foreach (var user in document.Users)
         {
             if (user?.Variables is null || Reference(user.UserName) || Reference(user.Platform) || Reference(user.UserId)) return null;

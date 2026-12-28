@@ -60,6 +60,24 @@ public sealed class UserVariablesSavingTests : IDisposable
     }
 
     [Fact]
+    public void Open_bets_keep_the_fast_way_of_saving_and_the_same_file()
+    {
+        var path = _paths.File(UserVariables.FileName);
+        var snapshot = new UserVariablesDocument
+        {
+            OpenBets = [new(Guid.NewGuid(), "twitch", "7", "coins", 40)],
+            RecentGameMessages = new() { ["twitch:Abc+1"] = DateTimeOffset.UnixEpoch.AddTicks(1234000).ToOffset(TimeSpan.FromHours(2)) },
+            Users = [new() { Platform = "twitch", UserId = "7", UserName = "ann", LastWrite = DateTimeOffset.UnixEpoch, Variables = new() { ["coins"] = 60L } }],
+        };
+        Assert.True(SecretJson.CanStream(snapshot, path));   // otherwise each save builds a JSON tree of all viewers
+        using (var file = new JsonFile<UserVariablesDocument>(path, new AppLog())) file.SaveSnapshot(snapshot);
+        Assert.Equal(System.Text.Encoding.UTF8.GetBytes(SecretJson.Serialize(snapshot, path)), File.ReadAllBytes(path));
+        var read = SecretJson.ReadViewers<UserVariablesDocument>(path)!;
+        Assert.Equal(snapshot.OpenBets, read.OpenBets);
+        Assert.Equal(snapshot.RecentGameMessages, read.RecentGameMessages);
+    }
+
+    [Fact]
     public void A_single_change_is_saved_after_a_short_quiet_time()
     {
         var clock = new ManualClock();
