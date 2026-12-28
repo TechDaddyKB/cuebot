@@ -720,7 +720,7 @@ OverlaySoundItemModel.Volume number behind
 OverlaySoundItemModel.FileType text behind
 OverlaySoundItemModel.FullLink text behind
 OverlaySoundItemModel.VolumeDecimal number behind
-OverlaySoundV3Model.FilePath text told The note asks for the file again, whichever it was.
+OverlaySoundV3Model.FilePath text moved A web address moves. For a file the note asks for it again, whichever it was.
 OverlaySoundV3Model.Volume number moved
 OverlayStreamBossItemModel.StartingHealth number behind
 OverlayStreamBossItemModel.BorderColor text behind
@@ -916,9 +916,9 @@ RoleRequirementModel.StreamingPlatform choice=99999 moved None and all platforms
 RoleRequirementModel.UserRole choice moved Everybody is what a rule without a role means, and a list of roles counts before it.
 RoleRequirementModel.UserRoleList choices moved Everybody is what a rule without a role means.
 RoleRequirementModel.SubscriberTier number=1 moved
-RoleRequirementModel.YouTubeMembershipLevelID text moved
-RoleRequirementModel.PatreonBenefitID text moved
-RoleRequirementModel.TrovoCustomRole text moved
+RoleRequirementModel.YouTubeMembershipLevelID text told
+RoleRequirementModel.PatreonBenefitID text told
+RoleRequirementModel.TrovoCustomRole text told
 RouletteGameCommandModel.MinimumParticipants number behind
 RouletteGameCommandModel.TimeLimit number behind
 RouletteGameCommandModel.BetType choice behind
@@ -1260,7 +1260,7 @@ SlotMachineGameOutcomeModel.AnyOrder flag moved
 SoundActionModel.ActionType choice kind
 SoundActionModel.FilePath text moved
 SoundActionModel.VolumeScale number moved
-SoundActionModel.OutputDevice text told
+SoundActionModel.OutputDevice text moved
 SoundActionModel.WaitForFinish flag moved
 SpecialIdentifierActionModel.SpecialIdentifierName text moved
 SpecialIdentifierActionModel.ReplacementText text moved

@@ -82,7 +82,13 @@ internal static partial class SourceDetailBench
     {
         JsonNode[] all = row.Kind switch
         {
-            "text" when rule.Name == "DefaultAudioOutput" => ["Test speakers"],
+            "text" when rule.Name is "DefaultAudioOutput" or "OutputDevice" => ["Test speakers"],
+            // Something that is there: what is missing keeps the item off, whatever it was.
+            "text" when rule.Name == "FilePath" => [ids["FilePath"], "Zebra.wav", "https://example.invalid/b.png"],
+            "text" when row.Type == "CooldownRequirementModel" => ["Apart", "Gone"],
+            "text" when rule.Name == "RankName" => ["zebra", "Gone"],
+            "text" when rule.Name == "ProbabilityExpression" => ["$userstars", "$randomnumber50"],
+            "number" when rule.Name == "SubscriberTier" => [2, 3, 7],
             "text" when rule.Name == "UserFallback" => [new JsonObject { ["ID"] = ids["UserID"] }],
             "text" when row.Type == "OverlayLabelDisplayV3Model" && rule.Name == "Format" => ["Latest: {Username}"],
             "text" when rule.Name.Contains("Color", StringComparison.Ordinal) => ["#12AB34"],
@@ -98,7 +104,10 @@ internal static partial class SourceDetailBench
             "numbers" => [new JsonObject { ["zebra"] = 7 }],
             "tiers" => [new JsonObject { ["1"] = 77 }],
             "ids" => [new JsonObject { ["7"] = ids["CommandID"] }],
+            // Only a header that never holds a key is kept with its value.
+            "texts" when rule.Name == "CustomHeaders" => [new JsonObject { ["Accept"] = "text/zebra" }, new JsonObject { ["zebra"] = "stripes" }],
             "texts" => [new JsonObject { ["zebra"] = "stripes" }],
+            "list" when rule.Name == "ContentClassificationLabelIDs" => [new JsonArray("Gambling"), new JsonArray("zebra")],
             "list" => [new JsonArray("zebra", "lion")],
             _ when rule.Type == SourceSchema.Step => [new JsonArray(ImportWorld.Say("zebra"))],
             _ when rule.Type == SourceSchema.Requirements => [new JsonObject { ["Requirements"] = new JsonArray(ImportWorld.Rule("CooldownRequirementModel", new() { ["Type"] = 0, ["IndividualAmount"] = 7 })) }],
@@ -121,6 +130,8 @@ internal static partial class SourceDetailBench
         var text = JsonSerializer.Serialize(item, Json.Options).Replace(name, "?", StringComparison.OrdinalIgnoreCase);
         return Ids().Replace(Taken().Replace(text, "[[redacted]]"), m => known.GetValueOrDefault(Guid.Parse(m.Value), "#"));
     }
+
+    public static int CountTaken(object? item) => Taken().Count(JsonSerializer.Serialize(item, Json.Options));
 
     [GeneratedRegex("[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}")]
     private static partial Regex Ids();

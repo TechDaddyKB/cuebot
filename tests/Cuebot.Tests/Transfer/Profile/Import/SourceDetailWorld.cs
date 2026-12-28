@@ -6,7 +6,7 @@ using static Cuebot.Tests.Transfer.Profile.SourceFixture;
 
 namespace Cuebot.Tests.Transfer.Profile.Import;
 
-/// <summary>What the import did with one detail: "moved", "told", "behind" with an item that stays behind for a stated reason, "silent" when nobody hears of it, or "both" when it moved and the report says it did not.</summary>
+/// <summary>What the import did with one detail: "moved", "told" also when the item stays off because of it, "behind" with an item that stays behind for a stated reason, "silent" when nobody hears of it, or "both" when it moved and the report says it did not.</summary>
 internal sealed record SourceDetailResult(SourceDetailCase Case, string Verdict, string Said);
 
 /// <summary>A profile to put items in that differ in one detail. No detail that the streamer had set may get lost without a word.</summary>
@@ -20,25 +20,33 @@ internal sealed class SourceDetailWorld : IAsyncDisposable
         public (string Currency, string Rank)? Rank(SourceCurrency system, string rank) => (system.Name, rank);
     }
 
+    private sealed class Audio : IImportAudio
+    {
+        public IReadOnlyList<(string Id, string Name)> Devices() => [("speakers-1", "Test speakers")];
+        public void AddVoice(ProfileImportDraft item, string name, ImportedVoice voice) { }
+    }
+
     public SourceDetailWorld()
     {
+        var file = Path.Combine(World.Host.Folder, "zebra.wav");
+        File.WriteAllText(file, "");
         var json = World.Source.Json;
         json["DefaultStreamingSoftware"] = 1;
         json["Currency"]![Coins]!["Ranks"] = Ranks();
         json["Currency"]![Stars] = new JsonObject { ["ID"] = Stars, ["Name"] = "Stars", ["SpecialIdentifier"] = "stars", ["ResetInterval"] = 0, ["Ranks"] = Ranks() };
-        json["CooldownGroupAmounts"] = new JsonObject { ["Together"] = 5 };
+        json["CooldownGroupAmounts"] = new JsonObject { ["Together"] = 5, ["Apart"] = 9 };
         json["OverlayEndpointsV3"] = new JsonArray([.. Enumerable.Range(1, 40).Select(n => new JsonObject { ["ID"] = Page(n), ["Name"] = "Page " + n })]);
         var target = World.AddChat("Target", "target", [ImportWorld.Say("hi")]);
         Ids = new()
         {
             ["CommandID"] = target, ["DefaultOutcomeCommand"] = target, ["CurrencyID"] = Stars, ["RankSystemID"] = Stars, ["InventoryID"] = Bag, ["ItemID"] = Apple, ["StreamPassID"] = Pass,
-            ["UserID"] = World.Source.AddViewer("77", "ada"),
+            ["UserID"] = World.Source.AddViewer("77", "ada"), ["FilePath"] = file,
         };
 
         static JsonArray Ranks() => new(new JsonObject { ["Name"] = "Low", ["Amount"] = 10 }, new JsonObject { ["Name"] = "zebra", ["Amount"] = 20 });
     }
 
-    public ImportWorld World { get; } = new(s => s.AddSingleton<IImportAudio>(new ImportCatalogTests.Audio()).AddSingleton<IImportLinks, Links>());
+    public ImportWorld World { get; } = new(s => s.AddSingleton<IImportAudio>(new Audio()).AddSingleton<IImportLinks, Links>());
 
     /// <summary>What an id may point at, by the end of the field's name.</summary>
     public Dictionary<string, string> Ids { get; }
@@ -81,7 +89,10 @@ internal sealed class SourceDetailWorld : IAsyncDisposable
             var moved = SourceDetailBench.Show(show(before), before, known) != SourceDetailBench.Show(show(after), after, known);
             var (was, says) = (SourceDetailBench.Told(items[before], before), SourceDetailBench.Told(items[after], after));
             var named = SourceDetailBench.Left(says).Intersect(cases[i].Case.Labels).Any();
-            var verdict = IsHeld(items[after]) ? "told" : moved ? named ? "both" : "moved" : named || !was.SetEquals(says) ? "told" : "silent";
+            // A rule that lets nobody through and the mark of a text that was taken out are changes too, and no proof that the detail came over.
+            var stopped = items[after].KeptOff.Count > items[before].KeptOff.Count
+                || SourceDetailBench.CountTaken(show(after)) > SourceDetailBench.CountTaken(show(before));
+            var verdict = IsHeld(items[after]) || stopped ? "told" : moved ? named ? "both" : "moved" : named || !was.SetEquals(says) ? "told" : "silent";
             results.Add(new(cases[i].Case, verdict, string.Join(' ', says.Except(was))));
         }
         return results;
