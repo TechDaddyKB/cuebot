@@ -76,7 +76,12 @@ public abstract class WebhookServiceBase : IWebhookHandler
     /// <summary>Why a verified delivery made no events.</summary>
     private protected virtual string NothingToDoText(WebhookDelivery delivery) => "Nothing to do for this event type.";
 
-    public async Task<WebhookOutcome> HandleAsync(WebhookDelivery delivery, CancellationToken ct)
+    public async Task<WebhookOutcome> HandleAsync(WebhookDelivery delivery, CancellationToken ct) =>
+        (await HandleWithDetailAsync(delivery, ct).ConfigureAwait(false)).Outcome;
+
+    public virtual string PublicPath(WebhookDelivery delivery) => delivery.Path;
+
+    public async Task<(WebhookOutcome Outcome, string Detail)> HandleWithDetailAsync(WebhookDelivery delivery, CancellationToken ct)
     {
         var (outcome, detail) = await ProcessAsync(delivery, ct).ConfigureAwait(false);
         detail = DescribeDelivery(delivery, outcome, detail);
@@ -84,7 +89,7 @@ public abstract class WebhookServiceBase : IWebhookHandler
         if (outcome is WebhookOutcome.Rejected or WebhookOutcome.Failed or WebhookOutcome.NotConfigured)
             Log.Warn(DisplayName, $"Webhook {outcome}: {detail}");
         Changed?.Invoke();
-        return outcome;
+        return (outcome, detail);
     }
 
     /// <summary>

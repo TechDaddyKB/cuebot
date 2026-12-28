@@ -393,7 +393,7 @@ public sealed class PatreonTracker : ISessionDataSource, IPeriodicService, IDisp
     /// <summary>tierIds / tierNames ("Gold, Silver") for a post limited to tiers.</summary>
     internal void SetPostTiers(Dictionary<string, object?> a, IReadOnlyList<string> tierIds)
     {
-        a["tierIds"] = tierIds.ToList();
+        a["tierIds"] = new TextList(tierIds);
         a["tierNames"] = string.Join(", ", tierIds.Select(id => TierTitle(id) is { Length: > 0 } title ? title : id));
     }
 

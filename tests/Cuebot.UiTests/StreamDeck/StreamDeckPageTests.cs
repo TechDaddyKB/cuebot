@@ -71,6 +71,29 @@ public sealed class StreamDeckPageTests : IAsyncDisposable
     }
 
     [AvaloniaFact]
+    public void Allowed_programs_are_listed_and_can_be_removed()
+    {
+        var vm = new StreamDeckViewModel(_hub, _servers, [_pluginDir]);
+        var window = Show(vm);
+        Assert.False(vm.HasPaired);
+        var (request, secret) = _servers.Pairing.Start("Stream Deck plugin");
+        _servers.Pairing.Answer(request.Id, allow: true);
+        _servers.Pairing.Collect(secret);
+        UiPump.Pump();
+        Assert.StartsWith("Stream Deck plugin, allowed on ", Assert.Single(vm.Paired).Text);
+        var list = window.GetVisualDescendants().OfType<ItemsControl>().Single(i => i.Name == "PairedApps");
+        Assert.True(list.IsVisible);
+        UiPump.Save(window, "streamdeck-paired");
+
+        var remove = list.GetVisualDescendants().OfType<Button>().Single();
+        remove.Command!.Execute(null);
+        UiPump.Pump();
+        Assert.Empty(_servers.Pairing.Paired);
+        Assert.False(list.IsVisible);
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public async Task Page_walks_through_setup_and_lists_connected_apps_in_both_themes()
     {
         var app = Application.Current!;

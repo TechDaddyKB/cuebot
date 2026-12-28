@@ -68,6 +68,16 @@ public sealed class HandlerTests : IDisposable
     }
 
     [Fact]
+    public async Task The_reason_comes_with_the_outcome_and_the_throne_token_is_not_in_the_path()
+    {
+        IWebhookHandler throne = new ThroneWebhookHandler(_h.Settings, _h.Bus, _h.Log, new ThroneSigner().PublicKey);
+        var delivery = new ThroneSigner().Delivery(Harness.Data("throne-gift-purchased.json"), path: "secret-token");
+        Assert.Equal((WebhookOutcome.Rejected, "The Throne signature (or the Cuebot URL token) did not match; the delivery was dropped."),
+            await throne.HandleWithDetailAsync(delivery, default));
+        Assert.Equal("", throne.PublicPath(delivery));
+    }
+
+    [Fact]
     public void Throne_dedupes_on_event_id_even_when_the_body_differs()
     {
         var signer = new ThroneSigner();

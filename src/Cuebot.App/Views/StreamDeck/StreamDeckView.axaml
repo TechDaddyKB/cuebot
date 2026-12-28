@@ -119,7 +119,21 @@
             </StackPanel>
 
             <StackPanel Spacing="4">
-              <TextBlock FontWeight="SemiBold" Text="3. Pair: enter these in any Cuebot key's settings (Connection)" />
+              <TextBlock FontWeight="SemiBold" Text="3. Connect" />
+              <TextBlock Classes="muted" TextWrapping="Wrap"
+                         Text="In the Stream Deck app, click any Cuebot key, then Connect in its settings. Cuebot asks at the top of this window: click Allow if both show the same number. You only do this once." />
+              <ItemsControl Name="PairedApps" ItemsSource="{Binding Paired}" IsVisible="{Binding HasPaired}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:PairedAppViewModel">
+                    <Grid ColumnDefinitions="*,Auto" Margin="0,2">
+                      <TextBlock Text="{Binding Text}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                      <Button Grid.Column="1" Content="Remove" Command="{Binding RemoveCommand}" ToolTip.Tip="Cuts its connection now. To use it again, click Connect in the plugin once more." />
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <TextBlock Classes="muted" TextWrapping="Wrap" Margin="0,6,0,0"
+                         Text="Stream Deck on another computer, or StreamController? Then type these into the key's settings instead:" />
               <Grid ColumnDefinitions="90,*,Auto" RowDefinitions="Auto,Auto,Auto" Margin="0,2">
                 <TextBlock Text="Host" VerticalAlignment="Center" ToolTip.Tip="The address of this computer as the plugin should see it." />
                 <TextBlock Grid.Column="1" Text="{Binding Host}" VerticalAlignment="Center" FontFamily="monospace" />
@@ -153,7 +167,7 @@
             <Grid ColumnDefinitions="*,Auto">
               <Button Grid.Column="1" Content="Refresh" Command="{Binding RefreshCommand}" ToolTip.Tip="Updates the list of connected Stream Deck apps and their keys." />
             </Grid>
-            <TextBlock Classes="muted" Text="None yet. Install the plugin and enter the token." IsVisible="{Binding HasNoInstances}" TextWrapping="Wrap" />
+            <TextBlock Classes="muted" Text="None yet. Install the plugin and click Connect in a Cuebot key." IsVisible="{Binding HasNoInstances}" TextWrapping="Wrap" />
             <ItemsControl Name="Instances" ItemsSource="{Binding Instances}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:StreamDeckInstanceViewModel">

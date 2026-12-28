@@ -42,8 +42,7 @@ You need a Patreon creator account with a campaign.
    old `pledges:*` events: Patreon retired API v1 on 2026-10-07 (creators with an extension keep them until
    2027-01-20), and Cuebot ignores them.
 4. Copy the webhook's **secret**.
-5. Patreon lets you send test messages from the same webhook page. Patreon's docs do not name the button, so look for a
-   test or "send test" control next to each event. Post publishing (`posts:publish`) cannot be test-sent.
+5. To check it, click **Send test** next to an event on the same page.
 
 Patreon's docs: [Webhooks](https://docs.patreon.com/#webhooks). Patreon signs each message with your secret
 (`X-Patreon-Signature`), and Cuebot checks it.
@@ -214,6 +213,7 @@ Look at the **Last delivery** line on the Patreon card, or **Recent deliveries**
 | **Rejected**: "The Patreon webhook secret did not match; the delivery was dropped." | The secret is wrong or belongs to another webhook. Copy it again. |
 | **Ignored**: "Patreon is switched off." | Switch the Patreon card **On**. |
 | **Ignored**: "Nothing to do for this event type." | Patreon sent an event Cuebot does not use, such as the old `pledges:*` events. Tick `members:pledge:*` instead. |
+| **Ignored**: "Duplicate delivery (already handled)." | Patreon sends the same test again when you click **Send test** twice. The first one arrived, so all is well. |
 | A pile of old pledges arrived at once and no alerts showed | The webhook was paused and resumed: those are stale. That is on purpose. |
 | Upgrades are reported as "same" | Without the API, Cuebot only knows patrons it saw before. Connect the API. |
 | The card says Patreon refused the tokens | Make new tokens on the register-clients page, paste them and click **Connect**. |

@@ -75,6 +75,8 @@ function showStatus(status: { state: string; message: string }): void {
 	if (text) text.textContent = view.text;
 	const connected = status.state === "connected";
 	for (const el of document.querySelectorAll<HTMLElement>("[data-needs-connection]")) el.toggleAttribute("disabled", !connected);
+	const pair = $("#pair-row");
+	if (pair) pair.hidden = connected;
 	const details = $("#connection") as HTMLDetailsElement | null;
 	if (details && !connected) details.open = true;
 }
@@ -154,10 +156,12 @@ function wire(controller: string | undefined): void {
 		el.addEventListener("input", (e) => saveConnection((e as InputEvent).inputType === "insertFromPaste"));
 		el.addEventListener("change", () => saveConnection(true));
 	}
-	$("#reconnect")?.addEventListener("click", () => {
-		saveConnection(true);
-		toPlugin({ event: "reconnect" });
-	});
+	for (const event of ["reconnect", "pair"]) {
+		$(`#${event}`)?.addEventListener("click", () => {
+			saveConnection(true);
+			toPlugin({ event });
+		});
+	}
 	window.addEventListener("pagehide", () => {
 		saveConnection(true);
 		if (saveTimer === undefined) return;

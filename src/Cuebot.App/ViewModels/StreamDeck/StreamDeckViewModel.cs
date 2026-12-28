@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.Input;
 using Cuebot.App.Shell;
 using Cuebot.Core;
 using Cuebot.Server;
+using Cuebot.Server.Api;
 using Cuebot.StreamDeck;
 using Cuebot.StreamDeck.Hid;
 
@@ -34,6 +35,7 @@ public sealed partial class StreamDeckViewModel : PageViewModel
         _pluginFolder = folders.FirstOrDefault(f => File.Exists(Path.Combine(f, PluginFileName)));
         hub.StatusChanged += () => OnUi(Refresh);
         servers.StatusChanged += () => OnUi(Refresh);
+        servers.Pairing.Changed += () => OnUi(Refresh);
         Refresh();
     }
 
@@ -121,6 +123,12 @@ public sealed partial class StreamDeckViewModel : PageViewModel
         return text;
     }
 
+    /// <summary>The programs connected with a click on Allow.</summary>
+    public IReadOnlyList<PairedAppViewModel> Paired =>
+        [.. _servers.Pairing.Paired.Select(p => new PairedAppViewModel(p, () => _servers.Pairing.Remove(p.Id)))];
+
+    public bool HasPaired => _servers.Pairing.Paired.Count > 0;
+
     // ---- Step 3: plugin file ---------------------------------------------------------------------------------------
 
     public bool HasPluginFile => _pluginFolder is not null;
@@ -149,6 +157,15 @@ public sealed partial class StreamDeckViewModel : PageViewModel
         OnPropertyChanged(string.Empty);
     }
 
+}
+
+/// <summary>A program that may connect because the streamer clicked Allow.</summary>
+public sealed partial class PairedAppViewModel(PairedApp app, Action remove)
+{
+    public string Text => $"{app.Name}, allowed on {app.PairedAt.LocalDateTime:g}";
+
+    [RelayCommand]
+    private void Remove() => remove();
 }
 
 /// <summary>One connected Stream Deck app (one plugin instance).</summary>

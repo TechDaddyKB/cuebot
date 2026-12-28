@@ -25,6 +25,8 @@ Cuebot is easier to find your way in. Everything you made keeps working, and not
 - **Change an overlay in an action.** Show or hide layers, change their content or play something once. See [Overlay steps](../overlays/overlays.md#change-an-overlay-from-an-action).
 - **Timer groups** take turns posting reminders and running actions on a shared clock. See [Timer groups](../actions/timers.md#take-turns-with-a-timer-group).
 - **Read chat aloud** is a switch at the top of **Text to Speech**.
+- **Connect a Stream Deck with one click.** Click **Connect** in the plugin and **Allow** in Cuebot. No more copying a token. See [Connect the plugin](../apps/stream-deck.md#step-3-connect-the-plugin-to-cuebot).
+- **Recent deliveries say why.** The list on the webhooks' **Relay** tab now shows the reason when a message was refused or skipped. It no longer shows the Throne URL token.
 - **Fixed: eSpeak NG left out the last character** of a text without a full stop at the end: "It costs 25" was read as "It costs two".
 - **Fixed: Now Playing** did not start on Windows.
 - **Fixed: the Stream Deck plugin lost a pasted API token** when you clicked another key right after pasting. It is now saved at once.

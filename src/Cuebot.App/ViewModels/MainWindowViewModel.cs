@@ -320,6 +320,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         WatchModApprovals(host);
         WatchModerationNotices(host);
         WatchRequests(host);
+        WatchPairing(host);
 
         PageViewModel Page(string title) => Pages.First(p => p.Title == title);
         void OpenTransfer(int tab)

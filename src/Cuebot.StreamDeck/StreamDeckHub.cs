@@ -118,6 +118,8 @@ public sealed class StreamDeckHub : IApiWebSocketRoute, IConnectionStatus
 
     string IApiWebSocketRoute.Name => StreamDeckProtocol.RouteName;
 
+    bool IApiWebSocketRoute.AcceptsPairing => true;
+
     Task IWebSocketHandler.OnOpenAsync(WebSocketConnection connection) => OpenAsync(new SocketPeer(connection));
 
     Task IWebSocketHandler.OnMessageAsync(WebSocketConnection connection, string message) => HandleAsync(connection.Id, message);

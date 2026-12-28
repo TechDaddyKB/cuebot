@@ -188,6 +188,7 @@ public sealed class PatreonFeatureTests : IDisposable
         var e = Last(PatreonEventTypes.PledgeCreated);
         var trigger = Trigger(PatreonEventTypes.PledgeCreated);
         Assert.Equal(["Gold, Silver & Bronze"], (List<string>)e.Args["tiers"]!);
+        Assert.Equal("Gold, Silver & Bronze 7654321", Cuebot.Core.Actions.VariableResolver.Format(e.Args["tiers"]) + " " + Cuebot.Core.Actions.VariableResolver.Format(e.Args["tierIds"]));
         Assert.True(Matches(trigger, e, new() { ["tier"] = "gold, silver & bronze" }));
         // In a list, a title with commas is named by its pick ("Title #id") instead.
         Assert.False(Matches(trigger, e, new() { ["tier"] = "Fan, Gold" }));

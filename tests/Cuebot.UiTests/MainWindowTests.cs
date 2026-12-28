@@ -74,6 +74,31 @@ public sealed class MainWindowTests : IAsyncDisposable
     }
 
     [AvaloniaFact]
+    public void A_program_that_wants_to_connect_is_answered_only_in_the_window()
+    {
+        var (window, vm) = Open();
+        var pairing = _host.Get<Cuebot.Server.ServerManager>().Pairing;
+        var (request, secret) = pairing.Start("Stream Deck plugin");
+        Pump();
+        var banner = window.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "PairingBanner");
+        Assert.True(banner.IsVisible);
+        Assert.Contains(request.Number, vm.PairingText);
+        Assert.Empty(_host.Get<Cuebot.Core.Requests.StreamRequests>().Pending);   // mods and phones answer those
+        Save(window, "pairing-banner");
+
+        // A click meant for an earlier request does not answer this one.
+        vm.AllowPairingCommand.Execute(request with { Id = Guid.NewGuid() });
+        Assert.NotNull(pairing.Pending);
+
+        var allow = banner.GetVisualDescendants().OfType<Button>().Single(b => b.Content as string == "Allow");
+        allow.Command!.Execute(allow.CommandParameter);
+        Pump();
+        Assert.False(banner.IsVisible);
+        Assert.Equal("allowed", (string?)pairing.Collect(secret)["state"]);
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public async Task A_mods_change_waiting_for_approval_shows_above_every_page_and_in_the_sidebar()
     {
         // 2026-11-14: a mod's change waited for approval and nothing in Cuebot made that obvious.

@@ -61,7 +61,7 @@ export function connectionFrom(settings: GlobalSettings): Connection | { error: 
 	const port = portText.length === 0 ? DEFAULT_PORT : Number(portText);
 	const token = (settings.token ?? "").toString().trim();
 	if (!Number.isInteger(port) || port < 1 || port > 65535) return { error: `Port "${portText}" is not a valid port` };
-	if (token.length === 0) return { error: "Paste the API token from Cuebot (Stream Deck page) into the plugin settings" };
+	if (token.length === 0) return { error: "Click Connect. With Cuebot on another computer, paste its API token (Cuebot's Stream Deck page)" };
 	if (/[\s/]/.test(host)) return { error: `Host "${host}" is not a host name or IP address` };
 	const hostPart = host.includes(":") && !host.startsWith("[") ? `[${host}]` : host;
 	return { host, port, token, url: `ws://${hostPart}:${port}/api/v1/streamdeck` };

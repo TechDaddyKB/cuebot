@@ -137,7 +137,7 @@ public sealed class PatreonWebhookHandler(JsonFile<WebhooksSettings> settings, E
             a["url"] = AbsoluteUrl(data.PathStr("attributes.url"));
             a["isPaid"] = data.Child("attributes") is { } pa && pa.Bool("is_paid");
             a["isPublic"] = data.Child("attributes") is { } pb && pb.Bool("is_public");
-            a["tierIds"] = new List<string>();
+            a["tierIds"] = new TextList([]);
             a["tierNames"] = "";
             return new WebhookEvent(type, [], a)
             {
@@ -216,8 +216,8 @@ public sealed class PatreonWebhookHandler(JsonFile<WebhooksSettings> settings, E
         a["lifetimeSupport"] = (decimal)(data.PathNumber("attributes.campaign_lifetime_support_cents") / 100.0);
         a["note"] = data.PathStr("attributes.note");
         a["tier"] = string.Join(", ", tierTitles.Select(t => t.Title));
-        a["tiers"] = tierTitles.Select(t => t.Title).ToList();
-        a["tierIds"] = tiers.Select(t => t.Str("id")).Where(id => id.Length > 0).ToList();
+        a["tiers"] = new TextList(tierTitles.Select(t => t.Title));
+        a["tierIds"] = new TextList(tiers.Select(t => t.Str("id")).Where(id => id.Length > 0));
         a["patronStatus"] = data.PathStr("attributes.patron_status");
         a["isFreeTrial"] = data.Child("attributes") is { } m1 && m1.Bool("is_free_trial");
         a["isGifted"] = data.Child("attributes") is { } m2 && m2.Bool("is_gifted");

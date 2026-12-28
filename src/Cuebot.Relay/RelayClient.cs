@@ -535,12 +535,12 @@ public sealed class RelayClient : IConnectable, IAsyncDisposable
         timeout.CancelAfter(_timings.HandlerTimeout);
         try
         {
-            var outcome = await handler.HandleAsync(delivery, timeout.Token).ConfigureAwait(false);
+            var (outcome, detail) = await handler.HandleWithDetailAsync(delivery, timeout.Token).ConfigureAwait(false);
             if (outcome == WebhookOutcome.Rejected)
                 _log.Warn(LogSource, $"{handler.DisplayName} webhook rejected: signature or token did not match");
             else if (outcome == WebhookOutcome.NotConfigured)
                 _log.Warn(LogSource, $"{handler.DisplayName} webhook received but {handler.DisplayName} is not set up in Cuebot");
-            return (outcome, "");
+            return (outcome, Redact(detail));
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -588,7 +588,9 @@ public sealed class RelayClient : IConnectable, IAsyncDisposable
 
     private void Record(WebhookDelivery delivery, WebhookOutcome outcome, string detail)
     {
-        var record = new RelayDeliveryRecord(delivery.Id, delivery.Service, delivery.Method, delivery.Path, delivery.ReceivedAt,
+        // Without a handler nobody knows what the path holds, so it is not shown.
+        var path = _byService.TryGetValue(delivery.Service, out var handler) ? handler.PublicPath(delivery) : "";
+        var record = new RelayDeliveryRecord(delivery.Id, delivery.Service, delivery.Method, path, delivery.ReceivedAt,
             DateTimeOffset.Now, outcome, detail);
         lock (_gate)
         {
@@ -599,7 +601,7 @@ public sealed class RelayClient : IConnectable, IAsyncDisposable
         _bus.Publish(new BotEvent(RelayEvents.Delivery, new Dictionary<string, object?>
         {
             ["service"] = delivery.Service,
-            ["path"] = delivery.Path,
+            ["path"] = path,
             ["method"] = delivery.Method,
             ["outcome"] = outcome.ToString(),
             ["deliveryId"] = delivery.Id,

@@ -91,7 +91,7 @@ public sealed class WebhooksPageTests : IDisposable
             _relay.Deliver("d1", "kofi");
             _relay.Deliver("d2", "mystery", "extra");
             await Until(() => vm.Deliveries.Count == 2, "deliveries");
-            Assert.Equal(("mystery", "NotConfigured", "/extra"), (vm.Deliveries[0].Service, vm.Deliveries[0].Outcome, vm.Deliveries[0].Path));
+            Assert.Equal(("mystery", "NotConfigured", ""), (vm.Deliveries[0].Service, vm.Deliveries[0].Outcome, vm.Deliveries[0].Path));
             Assert.Equal(("Ko-fi", "Handled"), (vm.Deliveries[1].Service, vm.Deliveries[1].Outcome));
 
             UiPump.Pump();

@@ -2,6 +2,7 @@ import streamDeck, { type Action, type FeedbackPayload, type KeyAction } from "@
 import WebSocket from "ws";
 import { CuebotClient } from "./client.js";
 import { fetchImageAsDataUri, KeyRegistry, type KeyTarget } from "./keys.js";
+import { Pairing } from "./pairing.js";
 import { handlePiMessage } from "./pi-bridge.js";
 import { type ActionSummary, connectionFrom, type DeviceInfo, type GlobalSettings, type KeySettings, PLUGIN_UUID } from "./protocol.js";
 
@@ -77,9 +78,37 @@ export function targetFor(action: Action<KeySettings>): KeyTarget {
 	};
 }
 
+const pairing = new Pairing({
+	post: async (url, body) => {
+		const response = await fetch(url, {
+			method: "POST",
+			headers: { "Content-Type": "application/json" },
+			body: JSON.stringify(body),
+			redirect: "error",
+			signal: AbortSignal.timeout(5000),
+		});
+		return { status: response.status, body: ((await response.json().catch(() => null)) ?? {}) as Record<string, unknown> };
+	},
+	wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+	now: () => Date.now(),
+	show: (message) => client.pause({ state: "connecting", message }),
+	fail: (message) => {
+		if (!client.isConnected) client.pause({ state: "error", message });   // a pasted token may have connected meanwhile
+	},
+	done: async (token) => {
+		const settings = { ...(await streamDeck.settings.getGlobalSettings<GlobalSettings>()), token };
+		await streamDeck.settings.setGlobalSettings(settings);
+		client.configure(connectionFrom(settings));
+	},
+});
+
+async function pair(): Promise<void> {
+	await pairing.start(await streamDeck.settings.getGlobalSettings<GlobalSettings>());
+}
+
 /** Answers a property inspector message for a key. */
 export async function answerPropertyInspector(message: unknown, buttonId: string | undefined): Promise<void> {
-	const reply = await handlePiMessage(message, { client, cachedActions, setCachedActions, buttonId });
+	const reply = await handlePiMessage(message, { client, cachedActions, setCachedActions, buttonId, pair: () => void pair() });
 	if (reply) await streamDeck.ui.sendToPropertyInspector(reply).catch(() => undefined);
 }
 

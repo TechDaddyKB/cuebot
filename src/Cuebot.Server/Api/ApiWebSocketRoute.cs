@@ -15,4 +15,7 @@ public interface IApiWebSocketRoute : IWebSocketHandler
 {
     /// <summary>The path segment after <c>/api/v1/</c>, e.g. "streamdeck". Matched case-insensitively.</summary>
     string Name { get; }
+
+    /// <summary>Also opens for a program the streamer allowed (<see cref="ApiPairing"/>), not only for the API token.</summary>
+    bool AcceptsPairing => false;
 }

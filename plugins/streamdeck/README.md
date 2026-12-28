@@ -27,17 +27,17 @@ know which keys are visible to count and list them. The endpoint is a small hook
 
 ## Install
 
-1. In Cuebot open the **Stream Deck** tab and click **Turn on the REST API** (or Servers → REST API). Note the port
-   (default 7475) and copy the **API token**.
+1. In Cuebot open the **Stream Deck** tab and click **Turn on the REST API** (or Servers → REST API).
 2. Install the plugin: double-click `io.github.cuebot.streamdeck.streamDeckPlugin` (from the Cuebot release or the
    `Cuebot-StreamDeck-plugin` CI artifact). Stream Deck 7.1 or newer, Windows 10+ or macOS 12+.
-3. Drag any Cuebot key (category **Cuebot**) onto your deck, open **Connection** at the top of its settings and enter
-   host `127.0.0.1`, the port and the token. They are stored once for all Cuebot keys (the plugin's global settings).
-   The dot turns green ("Connected to Cuebot x.y.z") and the Stream Deck app appears on Cuebot's Stream Deck tab.
+3. Drag any Cuebot key (category **Cuebot**) onto your deck, click it and click **Connect** in its settings. Cuebot asks
+   at the top of its window: click **Allow** when both show the same number. The plugin gets a token of its own, stored
+   once for all Cuebot keys (the plugin's global settings). The dot turns green ("Connected to Cuebot x.y.z") and the Stream Deck app appears on Cuebot's Stream Deck tab.
 
 **Another computer / Linux:** the Stream Deck app does not run on Linux. Run it on a Windows or Mac PC and point the
 plugin at the Cuebot machine: on Cuebot's Servers page allow LAN access and set the REST API address to `0.0.0.0` (or the
-LAN address), then enter that machine's IP as the host. The token travels in clear text on the LAN (plain `ws://`), so
+LAN address), then enter that machine's IP as the host, the port (default 7475) and the **API token** (**Connect** works only on
+Cuebot's own computer). The token travels in clear text on the LAN (plain `ws://`), so
 only do this on a network you trust.
 
 **From source:** `cd streamdeck && npm ci && npm run pack` writes `dist/io.github.cuebot.streamdeck.streamDeckPlugin`.

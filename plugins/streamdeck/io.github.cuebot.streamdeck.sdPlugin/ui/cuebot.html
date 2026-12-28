@@ -10,6 +10,8 @@
 	<!-- Connection (global settings, shared by every Cuebot key) -->
 	<details id="connection">
 		<summary><span id="status-dot" class="dot off"></span><span id="status-text">Waiting for the plugin...</span></summary>
+		<div class="row" id="pair-row"><span></span><button id="pair" type="button">Connect</button></div>
+		<p class="hint">Click Connect, then Allow in Cuebot. First turn on the REST API on Cuebot's Stream Deck page. Is Cuebot on another computer? Fill in these instead:</p>
 		<div class="row"><label for="host">Host</label><input id="host" data-global="host" placeholder="127.0.0.1" spellcheck="false" /></div>
 		<div class="row"><label for="port">Port</label><input id="port" data-global="port" placeholder="7475" inputmode="numeric" /></div>
 		<div class="row">
@@ -18,7 +20,7 @@
 			<button id="show-token" type="button" title="Show or hide the token">👁</button>
 		</div>
 		<div class="row"><span></span><button id="reconnect" type="button">Reconnect</button></div>
-		<p class="hint">In Cuebot open the Stream Deck page (or Servers → REST API), turn the REST API on and copy the token. Host and port are Cuebot's REST API (default 127.0.0.1:7475).</p>
+		<p class="hint">Host and port are Cuebot's REST API (default 127.0.0.1:7475). The token is on Cuebot's Stream Deck page.</p>
 	</details>
 
 	<!-- Every key -->

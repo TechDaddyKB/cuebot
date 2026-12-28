@@ -7,7 +7,12 @@ reference for both; the formats are covered by `tests/Cuebot.StreamDeck.Tests` (
 
 - WebSocket at `ws://<host>:<port>/api/v1/streamdeck` on the **REST API listener** (Servers page, default
   `127.0.0.1:7475`). The API must be on; it answers 404 otherwise.
-- `Authorization: Bearer <REST API token>` on the upgrade request, checked like every other API call (401 otherwise).
+- `Authorization: Bearer <token>` on the upgrade request (401 otherwise): the REST API token, or the plugin's own token
+  from pairing.
+- **Pairing** (loopback only, no token): `POST /api/v1/pair` with `{}` answers `{request, number, expiresInSeconds}`. The
+  plugin shows the number, Cuebot's window asks the streamer to compare it and click Allow. `POST /api/v1/pair/answer`
+  with `{request}` answers `{state}`: `waiting`, `denied`, `expired`, or `allowed` with `token` (once). See
+  [SERVERS.md](../../docs/SERVERS.md).
   Origins follow the API rules: the plugin runs in Node and sends none.
 - Text frames, one JSON object each, at most 1 MB. Unknown types and fields are ignored, so either side can add fields.
 - The listener is generic: any module can register an `IApiWebSocketRoute` (`src/Cuebot.Server/Api/ApiWebSocketRoute.cs`)
