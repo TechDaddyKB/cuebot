@@ -451,7 +451,8 @@ DonorDrive needs only a public `CUEBOT_LIVE_DONORDRIVE_PARTICIPANT_ID` (Extra Li
 for a team id, `CUEBOT_LIVE_DONORDRIVE_BASE_URL` for another DonorDrive charity) and makes two or three requests.
 TreatStream needs `CUEBOT_LIVE_TREATSTREAM_TOKEN` (an access token from signing in on the Donations page) and
 `CUEBOT_LIVE_TREATSTREAM_CLIENT_ID` (your TreatStream app). Pally.gg needs `CUEBOT_LIVE_PALLY_API_KEY`; the test also asks
-Pally's server to echo a sample tip and checks it arrives as a test campaign tip.
+Pally's server to echo a sample tip and checks it arrives as a test campaign tip. Last run: 2026-12-28, TipeeeStream and
+Pally.gg pass.
 
 ### Cloud voices, heart rate, Discord
 
@@ -459,6 +460,7 @@ Pally's server to echo a sample tip and checks it arrives as a test campaign tip
 and speaks one short sentence, which uses a few dozen characters of the account. Pulsoid and HypeRate wait a minute for
 one reading, so the monitor (or the app's simulation) has to run. The Discord webhook test posts one message, edits it
 and deletes it: use a private channel. The Discord bot test only connects and reads the bot's servers.
+Last run: 2026-12-28, the Discord webhook and TTS Monster pass. The others had no account yet.
 
 ### StreamLoots, Crowd Control
 

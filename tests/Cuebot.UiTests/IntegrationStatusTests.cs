@@ -259,7 +259,7 @@ public sealed class IntegrationStatusTests : IAsyncDisposable
 
         vm.SelectedPage = vm.Pages.OfType<DonationsViewModel>().Single();
         Pump();
-        Assert.Equal(["pally", "tipeeestream", "treatstream"], window.GetVisualDescendants().OfType<MaturityTag>()
+        Assert.Equal(["treatstream"], window.GetVisualDescendants().OfType<MaturityTag>()
             .Where(t => t.IsEffectivelyVisible).Select(t => t.Status!).Order());
         Speech.UiPump.Save(window, "maturity-donations");
         window.Close();

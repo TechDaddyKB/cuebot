@@ -335,9 +335,10 @@
     {
       "id": "discord-webhook",
       "name": "Basic Discord webhook",
-      "maturity": "untested",
+      "maturity": "tested",
       "types": ["discord.basicWebhook", "discord.editWebhookMessage", "discord.deleteWebhookMessage"],
-      "note": "Posting to a real Discord webhook was not tried yet."
+      "lastVerified": "2026-12-28",
+      "evidence": "docs/LIVE_TESTING.md"
     },
     {
       "id": "ifttt",
@@ -401,10 +402,10 @@
     {
       "id": "tipeeestream",
       "name": "TipeeeStream",
-      "maturity": "untested",
+      "maturity": "partly",
       "pages": ["Donations"],
       "types": ["tipeeestream."],
-      "note": "Connecting to TipeeeStream is not confirmed, and a real tip coming in was not tried yet."
+      "note": "Connecting with a real key works. A real tip coming in was not tried yet."
     },
     {
       "id": "treatstream",
@@ -417,10 +418,10 @@
     {
       "id": "pally",
       "name": "Pally.gg",
-      "maturity": "untested",
+      "maturity": "partly",
       "pages": ["Donations"],
       "types": ["pally."],
-      "note": "Connecting to Pally.gg is not confirmed, and a real tip coming in was not tried yet."
+      "note": "Connecting with a real key and Pally.gg's own test tip work. A real tip coming in was not tried yet."
     },
     {
       "id": "donordrive",
@@ -681,10 +682,11 @@
     {
       "id": "ttsmonster",
       "name": "TTS Monster",
-      "maturity": "untested",
+      "maturity": "tested",
       "pages": ["Text to Speech > Engines"],
       "engines": ["ttsmonster"],
-      "note": "Speaking with a real TTS Monster account and key was not tried yet, only with a pretend service."
+      "lastVerified": "2026-12-28",
+      "evidence": "docs/LIVE_TESTING.md"
     },
     {
       "id": "uberduck",
@@ -902,8 +904,8 @@
       "try": "In the full veadotube, set and read a number node and switch a state node of your own"
     },
     {
-      "covers": ["elevenlabs", "azure-tts", "google-tts", "polly", "watson-tts", "acapela", "cereproc", "ttsmonster", "uberduck"],
-      "feature": "[Cloud voices except OpenAI](../sound/text-to-speech.md#1-pick-an-engine): ElevenLabs, Microsoft Azure, Google Cloud, Amazon Polly, IBM Watson, Acapela Cloud, CereProc, TTS Monster, UberDuck",
+      "covers": ["elevenlabs", "azure-tts", "google-tts", "polly", "watson-tts", "acapela", "cereproc", "uberduck"],
+      "feature": "[Cloud voices except OpenAI and TTS Monster](../sound/text-to-speech.md#1-pick-an-engine): ElevenLabs, Microsoft Azure, Google Cloud, Amazon Polly, IBM Watson, Acapela Cloud, CereProc, UberDuck",
       "where": "**Audio > Text to Speech**, sub-page **Engines**",
       "checked": "Cuebot's tests, with pretend services",
       "notChecked": "Speaking with a real account and key",
@@ -998,12 +1000,12 @@
       "try": "Connect and check your heart rate shows up"
     },
     {
-      "covers": ["discord-webhook", "ifttt"],
-      "feature": "[Basic Discord webhook](../services/discord-bot.md) and [IFTTT](../services/ifttt.md)",
-      "where": "Sub-actions **Discord > Basic webhook** and **IFTTT > Notification**",
+      "covers": ["ifttt"],
+      "feature": "[IFTTT](../services/ifttt.md)",
+      "where": "Sub-action **IFTTT > Notification**",
       "checked": "Cuebot's tests only",
-      "notChecked": "Posting to a real Discord webhook or IFTTT",
-      "try": "Post a test message to a channel"
+      "notChecked": "Posting to a real IFTTT",
+      "try": "Send a notification to one of your applets"
     },
     {
       "covers": ["remote-instances"],
@@ -1063,8 +1065,8 @@
       "covers": ["streamlabs", "streamelements", "tipeeestream", "donordrive", "treatstream", "pally", "streamlabs.undocumented"],
       "feature": "[Tips and donations](../services/tips-and-donations.md): Streamlabs, StreamElements, TipeeeStream, DonorDrive, TreatStream, Pally.gg",
       "where": "**Connect > Donations**",
-      "checked": "Streamlabs and StreamElements connected; DonorDrive read a real Extra Life team.",
-      "notChecked": "A real tip or donation coming in. Not confirmed: connecting to TipeeeStream, TreatStream and Pally.gg. Streamlabs charity donations, merch, loyalty store redemptions and Prime gifts are not documented by Streamlabs, so their shape is a guess (unverified)."
+      "checked": "Streamlabs, StreamElements, TipeeeStream and Pally.gg connected; Pally.gg's own test tip arrived; DonorDrive read a real Extra Life team.",
+      "notChecked": "A real tip or donation coming in. Not confirmed: connecting to TreatStream. Streamlabs charity donations, merch, loyalty store redemptions and Prime gifts are not documented by Streamlabs, so their shape is a guess (unverified)."
     },
     {
       "covers": ["kofi", "patreon", "throne", "fourthwall", "shopify"],
@@ -1172,6 +1174,14 @@
     {
       "covers": ["veadotube", "vnyan", "vnyan.listen", "vnyan.osc", "warudo", "pngtuber-remix", "rahituber"],
       "feature": "veadotube mini, VNyan, Warudo, PNGTuber Remix and RahiTuber."
+    },
+    {
+      "covers": ["discord-webhook"],
+      "feature": "Basic Discord webhook: a message posted, edited and deleted."
+    },
+    {
+      "covers": ["ttsmonster"],
+      "feature": "TTS Monster voices."
     },
     {
       "covers": ["custom-webhooks"],

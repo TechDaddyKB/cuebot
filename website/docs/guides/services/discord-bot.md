@@ -19,8 +19,8 @@ online while Cuebot is open. There is no website or server to rent.
 
 !!! warning "Not checked yet"
     The Discord bot is built and checked by Cuebot's own tests, with a pretend Discord. It has not been tried with a
-    real bot token and a real Discord server yet, so parts of it may not work. The basic webhook is also only checked
-    by Cuebot's own tests. If you try them, please tell us how it went: **Settings > Support**,
+    real bot token and a real Discord server yet, so parts of it may not work. The basic webhook was
+    tried for real and works. If you try the bot, please tell us how it went: **Settings > Support**,
     **Send report**. See [What's experimental](../help/experimental.md).
 
 ## Two ways to post in Discord

@@ -87,10 +87,10 @@ markers so chat can't change the voice or play sounds.
     give you a secret to paste.
 
 !!! warning "Experimental"
-    Of the engines, Piper, Kokoro, Kitten, Matcha and eSpeak NG have been tried for real. **VoxCPM2** is **partly tested**: it
+    Of the engines, Piper, Kokoro, Kitten, Matcha, eSpeak NG and TTS Monster have been tried for real. **VoxCPM2** is **partly tested**: it
     spoke on Linux and on a Mac. On Windows only an old processor was tried, not an NVIDIA graphics card. **OpenAI**, **ElevenLabs**,
-    **Microsoft Azure**, **Google Cloud**, **Amazon Polly**, **IBM Watson**, **Acapela Cloud**, **CereProc**, **TTS
-    Monster** and **UberDuck** are built and tested with pretend services, but not yet with a real account. OpenAI's
+    **Microsoft Azure**, **Google Cloud**, **Amazon Polly**, **IBM Watson**, **Acapela Cloud**, **CereProc** and
+    **UberDuck** are built and tested with pretend services, but not yet with a real account. OpenAI's
     old voices were tried for real before OpenAI replaced them; the new model was not tried with a real key yet. See
     [What's experimental](../help/experimental.md).
 
