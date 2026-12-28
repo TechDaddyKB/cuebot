@@ -47,7 +47,7 @@ Writes a chat message on one platform, or on every connected platform at once. G
 
 | Setting | What to put in |
 | --- | --- |
-| **Send to** | Pick where to write, or "All" for every connected platform. Platforms that cannot send are skipped. Options: All, Twitch, Rumble, YouTube, Kick, Streamlabs, StreamElements, TipeeeStream, DonorDrive, TreatStream, Pally.gg, StreamLoots, Crowd Control, Ko-fi, Patreon, Shopify, Fourthwall, Throne. Starts as: `All`. |
+| **Send to** | Pick where to write, or "All" for every connected platform. Platforms that cannot send are skipped. Options: All, Twitch, Rumble, YouTube, Kick, Streamlabs, StreamElements, TipeeeStream, DonorDrive, TreatStream, Pally.gg, StreamLoots, Crowd Control, Ko-fi, Patreon, Shopify, Fourthwall, Throne, Buy Me a Coffee. Starts as: `All`. |
 | **Message** | What to write, like "Thanks for the follow, %user%!". |
 | **Reply on the platform the trigger came from** | Tick to write on the platform the action came from instead of the one picked above. It works when the action started from a chat trigger. Starts as: `false`. |
 

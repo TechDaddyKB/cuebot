@@ -44,6 +44,9 @@ public sealed class WebhooksSettings
     /// </summary>
     public WebhookServiceSettings Throne { get; set; } = new();
 
+    /// <summary>Buy Me a Coffee: the webhook's signing secret (Integrations → Webhooks → the webhook's page).</summary>
+    public WebhookServiceSettings BuyMeACoffee { get; set; } = new();
+
     /// <summary>User-defined hooks, called at <c>…/custom/&lt;name&gt;</c> with the hook's token.</summary>
     public List<CustomWebhookSettings> Custom { get; set; } = [];
 

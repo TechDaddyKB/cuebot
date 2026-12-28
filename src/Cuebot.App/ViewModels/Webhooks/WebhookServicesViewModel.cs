@@ -8,7 +8,7 @@ namespace Cuebot.App.ViewModels.Webhooks;
 
 /// <summary>
 /// Webhook services page: per-service secret (masked), enable switch, last delivery and local test events for
-/// Ko-fi, Patreon, Fourthwall, Shopify and Throne, the custom hook list and the last events. The URLs to paste into
+/// Ko-fi, Patreon, Fourthwall, Shopify, Throne and Buy Me a Coffee, the custom hook list and the last events. The URLs to paste into
 /// each service are shown by the relay page.
 /// </summary>
 public sealed partial class WebhookServicesViewModel : PageViewModel
@@ -32,6 +32,8 @@ public sealed partial class WebhookServicesViewModel : PageViewModel
             new WebhookCardViewModel(services.Throne, services.Throne.Settings, "URL token (optional)",
                 "On throne.com open Settings → Integrations → Webhooks and add the Cuebot URL for Throne. Throne signs every delivery and Cuebot checks that signature, so no secret is needed. Throne uses one signing key for every creator, though, so for extra safety you can generate a URL token and add /<token> to the URL (or ?token=<token>); once set, deliveries without it are refused.",
                 canGenerate: true, secretOptional: "No URL token — Throne's signature alone is checked"),
+            new WebhookCardViewModel(services.BuyMeACoffee, services.BuyMeACoffee.Settings, "Signing secret",
+                "On buymeacoffee.com open Integrations → Webhooks and click Create webhook. Paste the Cuebot URL for Buy Me a Coffee, pick the events and save. Then open the webhook and copy its Signing Secret here. Its \"Send test event\" button arrives as a test event. Buy Me a Coffee does not tell Cuebot when a membership or monthly support renews, only when it starts, changes or ends."),
         ];
         Custom = new CustomHooksViewModel(services.Custom);
         Ifttt = new IftttKeyViewModel(services);

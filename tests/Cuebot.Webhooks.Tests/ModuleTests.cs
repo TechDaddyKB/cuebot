@@ -14,7 +14,7 @@ namespace Cuebot.Webhooks.Tests;
 public sealed class TriggerTests
 {
     private static readonly ITriggerProvider[] Providers =
-        [new KofiTriggers(), new PatreonTriggers(), new ShopifyTriggers(), new FourthwallTriggers(), new ThroneTriggers(), new CustomWebhookTriggers()];
+        [new KofiTriggers(), new PatreonTriggers(), new ShopifyTriggers(), new FourthwallTriggers(), new ThroneTriggers(), new BuyMeACoffeeTriggers(), new CustomWebhookTriggers()];
 
     private static ITriggerType Trigger(string id) => Providers.SelectMany(p => p.GetTriggers()).Single(t => t.TypeId == id);
 
@@ -37,11 +37,15 @@ public sealed class TriggerTests
             "Subscription Changed", "Subscription Expired", "Subscription Purchased", "Thank You Sent"],
             Names(new FourthwallTriggers()));
         Assert.Equal(["Contribution Purchased", "Gift Crowdfunded", "Gift Purchased"], Names(new ThroneTriggers()));
+        // Not in Streamer.bot: one per kind of message Buy Me a Coffee sends, all refunds together.
+        Assert.Equal(["Commission", "Donation", "Membership Cancelled", "Membership Paused", "Membership Started", "Membership Updated",
+            "Monthly Support Cancelled", "Monthly Support Started", "Monthly Support Updated", "Refunded", "Shop Order", "Shop Order Updated", "Wishlist Payment"],
+            Names(new BuyMeACoffeeTriggers()));
         Assert.Equal(["Custom Webhook"], Names(new CustomWebhookTriggers()));
 
         foreach (var trigger in Providers.SelectMany(p => p.GetTriggers()))
             Assert.Equal(trigger.TypeId, Assert.Single(trigger.EventTypes));
-        Assert.Equal(45, Providers.SelectMany(p => p.GetTriggers()).Select(t => t.TypeId).Distinct().Count());
+        Assert.Equal(58, Providers.SelectMany(p => p.GetTriggers()).Select(t => t.TypeId).Distinct().Count());
     }
 
     private static BotEvent Money(string type, double amount, string currency, bool isTest = false, string tier = "") =>
@@ -138,13 +142,13 @@ public sealed class RegistrationTests
             await using (var provider = new ServiceCollection().AddCuebotCore(new AppPaths(dataDir)).AddWebhooks().BuildServiceProvider())
             {
                 var handlers = provider.GetServices<IWebhookHandler>().ToArray();
-                Assert.Equal(["kofi", "patreon", "fourthwall", "shopify", "throne", "custom"], handlers.Select(h => h.Service));
+                Assert.Equal(["kofi", "patreon", "fourthwall", "shopify", "throne", "buymeacoffee", "custom"], handlers.Select(h => h.Service));
                 Assert.Same(provider.GetRequiredService<KofiWebhookHandler>(), handlers[0]);
                 Assert.Same(provider.GetRequiredService<WebhookServices>().Kofi, handlers[0]);
 
                 var registry = provider.GetRequiredService<Registry>();
                 foreach (var id in new[] { KofiEventTypes.Donation, PatreonEventTypes.PledgeCreated, ShopifyEventTypes.OrderPaid,
-                             FourthwallEventTypes.OrderPlaced, ThroneEventTypes.GiftPurchased, CustomWebhookEventTypes.Received })
+                             FourthwallEventTypes.OrderPlaced, ThroneEventTypes.GiftPurchased, BuyMeACoffeeEventTypes.Donation, CustomWebhookEventTypes.Received })
                     Assert.NotNull(registry.GetTrigger(id));
 
                 var hub = provider.GetRequiredService<ChatHub>();

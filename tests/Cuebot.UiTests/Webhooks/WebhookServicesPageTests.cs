@@ -51,7 +51,7 @@ public sealed class WebhookServicesPageTests : IAsyncDisposable
             window.OpenCards();
             UiPump.Pump();
             Assert.True(vm.HasNoEvents);
-            Assert.Equal(["Ko-fi", "Patreon", "Fourthwall", "Shopify", "Throne"], vm.Services.Select(s => s.Name));
+            Assert.Equal(["Ko-fi", "Patreon", "Fourthwall", "Shopify", "Throne", "Buy Me a Coffee"], vm.Services.Select(s => s.Name));
 
             var kofi = vm.Services[0];
             kofi.Secret = "  " + KofiToken + " ";
@@ -62,7 +62,7 @@ public sealed class WebhookServicesPageTests : IAsyncDisposable
             kofi.Enabled = true;
             UiPump.Pump();
             var secrets = window.GetVisualDescendants().OfType<TextBox>().Where(t => t.Name == "Secret").ToArray();
-            Assert.Equal(5, secrets.Length);
+            Assert.Equal(6, secrets.Length);
             Assert.All(secrets, b => Assert.Equal('•', b.PasswordChar));
             Assert.DoesNotContain(window.GetVisualDescendants().OfType<TextBlock>(), t => (t.Text ?? "").Contains(KofiToken, StringComparison.Ordinal));
 

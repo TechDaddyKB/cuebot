@@ -1,4 +1,4 @@
-# Webhook services: Ko-fi, Patreon, Fourthwall, Shopify, Throne, custom hooks
+# Webhook services: Ko-fi, Patreon, Fourthwall, Shopify, Throne, Buy Me a Coffee, custom hooks
 
 Everything here comes from each service's public documentation (sources at the end), real captured test deliveries
 published by others (payload shapes only), and Streamer.bot's public trigger docs (trigger names and argument names).
@@ -25,7 +25,8 @@ deduplicated.
 publishes a built-in sample locally, marked `isTest`, without verification. Deliveries sent by a service's own test
 button are marked `isTest` where the service says so (Fourthwall `testMode`, Shopify `"test": true` in the body — a
 documented sample-payload field — or an `X-Shopify-Test: true` header, seen in captured deliveries but not documented,
-Ko-fi's placeholder transaction id, Patreon's sample campaign 11410294); Throne's test sends carry no test flag.
+Ko-fi's placeholder transaction id, Patreon's sample campaign 11410294, Buy Me a
+Coffee's `live_mode: false`); Throne's test sends carry no test flag.
 
 | Route | Verification | What the user enters |
 | --- | --- | --- |
@@ -34,6 +35,7 @@ Ko-fi's placeholder transaction id, Patreon's sample campaign 11410294); Throne'
 | `fourthwall` | `X-Fourthwall-Hmac-SHA256` and/or `X-Fourthwall-Hmac-Apps-SHA256` = base64 HMAC-SHA256 of the raw body; accepted when either verifies | Settings → For developers → Webhooks → *webhook secret key* |
 | `shopify` | `X-Shopify-Hmac-Sha256` = base64 HMAC-SHA256 of the raw body | Admin-created webhooks (Settings → Notifications → Webhooks): the store's key shown below the webhook list ("Your webhooks are signed with …", one per store). Only for webhooks an existing custom app or a Dev Dashboard app subscribed itself: that app's client secret |
 | `throne` | Ed25519: `X-Signature-Ed25519` (hex) over `X-Signature-Timestamp + "." + raw body`, Throne's public key; plus the optional Cuebot URL token when one is set | Nothing required. Optional: *Generate token* in Cuebot and add `/<token>` to the URL in Throne |
+| `buymeacoffee` | `x-signature-sha256` = hex HMAC-SHA256 of the raw body | Dashboard → Integrations → Webhooks → the webhook → *Signing Secret* |
 | `custom/<name>` | The named hook's token as `?token=` or `X-Cuebot-Token` | *Add hook* in Cuebot (token generated) |
 
 Custom hooks were tried on 2026-12-28 through the shared relay: the 3 good calls arrived, the 4 bad ones were dropped.
@@ -45,6 +47,7 @@ Custom hooks were tried on 2026-12-28 through the shared relay: the 3 good calls
 - Shopify: Settings → Notifications → Webhooks → ⋯ next to the webhook → *Send test* (whether it sets `"test": true`, the header, or both is not documented).
 - Fourthwall: Settings → For developers → Webhooks → *Send test notification* (arrives with `testMode: true`).
 - Throne: Settings → Integrations → Webhooks → the test button. (Throne does not document this path; check in the dashboard.)
+- Buy Me a Coffee: Integrations → Webhooks → the webhook → *Send test event* → *Send test* (arrives with `live_mode: false`; every click is published).
 
 ## Ko-fi
 
@@ -332,6 +335,34 @@ Arguments: `throne.eventId`, `throne.eventType`, `throne.contractVersion`, `thro
 Throne sends `gifter_username: "Anonymous"` for anonymous gifters: `isAnonymous` is true and `user` (the feed) is
 "Anonymous".
 
+## Buy Me a Coffee
+
+Source: help.buymeacoffee.com "How to setup and use Buy Me a Coffee webhooks" and its OpenAPI description (read
+2026-12-28). Body: `{ event_id, type, live_mode, created, attempt, data }`. Buy Me a Coffee wants a 2xx within 15
+seconds, retries 4 times (after 15, 30, 45 and 60 minutes) and switches a webhook off after 10 failures in a row; the
+relay answers for Cuebot. Not tried with a real delivery yet.
+
+| `type` | Event | Arguments |
+| --- | --- | --- |
+| `donation.created` | `buymeacoffee.donation` | `coffees`, `coffeePrice` |
+| `extra_purchase.created` / `.updated` | `buymeacoffee.shopOrder` / `.shopOrderUpdated` | `itemCount`, `items`, `item<n>`, `item<n>.quantity`, `item<n>.price` |
+| `commission_order.created` | `buymeacoffee.commission` | `item`, `items` |
+| `wishlist_payment.created` | `buymeacoffee.wishlistPayment` | `item`, `wishlistPrice`, `wishlistPaid`, `isCompleted` |
+| `*.refunded` (all four) | `buymeacoffee.refunded` | as the payment, + `refundOf` |
+| `membership.started` / `.updated` / `.paused` / `.cancelled` | `buymeacoffee.membershipStarted` … | `tier`, `interval`, `status`, `isPaused`, `endsAtPeriodEnd`, `startedAt`, `periodEnd` |
+| `recurring_donation.started` / `.updated` / `.cancelled` | `buymeacoffee.monthlySupportStarted` … | the same without `tier` |
+
+All have `supporterId`, `id`, `eventType`, `isPublic`, `isReplay` (more than 10 minutes late) and `delaySeconds`;
+payments have `transactionId`. Amounts are in whole currency units. Renewals of memberships and monthly support are
+not sent.
+
+**Dedupe.** `event_id` names one delivery attempt (1 for every test), so it cannot tell a retry. Cuebot uses the type
+and `data.id`, and for `updated`, `paused` and `cancelled` also `created`. Test events are never deduplicated.
+
+**Privacy.** With `note_hidden` (text `"true"` on payments, a boolean on subscriptions) `message` is empty and the note
+is only in `privateMessage`. The e-mail address, shipping address, commission answers and attachments, and fees never
+become arguments.
+
 ## Custom hooks
 
 `…/custom/<name>[/more]`: the first path segment selects the hook (case-insensitive); unknown hooks or hooks without
@@ -344,11 +375,11 @@ their own (never overwriting Cuebot's own names). Dedupe on the relay delivery i
 
 | Event | Feed kind |
 | --- | --- |
-| Ko-fi donation, Fourthwall donation, Throne gift / contribution | Tip (→ credits "Tips") |
-| Ko-fi (re)subscription, Patreon pledge created, Patreon gifted / free-trial member, Fourthwall subscription purchased | Subscription (→ credits "Subscriptions") |
+| Ko-fi donation, Fourthwall donation, Throne gift / contribution, Buy Me a Coffee donation / wishlist payment | Tip (→ credits "Tips") |
+| Ko-fi (re)subscription, Patreon pledge created, Patreon gifted / free-trial member, Fourthwall subscription purchased, Buy Me a Coffee membership / monthly support started | Subscription (→ credits "Subscriptions") |
 | Patreon free member joined (followCreated) | Follow (→ credits "Follows") |
-| Ko-fi commission / shop order, Shopify orders, Fourthwall order / gift purchase, Patreon pledge updated, Throne crowdfunded | Other (no purchase kind exists; not in the credits) |
-| Shopify order cancelled / refund created | Other, no spend (the spending ledger only adds; the merch counter takes them off) |
+| Ko-fi commission / shop order, Shopify orders, Fourthwall order / gift purchase, Patreon pledge updated, Throne crowdfunded, Buy Me a Coffee shop order / commission | Other (no purchase kind exists; not in the credits) |
+| Shopify order cancelled / refund created, Buy Me a Coffee refunded | Other, no spend (the spending ledger only adds; the merch counter takes them off) |
 
 ## Sources
 
@@ -370,4 +401,6 @@ their own (never overwriting Cuebot's own names). Dedupe on the relay delivery i
   github.com/hookdeck/webhook-samples (`providers/shopify/2026-07`)
 - Throne: https://help.throne.com/en/articles/15935990-how-do-i-set-up-webhook-integration (Ed25519, envelope);
   github.com/WolfwithSword/SubathonManager (`ThroneService.cs`) for the delivered format only
+- Buy Me a Coffee: https://help.buymeacoffee.com/en/articles/15743173-how-to-setup-and-use-buy-me-a-coffee-webhooks and
+  its OpenAPI description
 - Streamer.bot trigger docs: https://docs.streamer.bot/api/triggers/integrations/{ko-fi,patreon,shopify,fourthwall,throne}

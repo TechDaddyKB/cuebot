@@ -83,7 +83,7 @@ Picks one random viewer who chatted recently and saves their name in variables. 
 
 | Setting | What to put in |
 | --- | --- |
-| **Platform** | Only pick viewers from this site. All means any site. Options: All, Twitch, Rumble, YouTube, Kick, Streamlabs, StreamElements, TipeeeStream, DonorDrive, TreatStream, Pally.gg, StreamLoots, Crowd Control, Ko-fi, Patreon, Shopify, Fourthwall, Throne. Starts as: `All`. |
+| **Platform** | Only pick viewers from this site. All means any site. Options: All, Twitch, Rumble, YouTube, Kick, Streamlabs, StreamElements, TipeeeStream, DonorDrive, TreatStream, Pally.gg, StreamLoots, Crowd Control, Ko-fi, Patreon, Shopify, Fourthwall, Throne, Buy Me a Coffee. Starts as: `All`. |
 | **Variable name start** | The start of the variable names, without % signs. The default randomUser gives %randomUser% (their name), %randomUserId% and more. Starts as: `randomUser`. |
 | **Exclude the triggering user** | Tick so the viewer who started the action cannot be picked. Starts as: `true`. |
 
@@ -121,7 +121,7 @@ Forgets who has already chatted, so the "First words" trigger can welcome everyo
 
 | Setting | What to put in |
 | --- | --- |
-| **Platform** | Only forget viewers on this site. All means every site. Options: All, Twitch, Rumble, YouTube, Kick, Streamlabs, StreamElements, TipeeeStream, DonorDrive, TreatStream, Pally.gg, StreamLoots, Crowd Control, Ko-fi, Patreon, Shopify, Fourthwall, Throne. Starts as: `All`. |
+| **Platform** | Only forget viewers on this site. All means every site. Options: All, Twitch, Rumble, YouTube, Kick, Streamlabs, StreamElements, TipeeeStream, DonorDrive, TreatStream, Pally.gg, StreamLoots, Crowd Control, Ko-fi, Patreon, Shopify, Fourthwall, Throne, Buy Me a Coffee. Starts as: `All`. |
 
 **Variables it adds**
 

@@ -294,8 +294,8 @@ public sealed class McpCatalog(ApiOperations ops, ServerServices services)
         - The custom type is used by actions with the "Show alert" sub-action (overlays.showAlert) for any trigger.
         - emulate_event {platform: twitch, kind: raid} shows a sample on the overlays without running actions. Besides
           twitch, kick, rumble and youtube there are donations (tip, merch, charity), kofi (tip, membership, resub, shop,
-          commission), patreon (follow = free member, membership = new pledge, upgrade), fourthwall (tip, order, gifts) and
-          shopify (order); list_emulated_events has each one's event and arguments.
+          commission), patreon (follow = free member, membership = new pledge, upgrade), fourthwall (tip, order, gifts),
+          shopify (order) and buymeacoffee (tip, membership, shop); list_emulated_events has each one's event and arguments.
         - Catch-up alerts (isCatchUp: Streamlabs/StreamElements donations fetched after a reconnect, Ko-fi deliveries that
           arrived late, Fourthwall/Shopify catch-up finds, Patreon's stale backlog) do not pop up unless the box has
           showCatchUp (update_alert_designs {"showCatchUp": true}); event lists, goals and session totals count them anyway.

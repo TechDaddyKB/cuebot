@@ -4075,7 +4075,7 @@ class Cuebot:
         Same as cb.call(\"warudo.sendMessage\", ...).
         """
     def warudo_send_web_socket(self, message: Any) -> Any:
-        """Sends text to Warudo's own WebSocket port (19190), which starts every \"On WebSocket Message Received\" node. Needs no Stream Deck node.
+        """Sends text to Warudo's own WebSocket port (19190), which starts every \"On WebSocket Raw Message\" node. Needs no Stream Deck node.
 
         message: The text to send, for example a viewer's name or some JSON.
         Gives back: Nothing.
@@ -4288,7 +4288,7 @@ class Cuebot:
     def webhooks_send_test_event(self, service: Any, *, kind: Any = None) -> Any:
         """Pretends a webhook service sent an event, like a Ko-fi donation, so you can test your triggers and alerts. Nothing is sent to the service.
 
-        service: The service: \"kofi\", \"patreon\", \"fourthwall\", \"shopify\", \"throne\" or \"custom\".
+        service: The service: \"kofi\", \"patreon\", \"fourthwall\", \"shopify\", \"throne\", \"buymeacoffee\" or \"custom\".
         kind: Optional. Which test event, like \"donation\" for Ko-fi. webhooks.status lists them as testKinds. Leave it out for the first one.
         Gives back: true when a test event was sent, false when the service or kind is unknown.
         Same as cb.call(\"webhooks.sendTestEvent\", ...).

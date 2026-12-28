@@ -26,6 +26,7 @@ Cuebot is easier to find your way in. Everything you made keeps working, and not
 - **Timer groups** take turns posting reminders and running actions on a shared clock. See [Timer groups](../actions/timers.md#take-turns-with-a-timer-group).
 - **Read chat aloud** is a switch at the top of **Text to Speech**.
 - **Connect a Stream Deck with one click.** Click **Connect** in the plugin and **Allow** in Cuebot. No more copying a token. See [Connect the plugin](../apps/stream-deck.md#step-3-connect-the-plugin-to-cuebot).
+- **[Buy Me a Coffee](../services/buy-me-a-coffee.md)** joins Ko-fi and the other webhook services: donations, shop orders, commissions, wishlist payments and memberships can start your actions, alerts and timers.
 - **Recent deliveries say why.** The list on the webhooks' **Relay** tab now shows the reason when a message was refused or skipped. It no longer shows the Throne URL token. Patreon's own **Send test** now counts as a test, not as money.
 - **Fixed: eSpeak NG left out the last character** of a text without a full stop at the end: "It costs 25" was read as "It costs two".
 - **Fixed: Now Playing** did not start on Windows.

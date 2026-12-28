@@ -25,7 +25,8 @@
   var OPS = { atLeast: "at least", exact: "exactly", between: "between", is: "is", contains: "contains" };
   var TIERS = { "1000": "Tier 1", "2000": "Tier 2", "3000": "Tier 3", prime: "Prime" };
   var PLATFORMS = { twitch: "Twitch", kick: "Kick", rumble: "Rumble", youtube: "YouTube", streamelements: "StreamElements",
-    donations: "Donations", kofi: "Ko-fi", patreon: "Patreon", fourthwall: "Fourthwall", shopify: "Shopify" };
+    donations: "Donations", kofi: "Ko-fi", patreon: "Patreon", fourthwall: "Fourthwall", shopify: "Shopify",
+    buymeacoffee: "Buy Me a Coffee" };
   var LAYOUTS = { above: "Image above text", side: "Image beside text", overlay: "Text over image" };
   var ENTER = ["none", "fadeIn", "fadeInUp", "fadeInDown", "fadeInLeft", "fadeInRight", "slideInUp", "slideInDown",
     "slideInLeft", "slideInRight", "zoomIn", "bounceIn"];

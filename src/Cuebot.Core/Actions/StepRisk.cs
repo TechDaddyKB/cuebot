@@ -190,7 +190,7 @@ public static class StepRiskCatalog
         ["spending.*"] = L1, ["speech.*"] = L1, ["users.*"] = L1, ["groups.*"] = L1, ["nowplaying.*"] = L1,
         ["hyperate.*"] = L1, ["pulsoid.*"] = L1, ["cuebot.*"] = L1, ["crowdcontrol.*"] = L1,
         ["streamelements.*"] = L1, ["streamlabs.*"] = L1, ["fourthwall.*"] = L1, ["tipeeestream.*"] = L1,
-        ["patreon.*"] = L1, ["kofi.*"] = L1, ["donordrive.*"] = L1, ["treatstream.*"] = L1, ["throne.*"] = L1,
+        ["patreon.*"] = L1, ["kofi.*"] = L1, ["donordrive.*"] = L1, ["treatstream.*"] = L1, ["throne.*"] = L1, ["buymeacoffee.*"] = L1,
         ["shopify.*"] = L1, ["pally.*"] = L1, ["streamloots.*"] = L1,
         ["core.timer"] = L1, ["core.cron"] = L1, ["core.appStarted"] = L1, ["core.profileStarted"] = L1, ["core.profileStopping"] = L1,
         ["obs.*"] = L1, ["slobs.*"] = L1, ["meldstudio.*"] = L1,

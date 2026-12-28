@@ -39,7 +39,7 @@ public sealed class EventValues
     /// <summary>The services money can come from, as they name themselves on purchases (the list the app offers).</summary>
     public static IReadOnlyList<string> MoneySources { get; } =
     [
-        "YouTube", "Rumble", "Twitch", "Ko-fi", "Patreon", "Fourthwall", "Shopify", "Throne",
+        "YouTube", "Rumble", "Twitch", "Ko-fi", "Patreon", "Fourthwall", "Shopify", "Throne", "Buy Me a Coffee",
         "Streamlabs", "StreamElements", "TipeeeStream", "TreatStream", "Pally.gg", "DonorDrive", "Manual",
     ];
 

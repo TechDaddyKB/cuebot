@@ -6,12 +6,12 @@ namespace Cuebot.Core.Overlays.Events;
 /// <summary>
 /// Sample events for trying widgets (the widget editor's Emulate buttons, emulate_event): a chat message or an alert as it
 /// would come from Twitch, Kick, Rumble, YouTube, a donation service (StreamElements, Streamlabs), Ko-fi, Patreon,
-/// Fourthwall or Shopify, in the modules' own event names and arguments (as their handlers publish them), so they go
+/// Fourthwall, Shopify or Buy Me a Coffee, in the modules' own event names and arguments (as their handlers publish them), so they go
 /// through the same conversion as real ones. Never a catch-up: an emulated alert always plays.
 /// </summary>
 public static class OverlayEmulator
 {
-    public static readonly IReadOnlyList<string> Platforms = ["twitch", "kick", "rumble", "youtube", "donations", "kofi", "patreon", "fourthwall", "shopify"];
+    public static readonly IReadOnlyList<string> Platforms = ["twitch", "kick", "rumble", "youtube", "donations", "kofi", "patreon", "fourthwall", "shopify", "buymeacoffee"];
 
     /// <summary>What each platform can emulate (kinds are lower-case).</summary>
     public static readonly IReadOnlyDictionary<string, IReadOnlyList<string>> Kinds = new Dictionary<string, IReadOnlyList<string>>
@@ -30,6 +30,8 @@ public static class OverlayEmulator
         ["fourthwall"] = ["tip", "order", "gifts"],
         // A paid order.
         ["shopify"] = ["order"],
+        // A donation, a new membership, a shop order.
+        ["buymeacoffee"] = ["tip", "membership", "shop"],
     };
 
     private static readonly string[] Names = ["PixelPanda", "NightOwl", "ChillVibes", "GGWarrior", "StarDust", "LazyLlama", "MoonWalker", "CozyCat"];
@@ -92,6 +94,10 @@ public static class OverlayEmulator
             ("fourthwall", "gifts") => ("fourthwall.giftPurchase", Fourthwall(60.0, "Merch for chat!", ("fw.quantity", 3.0), ("fw.offer.name", "Cuebot T-shirt"))),
             ("shopify", "order") => ("shopify.orderPaid", Args(("amount", 42.0m), ("currency", "USD"), ("formattedAmount", "$42.00"), ("message", ""),
                 ("items", "Cuebot mug, Sticker pack"), ("itemCount", 2), ("orderName", "#1001"), ("service", "Shopify"), ("isReplay", false))),
+            ("buymeacoffee", "tip") => ("buymeacoffee.donation", BuyMeACoffee(15.0, "Keep up the great work!", ("coffees", 3), ("coffeePrice", 5m))),
+            ("buymeacoffee", "membership") => ("buymeacoffee.membershipStarted", BuyMeACoffee(5.0, "", ("tier", "Gold supporter"), ("interval", "month"))),
+            ("buymeacoffee", "shop") => ("buymeacoffee.shopOrder", BuyMeACoffee(12.0, "", ("items", "Sticker pack"), ("itemCount", 1), ("item0", "Sticker pack"),
+                ("item0.quantity", 2.0))),
             _ => throw new InvalidOperationException($"No sample for {platform} {kind}"),
         };
         args["user"] = user;
@@ -106,6 +112,15 @@ public static class OverlayEmulator
         var args = Args(("amount", (decimal)amount), ("currency", "USD"), ("formattedAmount", FormattableString.Invariant($"${amount:0.00}")), ("message", message), ("service", "Ko-fi"),
             ("kofiType", kofiType), ("isPublic", true), ("isSubscriptionPayment", false), ("isReplay", false), ("delaySeconds", 0L),
             ("messageId", "test-" + Guid.NewGuid().ToString("N")[..12]), ("url", "https://ko-fi.com"));
+        foreach (var (key, value) in more) args[key] = value;
+        return args;
+    }
+
+    /// <summary>A Buy Me a Coffee event as BuyMeACoffeeWebhookHandler publishes it.</summary>
+    private static Dictionary<string, object?> BuyMeACoffee(double amount, string message, params (string Key, object? Value)[] more)
+    {
+        var args = Args(("amount", (decimal)amount), ("currency", "USD"), ("formattedAmount", FormattableString.Invariant($"${amount:0.00}")), ("message", message),
+            ("service", "Buy Me a Coffee"), ("isPublic", true), ("isReplay", false), ("delaySeconds", 0L));
         foreach (var (key, value) in more) args[key] = value;
         return args;
     }

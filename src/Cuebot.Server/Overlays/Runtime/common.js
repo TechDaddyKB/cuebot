@@ -95,7 +95,7 @@
     shop: "Shop order", commission: "Commission", upgrade: "Upgrade", order: "Order", gifts: "Stream gifts"
   };
   var NAMES = { twitch: "Twitch", kick: "Kick", rumble: "Rumble", youtube: "YouTube", donations: "Donations", kofi: "Ko-fi",
-    patreon: "Patreon", fourthwall: "Fourthwall", shopify: "Shopify" };
+    patreon: "Patreon", fourthwall: "Fourthwall", shopify: "Shopify", buymeacoffee: "Buy Me a Coffee" };
 
   /**
    * Fills the Emulate platform list and the buttons of the chosen platform from kinds (platform → event kinds, but not

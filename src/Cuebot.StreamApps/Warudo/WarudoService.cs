@@ -27,7 +27,7 @@ public enum WarudoReceiverKind { Trigger, Toggle, Message }
 /// mod is needed: messages are <c>{"action":..,"data":{..}}</c>, errors <c>{"action":..,"error":".."}</c>. "trigger",
 /// "toggle" and "message" fire the "On Stream Deck Trigger / Toggle / Message" blueprint nodes whose Receiver Name
 /// matches; "getReceivers" lists those names. Warudo only opens the port while the opened scene has one of those
-/// nodes. Text for the "On WebSocket Message Received" node goes to Warudo's own WebSocket port (19190) instead.
+/// nodes. Text for the "On WebSocket Raw Message" node goes to Warudo's own WebSocket port (19190) instead.
 /// </summary>
 public sealed class WarudoService : StreamAppConnection
 {
@@ -66,7 +66,7 @@ public sealed class WarudoService : StreamAppConnection
 
     public int Port => Settings.Port is > 0 and < 65536 ? Settings.Port : 19069;
 
-    /// <summary>Warudo's own WebSocket port (On WebSocket Message Received).</summary>
+    /// <summary>Warudo's own WebSocket port (On WebSocket Raw Message).</summary>
     public int WebSocketPort => Settings.WebSocketPort is > 0 and < 65536 ? Settings.WebSocketPort : 19190;
 
     /// <summary>Receiver names in the opened scene, per node kind (cached on connect and by <see cref="RefreshAsync"/>).</summary>
@@ -481,7 +481,7 @@ public sealed class WarudoService : StreamAppConnection
     public Uri WebSocketUrl => new($"ws://{HostPart}:{WebSocketPort}/");
 
     /// <summary>
-    /// Sends text to Warudo's own WebSocket port: every "On WebSocket Message Received" node starts with it as its
+    /// Sends text to Warudo's own WebSocket port: every "On WebSocket Raw Message" node starts with it as its
     /// message. Works without a Stream Deck node and without the Stream Deck connection.
     /// </summary>
     public async Task SendWebSocketMessageAsync(string text, CancellationToken ct = default)

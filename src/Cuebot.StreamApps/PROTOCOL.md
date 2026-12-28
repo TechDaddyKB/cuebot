@@ -606,7 +606,7 @@ StreamFog has no public API, so Cuebot has no connection to it.
 
 ## VTuber apps: veadotube, VNyan, VRChat, Warudo
 
-All four were checked live on 2026-10-31 (veadotube mini 2.2 on Linux, VNyan under Wine, Warudo 0.15.1 under Proton);
+All four were checked live on 2026-10-31, and Warudo 0.15.1 on Windows on 2026-12-28 (every step and trigger) (veadotube mini 2.2 on Linux, VNyan under Wine, Warudo 0.15.1 under Proton);
 VRChat only through unit tests (it stopped at its terms page before OSC came up).
 
 ### veadotube (`Veadotube/`)
@@ -720,7 +720,7 @@ VRChat only through unit tests (it stopped at its terms page before OSC came up)
   (github.com/HakuyaLabs/Warudo-Mod-Tool). The node names and ports (Exit; If Yes/If No; Message) are from
   docs.warudo.app/docs/blueprints/miscellaneous/streamdeck-integration. Confirmed live on Warudo 0.15.1.
 - Warudo's own WebSocket endpoint `ws://localhost:19190` (docs.warudo.app/docs/scripting/api/external-callbacks): a
-  connection without a `Channel` header goes to the raw-message pipeline, which fires On WebSocket Message Received
+  connection without a `Channel` header goes to the raw-message pipeline, which fires On WebSocket Raw Message (its name in Warudo 0.15.1; "On WebSocket Message Received" before)
   with the text. Cuebot opens it on the first message (send only, anything received is ignored) and reopens it once
   when a send fails. The On WebSocket Action node's JSON format is not documented, so Cuebot has no step for it.
 - Warudo -> Cuebot: the MIT WarudoStreamerBot plugin (github.com/dbqt/WarudoStreamerBot, v0.0.4) talks to Cuebot's
@@ -809,6 +809,13 @@ Animaze is covered by unit tests only (it is Windows-only and installs through S
 - Actions: `LoadAvatar`/`LoadScene` `{name}`, `TriggerEmote {itemName}`, `TriggerSpecialAction|TriggerPose|TriggerIdle|
   LoadQuickscene {index}`, `Broadcast {toggle}` (virtual camera).
 - Event: `{"event":"AvatarChanged","new_avatar":..}` to every client; Cuebot re-reads the avatar's animations then.
+- Tried 2026-12-28 with the Steam version on Windows: connecting, lists, load avatar and scene, emote, special action,
+  pose, idle and the errors for wrong names and numbers work; the virtual camera was accepted (picture not looked at).
+  No quickscene could be loaded (none was ever listed).
+    - An unknown `itemName` in `TriggerEmote` **crashes Animaze** (access violation), so Cuebot only sends names it lists.
+    - `AvatarChanged` never came, not after `LoadAvatar` and not after a click in Animaze. So each step reads its list
+      again before it looks a name up.
+    - While Animaze is still starting it answers with no avatars and no animations: Cuebot asks again until it has them.
 
 ### VMC (`Vmc/`)
 

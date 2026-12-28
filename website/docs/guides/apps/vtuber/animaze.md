@@ -1,7 +1,7 @@
 # Animaze
 
 Cuebot can change your Animaze avatar, background or quickscene, play emotes, special actions, poses and idle
-animations, and turn Animaze's virtual camera on or off. It can also start an action when you change avatar. Example: a
+animations, and turn Animaze's virtual camera on or off. It can also start an action when Animaze connects or closes. Example: a
 new follower makes your avatar wave. New to this? See [VTuber apps](index.md) for what Cuebot can do with each app.
 
 !!! tip "Where to find it"
@@ -10,9 +10,10 @@ new follower makes your avatar wave. New to this? See [VTuber apps](index.md) fo
 
 ![The Animaze card: Host 127.0.0.1, Port 9000, Connect automatically, Keep trying, and the Connect, Disconnect and Reload buttons](../../../assets/shots/vtuber/card-stream-apps-animaze.png)
 
-!!! warning "Not tried yet"
-    The card shows the badge **Untested**: Animaze is only checked by Cuebot's own tests so far, not with the real app.
-    See [What's experimental](../../help/experimental.md).
+!!! warning "Partly tested"
+    The steps were tried with Animaze from Steam on Windows. The trigger **Avatar changed** did not run: that version of
+    Animaze does not tell Cuebot when the avatar changes. Quickscenes were not tried. See
+    [What's experimental](../../help/experimental.md).
 
 **What you need**
 
@@ -59,7 +60,8 @@ new follower makes your avatar wave. New to this? See [VTuber apps](index.md) fo
 | **Animaze virtual camera on/off** | Turns Animaze's virtual camera on or off. | **Virtual camera**: On or Off (default On) |
 
 Emotes, special actions, poses and idle animations belong to the avatar you are using, so the lists change when you
-change avatar. Cuebot reads them again by itself.
+change avatar. Each step reads the list of the avatar you are using now. The suggestions can still show the avatar before
+it: click **Reload** on the card to read them again.
 
 Quickscenes have no names in Animaze (only a number and a picture), so the **Quickscene** box suggests the numbers.
 Typing anything else fails with "'…' is not a quickscene number. Use its number (0 = the first)."
@@ -73,7 +75,7 @@ Typing anything else fails with "'…' is not a quickscene number. Use its numbe
 | --- | --- | --- | --- |
 | **Animaze › Connected** | Cuebot connects to Animaze. | | `%animaze.host%`, `%animaze.port%` |
 | **Animaze › Disconnected** | The connection ends. | | `%animaze.host%`, `%animaze.port%`, `%reason%` |
-| **Animaze › Avatar changed** | Animaze switches avatar, whoever switched it. | **Avatars**: avatar names separated by commas, empty = any | `%avatar%`, `%previousAvatar%` |
+| **Animaze › Avatar changed** | Animaze switches avatar, whoever switched it. Did not run with Animaze from Steam (December 2026). | **Avatars**: avatar names separated by commas, empty = any | `%avatar%`, `%previousAvatar%` |
 
 Full details: [Animaze triggers](../../../reference/triggers/animaze.md).
 
@@ -83,5 +85,5 @@ Full details: [Animaze triggers](../../../reference/triggers/animaze.md).
 | --- | --- |
 | The card keeps saying it is trying to connect | Switch on **Settings** › **Animaze API** › **Enabled** in Animaze, and check that **Port** matches. |
 | A step fails with "Animaze: …" | That is Animaze's own answer: Animaze refused the request. Check the name you typed. |
-| "Animaze has no pose called '…' for this avatar." (or special action, idle animation) | The avatar you are using has no such item. Pick one from the suggestions, or type its number. |
+| "Animaze has no pose called '…' for this avatar." (or emote, special action, idle animation) | The avatar you are using has no such item. Pick one from the suggestions. A pose, special action or idle animation can also be a number. |
 | "Animaze did not answer … in time." | Animaze is busy or stuck. Try again, or restart Animaze. |

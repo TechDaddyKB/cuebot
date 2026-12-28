@@ -22,7 +22,7 @@ internal sealed class WebhookChatAdapter(string platform, string prefix) : IChat
     internal static IEnumerable<WebhookChatAdapter> All() =>
     [
         new("Ko-fi", "kofi."), new("Patreon", "patreon."), new("Shopify", "shopify."),
-        new("Fourthwall", "fourthwall."), new("Throne", "throne."),
+        new("Fourthwall", "fourthwall."), new("Throne", "throne."), new("Buy Me a Coffee", "buymeacoffee."),
     ];
 
     /// <summary>The feed item for a webhook event, or null for events not shown in the feed.</summary>
@@ -99,9 +99,20 @@ internal sealed class WebhookChatAdapter(string platform, string prefix) : IChat
             {
                 Amount = paid.Length > 0 ? paid : null,
             },
+
+            BuyMeACoffeeEventTypes.Donation => Item(FeedKind.Tip, $"{user} donated {amount} on Buy Me a Coffee", amount, spend: "Donation"),
+            BuyMeACoffeeEventTypes.WishlistPayment => Item(FeedKind.Tip, $"{user} gave {amount} for {Named(a, "item", "a wishlist item")}", amount, spend: "Wishlist gift"),
+            BuyMeACoffeeEventTypes.ShopOrder => Item(FeedKind.Other, $"{user} bought {Named(a, "items", "something")} on Buy Me a Coffee ({amount})", amount, spend: "Shop order"),
+            BuyMeACoffeeEventTypes.Commission => Item(FeedKind.Other, $"{user} ordered a commission ({amount})", amount, spend: "Commission"),
+            BuyMeACoffeeEventTypes.MembershipStarted => Item(FeedKind.Subscription, $"{user} became a member on Buy Me a Coffee{tierText}", paid, spend: "Membership"),
+            BuyMeACoffeeEventTypes.MonthlySupportStarted => Item(FeedKind.Subscription, $"{user} started supporting you {(Get(a, "interval") == "year" ? "every year" : "every month")} on Buy Me a Coffee", paid, spend: "Membership"),
+            // Shown, so money that went back is visible, but not taken off the totals (like Shopify's refunds).
+            BuyMeACoffeeEventTypes.Refunded => Item(FeedKind.Other, $"Refunded {amount} to {user} on Buy Me a Coffee", amount, withMessage: false),
             _ => null,
         };
     }
+
+    private static string Named(IReadOnlyDictionary<string, object?> a, string key, string fallback) => Get(a, key) is { Length: > 0 } text ? text : fallback;
 
     private static string Count(IReadOnlyDictionary<string, object?> a, string key)
     {

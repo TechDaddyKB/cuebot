@@ -9,7 +9,7 @@ Runs when auto-moderation blocks a chat message. Does not run while it only watc
 
 | Setting | What to put in |
 | --- | --- |
-| **Platform** | Only react to messages on this site. All means every site you are connected to. Options: All, Twitch, Rumble, YouTube, Kick, Streamlabs, StreamElements, TipeeeStream, DonorDrive, TreatStream, Pally.gg, StreamLoots, Crowd Control, Ko-fi, Patreon, Shopify, Fourthwall, Throne. Starts as: `All`. |
+| **Platform** | Only react to messages on this site. All means every site you are connected to. Options: All, Twitch, Rumble, YouTube, Kick, Streamlabs, StreamElements, TipeeeStream, DonorDrive, TreatStream, Pally.gg, StreamLoots, Crowd Control, Ko-fi, Patreon, Shopify, Fourthwall, Throne, Buy Me a Coffee. Starts as: `All`. |
 | **Rule** | Only react to one rule. Any means all of them. Options: Any, severeWords, words, links, whoMayChat, repeats, length, capitals, symbols, emotes. Starts as: `Any`. |
 
 **Variables you get**
@@ -36,7 +36,7 @@ Runs when a viewer gets a strike, from a rule or from a step. Does not run while
 
 | Setting | What to put in |
 | --- | --- |
-| **Platform** | Only react to viewers on this site. All means every site you are connected to. Options: All, Twitch, Rumble, YouTube, Kick, Streamlabs, StreamElements, TipeeeStream, DonorDrive, TreatStream, Pally.gg, StreamLoots, Crowd Control, Ko-fi, Patreon, Shopify, Fourthwall, Throne. Starts as: `All`. |
+| **Platform** | Only react to viewers on this site. All means every site you are connected to. Options: All, Twitch, Rumble, YouTube, Kick, Streamlabs, StreamElements, TipeeeStream, DonorDrive, TreatStream, Pally.gg, StreamLoots, Crowd Control, Ko-fi, Patreon, Shopify, Fourthwall, Throne, Buy Me a Coffee. Starts as: `All`. |
 | **Strike** | Only react to the first, the second, or the third and every later strike. Options: Any, 1, 2, 3. Starts as: `Any`. |
 
 **Variables you get**

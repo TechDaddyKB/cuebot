@@ -54,7 +54,7 @@ public static class PageSearch
         ["Kick"] = ["sign in", "stream title"],
         ["OBS & Stream Apps"] = ["scenes", "Streamlabs Desktop", "VTuber"],
         ["Apps & devices"] = ["lights", "Hue", "Discord", "mixer", "Wave Link", "VTube Studio", "VTuber"],
-        ["Donations"] = ["tips", "Streamlabs", "StreamElements", "Ko-fi"],
+        ["Donations"] = ["tips", "Streamlabs", "StreamElements", "Ko-fi", "Buy Me a Coffee"],
         ["Webhooks"] = ["Patreon", "Shopify", "IFTTT"],
         ["Servers"] = ["phone app", "pairing", "API", "WebSocket"],
         ["Settings"] = ["theme", "zoom", "profiles", "backup", "language", "start with"],

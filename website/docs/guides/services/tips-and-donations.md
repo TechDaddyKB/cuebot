@@ -26,8 +26,8 @@ The **Services** list shows the services in this order. Each one has its own pag
 | **TreatStream** | Nothing to paste: **Sign in with TreatStream** in your browser. | [TreatStream](treatstream.md) |
 | **Pally.gg** | An **API key** from Pally.gg. | [Pally.gg](pally.md) |
 
-Ko-fi, Patreon, Throne, Fourthwall and Shopify work differently: they send webhooks, through a relay. See
-[Webhooks](webhooks.md).
+Ko-fi, Patreon, Throne, Fourthwall, Shopify and Buy Me a Coffee work differently: they send webhooks, through a relay.
+See [Webhooks](webhooks.md).
 
 ### What the list tells you
 

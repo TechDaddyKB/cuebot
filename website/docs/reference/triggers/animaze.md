@@ -5,7 +5,7 @@
 
 ## Avatar changed
 
-Runs when Animaze switches to another avatar, whoever switched it (you, Cuebot or another app).
+Runs when Animaze switches to another avatar, whoever switched it (you, Cuebot or another app). The Steam version tried in December 2026 did not tell Cuebot about it, so this may never run.
 
 | Setting | What to put in |
 | --- | --- |

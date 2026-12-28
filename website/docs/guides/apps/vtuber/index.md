@@ -38,7 +38,8 @@ The cards are called, from top to bottom: **veadotube (mini or full)**, **PNGTub
   **Send to VNyan** step (API Message nodes).
 - Not tried with the real app yet: the full veadotube's number nodes and its own nodes, VNyan messages sent to Cuebot,
   and VNyan parameters (OSC).
-- VRChat, nizima LIVE and Animaze were only checked by Cuebot's own tests (the card says **Untested**). VMC is
+- Animaze was tried with the real app, except quickscenes.
+- VRChat and nizima LIVE were only checked by Cuebot's own tests (the card says **Untested**). VMC is
   **Experimental**: a real try could not confirm it.
 
 The full list is on [What's experimental](../../help/experimental.md).
@@ -53,9 +54,9 @@ The full list is on [What's experimental](../../help/experimental.md).
 | [**RahiTuber**](rahituber.md) | Windows, Linux (beta) | Press your states, like their hotkeys: tap them, let go, or hold them for some seconds. | **Preferences** › **Integration** › **Control States via HTTP**. |
 | [**VNyan**](vnyan.md) | Windows | Run your node graph (API Message and WebSocket nodes), set parameters. Starts actions when VNyan's Websocket Message node sends text. | Nothing for API Message nodes. **Settings** › **Misc**: **Start Receiver** for WebSocket nodes, the OSC port for parameters. |
 | [**VRChat**](vrchat.md) | Windows (VRChat on PC) | Set avatar parameters, write in your chatbox, show the typing bubble. Starts actions when you change avatar or a parameter changes. | Turn on OSC in VRChat's Action Menu. |
-| [**Warudo**](warudo.md) | Windows | Run blueprints, flip and read toggles, send text (also to On WebSocket Message Received nodes). Starts actions when a toggle changes. | Add an **On Stream Deck Trigger**, **Toggle** or **Message** node to a blueprint. |
+| [**Warudo**](warudo.md) | Windows | Run blueprints, flip and read toggles, send text (also to On WebSocket Raw Message nodes). Starts actions when a toggle changes. | Add an **On Stream Deck Trigger**, **Toggle** or **Message** node to a blueprint. |
 | [**nizima LIVE**](nizima-live.md) | Windows, macOS | Turn expressions on and off, play motions, press the model's hotkeys, show and hide items, swap models, switch effects. Starts actions when you select another model. | **Plugin Manager**: switch plug-ins on, then switch **Cuebot** on after the first Connect. |
-| [**Animaze**](animaze.md) | Windows | Change avatar, background or quickscene, play emotes, special actions, poses and idles, turn the virtual camera on or off. Starts actions when you change avatar. | **Settings** › **Animaze API**: switch it on. |
+| [**Animaze**](animaze.md) | Windows | Change avatar, background or quickscene, play emotes, special actions, poses and idles, turn the virtual camera on or off. | **Settings** › **Animaze API**: switch it on. |
 | [**VSeeFace**, **VMagicMirror** and other 3D apps (VMC)](vmc.md) | Depends on the app (VSeeFace and VMagicMirror: Windows) | Show expressions like a smile or an angry face, for a few seconds or until you change them. | The app's **VMC receiver** (VMC is a shared language many 3D apps speak). |
 
 "Runs on" is where the VTuber app itself runs; see each app's page. Cuebot runs on Windows, macOS and Linux and talks to

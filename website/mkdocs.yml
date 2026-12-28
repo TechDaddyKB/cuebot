@@ -277,6 +277,7 @@ nav:
               - Fourthwall: guides/services/fourthwall.md
               - Shopify: guides/services/shopify.md
               - Throne: guides/services/throne.md
+              - Buy Me a Coffee: guides/services/buy-me-a-coffee.md
               - Custom webhooks: guides/services/custom-webhooks.md
               - IFTTT: guides/services/ifttt.md
           - Servers:

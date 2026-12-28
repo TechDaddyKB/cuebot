@@ -206,6 +206,7 @@ The buttons depend on what you pick:
 | **Patreon** | **Follow** (a free member joining), **Membership** (a new paying pledge), **Upgrade** |
 | **Fourthwall** | **Tip**, **Order**, **Stream gifts** |
 | **Shopify** | **Order** |
+| **Buy Me a Coffee** | **Tip**, **Membership**, **Shop order** |
 
 Each pretend event has a made-up name, like PixelPanda or CozyCat, and goes through the same steps a real event does,
 so the widget sees exactly what it would see live. It never reaches your real overlays, chat or actions.

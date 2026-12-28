@@ -60,7 +60,7 @@ a toggle Cuebot has not seen.
 | **Keep trying when Warudo closes (or is not listening yet)** | Tries again by itself, so you can open Warudo before or after Cuebot. | On |
 | **Connect** / **Disconnect** | Opens or closes the connection. | |
 | **Reload receivers** | Asks Warudo again for the Receiver Names in your scene. Use it after you add a node. | |
-| **Test WebSocket** | Sends "Hello from Cuebot" to Warudo's **On WebSocket Message Received** nodes. | |
+| **Test WebSocket** | Sends "Hello from Cuebot" to Warudo's **On WebSocket Raw Message** nodes. | |
 
 ## Steps (sub-actions)
 
@@ -70,7 +70,7 @@ a toggle Cuebot has not seen.
 | **Warudo toggle on/off** | Turns an **On Stream Deck Toggle** on or off, or flips it. | **Receiver name**; **State**: On, Off or Toggle (default Toggle) |
 | **Get Warudo toggle state** | Asks Warudo whether a toggle is on, and runs its **On** or **Off** branch. | **Receiver name** |
 | **Send message to Warudo** | Sends text to every **On Stream Deck Message** node with this Receiver Name. | **Receiver name**; **Message**, like `%user%` |
-| **Send WebSocket message to Warudo** | Sends text to Warudo's **On WebSocket Message Received** nodes (no Stream Deck node needed). | **Message** |
+| **Send WebSocket message to Warudo** | Sends text to Warudo's **On WebSocket Raw Message** nodes (no Stream Deck node needed). | **Message** |
 
 Full details: [Warudo sub-actions](../../../reference/sub-actions/warudo.md). Scripts can do the same with the
 `warudo.*` functions: [Warudo script functions](../../../reference/script-functions/warudo.md).
@@ -99,17 +99,17 @@ Full details: [Warudo triggers](../../../reference/triggers/warudo.md).
 ## WebSocket messages (no Stream Deck node needed)
 
 Warudo also has its own WebSocket port, **19190**, which is open whenever Warudo runs. Text sent there starts every
-**On WebSocket Message Received** node in the open scene, with the text as its message. Warudo documents this port
+**On WebSocket Raw Message** node in the open scene, with the text as its message. Warudo documents this port
 ([External callbacks](https://docs.warudo.app/docs/scripting/api/external-callbacks)), and its own tutorials say you
 can use a third-party integration such as Streamer.bot that sends a WebSocket message to Warudo.
 
-1. In a Warudo blueprint, add an **On WebSocket Message Received** node and connect what should happen.
+1. In a Warudo blueprint, add an **On WebSocket Raw Message** node and connect what should happen.
 2. In Cuebot, use the step **Send WebSocket message to Warudo** with your text, for example `%user%`. It can be JSON
    if your blueprint reads JSON.
 3. To check it, press **Test WebSocket** on the Warudo card. It sends `Hello from Cuebot`.
 
 This step does not need the Stream Deck connection: it connects to port 19190 on the first message, and connects again
-when Warudo was restarted. Every On WebSocket Message Received node gets every message, so if you have several, check
+when Warudo was restarted. Every On WebSocket Raw Message node gets every message, so if you have several, check
 the text in the blueprint. Warudo's **On WebSocket Action** node expects a format Warudo does not document yet, so
 Cuebot has no step for it.
 

@@ -194,14 +194,17 @@ public sealed class AnimazeServiceTests : IAsyncLifetime
         await load;
 
         var emote = _animaze.TriggerEmoteAsync("angry");   // the shown name becomes the item name
+        await AnswerAsync("GetEmotes", """ "emotes":[{"friendlyName":"Alarm","itemName":"Emote_Alarm"},{"friendlyName":"Angry","itemName":"Emote_Angry"}] """);
         Assert.Equal("Emote_Angry", (await AnswerAsync("TriggerEmote")).GetProperty("itemName").GetString());
         Assert.Equal("Emote_Angry", await emote);
 
         var special = _animaze.TriggerSpecialActionAsync("Hello");
+        await AnswerAsync("GetSpecialActions", """ "specialActions":[{"animName":"Come here","index":0},{"animName":"Hello","index":1}] """);
         Assert.Equal(1, (await AnswerAsync("TriggerSpecialAction")).GetProperty("index").GetInt32());
         await special;
 
         var idle = _animaze.TriggerIdleAsync("4");
+        await AnswerAsync("GetIdleAnims", """ "idleAnims":[{"name":"Sway","index":4}] """);
         Assert.Equal(4, (await AnswerAsync("TriggerIdle")).GetProperty("index").GetInt32());
         await idle;
 
@@ -209,7 +212,63 @@ public sealed class AnimazeServiceTests : IAsyncLifetime
         Assert.True((await AnswerAsync("Broadcast")).GetProperty("toggle").GetBoolean());
         await camera;
 
-        await Assert.ThrowsAsync<StreamAppRequestException>(() => _animaze.TriggerPoseAsync("Dance"));
+        var pose = _animaze.TriggerPoseAsync("Dance");
+        await AnswerAsync("GetPoses", """ "poses":["Sit","Stand"] """);
+        await Assert.ThrowsAsync<StreamAppRequestException>(() => pose);
+    }
+
+    [Fact]
+    public async Task An_emote_Animaze_does_not_have_is_never_sent()
+    {
+        // 2026-12-28: an unknown emote name closed the real Animaze.
+        var emote = _animaze.TriggerEmoteAsync("Nope");
+        await AnswerAsync("GetEmotes", """ "emotes":[{"friendlyName":"Angry","itemName":"Emote_Angry"}] """);
+        Assert.Equal("Animaze has no emote called 'Nope' for this avatar.", (await Assert.ThrowsAsync<StreamAppRequestException>(() => emote)).Message);
+        var camera = _animaze.SetBroadcastAsync(true);
+        await AnswerAsync("Broadcast");   // the next thing sent: no TriggerEmote before it
+        await camera;
+    }
+
+    [Fact]
+    public async Task A_name_means_the_avatar_shown_now_even_when_Animaze_does_not_say_it_changed()
+    {
+        var pose = _animaze.TriggerPoseAsync("Sit");
+        await AnswerAsync("GetPoses", """ "poses":["LeapMotionPose","Sit","Stand"] """);
+        Assert.Equal(1, (await AnswerAsync("TriggerPose")).GetProperty("index").GetInt32());
+        await pose;
+    }
+
+    [Fact]
+    public async Task Loading_an_avatar_reads_its_animations()
+    {
+        _animaze.AfterLoad = TimeSpan.Zero;
+        var load = _animaze.LoadAvatarAsync("AvatarBomb");
+        await AnswerAsync("LoadAvatar");
+        await load;
+        await AnswerAsync("GetEmotes", """ "emotes":[] """);
+        await AnswerAsync("GetSpecialActions", """ "specialActions":[] """);
+        await AnswerAsync("GetPoses", """ "poses":["LeapMotionPose"] """);
+        await AnswerAsync("GetIdleAnims", """ "idleAnims":[] """);
+        await Wait.UntilAsync(() => _animaze.Poses.Count == 1, "re-read");
+    }
+
+    [Fact]
+    public async Task Lists_that_are_empty_while_Animaze_starts_are_read_again()
+    {
+        await _animaze.DisconnectAsync();
+        await _animaze.ConnectAsync();
+        _socket = await _env.Server.NextAsync();
+        foreach (var avatars in new[] { "", "\"Doug\"", "\"Doug\"" })
+        {
+            await AnswerAsync("GetAvatars", $"\"avatars\":[{avatars}]");
+            await AnswerAsync("GetScenes", """ "scenes":[] """);
+            await AnswerAsync("GetQuickscenes", """ "error":"No quickscenes" """);
+            await AnswerAsync("GetEmotes", """ "emotes":[{"friendlyName":"Angry","itemName":"Emote_Angry"}] """);
+            await AnswerAsync("GetSpecialActions", $"\"specialActions\":[{(avatars.Length > 0 ? "{\"animName\":\"Hello\",\"index\":0}" : "")}]");
+            await AnswerAsync("GetPoses", """ "poses":[] """);
+            await AnswerAsync("GetIdleAnims", """ "idleAnims":[] """);
+        }
+        await Wait.UntilAsync(() => _animaze.StatusMessage.EndsWith("1 avatars, 1 emotes, 1 special actions", StringComparison.Ordinal), "lists");
     }
 
     [Fact]

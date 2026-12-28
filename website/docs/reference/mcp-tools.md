@@ -545,8 +545,8 @@ There are 128 tools.
 
 | Input | Type | What it is |
 | --- | --- | --- |
-| `platform` (required) | text | twitch, kick, rumble, youtube, donations, kofi, patreon, fourthwall or shopify |
-| `kind` (required) | text | twitch/kick/rumble/youtube: follow, sub, resub, gift, cheer, raid, tip, superchat, kicks or chat; donations: tip, merch, charity; kofi: tip, membership, resub, shop, commission; patreon: follow (free member), membership (new pledge), upgrade; fourthwall: tip, order, gifts; shopify: order. list_emulated_events has them all |
+| `platform` (required) | text | twitch, kick, rumble, youtube, donations, kofi, patreon, fourthwall, shopify or buymeacoffee |
+| `kind` (required) | text | twitch/kick/rumble/youtube: follow, sub, resub, gift, cheer, raid, tip, superchat, kicks or chat; donations: tip, merch, charity; kofi: tip, membership, resub, shop, commission; patreon: follow (free member), membership (new pledge), upgrade; fourthwall: tip, order, gifts; shopify: order; buymeacoffee: tip, membership, shop. list_emulated_events has them all |
 | `target` | one of `overlays`, `everything` |  |
 | `args` | object | Override the sample's arguments (names from list_emulated_events), e.g. {"viewers": 75} for a raid or {"user": "Alice"} |
 
@@ -801,7 +801,7 @@ It takes no inputs.
 
 ## list_emulated_events
 
-**List sample events.** The sample platform events emulate_event can send (follow, sub, cheer, raid, tip, chat...) by platform, including donation services, Ko-fi, Patreon, Fourthwall and Shopify, with each one's event type and arguments, which args can override (a raid's size is "viewers", a cheer's "bits", a tip's "amount"...).
+**List sample events.** The sample platform events emulate_event can send (follow, sub, cheer, raid, tip, chat...) by platform, including donation services, Ko-fi, Patreon, Fourthwall, Shopify and Buy Me a Coffee, with each one's event type and arguments, which args can override (a raid's size is "viewers", a cheer's "bits", a tip's "amount"...).
 
 It takes no inputs.
 

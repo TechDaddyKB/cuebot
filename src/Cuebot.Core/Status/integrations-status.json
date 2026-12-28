@@ -206,7 +206,7 @@
       "maturity": "tested",
       "pages": ["OBS & Stream Apps > VTuber apps"],
       "types": ["warudo."],
-      "lastVerified": "2026-10-31",
+      "lastVerified": "2026-12-28",
       "evidence": "src/Cuebot.StreamApps/PROTOCOL.md"
     },
     {
@@ -228,10 +228,12 @@
     {
       "id": "animaze",
       "name": "Animaze",
-      "maturity": "untested",
+      "maturity": "partly",
       "pages": ["OBS & Stream Apps > VTuber apps"],
       "types": ["animaze."],
-      "note": "Not tried with a real Animaze yet."
+      "lastVerified": "2026-12-28",
+      "evidence": "src/Cuebot.StreamApps/PROTOCOL.md",
+      "note": "The steps work with Animaze from Steam. The trigger Avatar changed does not run with that version, and quickscenes were not tried."
     },
     {
       "id": "vmc",
@@ -456,6 +458,14 @@
       "pages": ["Webhooks"],
       "types": ["throne."],
       "note": "The relay passes messages on, and Throne's own test messages were checked. A real message from Throne was not tried yet."
+    },
+    {
+      "id": "buymeacoffee",
+      "name": "Buy Me a Coffee",
+      "maturity": "untested",
+      "pages": ["Webhooks"],
+      "types": ["buymeacoffee."],
+      "note": "Not tried with a real message from Buy Me a Coffee yet, only with messages made from its published webhook description."
     },
     {
       "id": "fourthwall",
@@ -876,9 +886,8 @@
       "covers": ["animaze"],
       "feature": "[Animaze](../apps/vtuber/animaze.md)",
       "where": "**Connect > OBS & Stream Apps**, sub-page **VTuber apps**",
-      "checked": "Cuebot's tests only",
-      "notChecked": "Talking to a real Animaze",
-      "try": "Connect, play an emote, load another avatar"
+      "checked": "Animaze from Steam on Windows: connecting, avatars, scenes, emotes, special actions, poses and idle animations",
+      "notChecked": "Quickscenes, and the virtual camera's picture. The trigger **Avatar changed** did not run: that Animaze does not send it."
     },
     {
       "covers": ["nizima-live"],
@@ -1030,6 +1039,14 @@
       "checked": "Cuebot's tests, with a pretend Streamlabs Desktop",
       "notChecked": "A real Streamlabs Desktop",
       "try": "Toggle studio mode, switch a collection, start a stream with no stream key and check the step fails"
+    },
+    {
+      "covers": ["buymeacoffee"],
+      "feature": "[Buy Me a Coffee](../services/buy-me-a-coffee.md): donations, shop orders, commissions, wishlist payments, memberships, monthly support, refunds",
+      "where": "**Connect > Webhooks**",
+      "checked": "Cuebot's tests, with messages made from Buy Me a Coffee's published webhook description",
+      "notChecked": "A message sent by Buy Me a Coffee itself",
+      "try": "Make a webhook on Buy Me a Coffee, paste its signing secret in Cuebot and click **Send test event** there"
     },
     {
       "covers": ["shopify.extras"],

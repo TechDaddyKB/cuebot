@@ -345,7 +345,7 @@ public sealed partial class WarudoCardViewModel : StreamAppCardViewModel
     private Task TestWebSocket() => RunAsync(async () =>
     {
         await _warudo.SendWebSocketMessageAsync("Hello from Cuebot");
-        return $"Sent \"Hello from Cuebot\" to Warudo's WebSocket port {_warudo.WebSocketPort} (On WebSocket Message Received nodes).";
+        return $"Sent \"Hello from Cuebot\" to Warudo's WebSocket port {_warudo.WebSocketPort} (On WebSocket Raw Message nodes).";
     });
 
     private void RefreshData()

@@ -264,7 +264,7 @@
           </Grid>
           <Grid ColumnDefinitions="*,Auto,140" RowDefinitions="Auto">
             <TextBlock Classes="muted" TextWrapping="Wrap" VerticalAlignment="Center"
-                       Text="Warudo's own WebSocket door is always open while Warudo runs. The step Send WebSocket message to Warudo uses it for On WebSocket Message Received nodes." />
+                       Text="Warudo's own WebSocket door is always open while Warudo runs. The step Send WebSocket message to Warudo uses it for On WebSocket Raw Message nodes." />
             <TextBlock Grid.Column="1" Text="WebSocket port" VerticalAlignment="Center" Margin="12,0,8,0" />
             <NumericUpDown Grid.Column="2" Name="WarudoWebSocketPort" Value="{Binding WebSocketPort}" Minimum="1" Maximum="65535" FormatString="0"
                            ToolTip.Tip="Warudo's WebSocket door number, 19190. You should not need to change it." />
@@ -278,7 +278,7 @@
             <Button Content="Reload receivers" Command="{Binding ReloadCommand}" IsEnabled="{Binding IsConnected}"
                     ToolTip.Tip="Asks Warudo again for the Receiver Names in your scene. Use it after you add a node." />
             <Button Content="Test WebSocket" Command="{Binding TestWebSocketCommand}"
-                    ToolTip.Tip="Sends &quot;Hello from Cuebot&quot; to Warudo's On WebSocket Message Received nodes." />
+                    ToolTip.Tip="Sends &quot;Hello from Cuebot&quot; to Warudo's On WebSocket Raw Message nodes." />
           </StackPanel>
           <TextBlock TextWrapping="Wrap">
             <Run Text="{Binding State}" FontWeight="SemiBold" /><Run Text="  " /><Run Text="{Binding StatusMessage}" Foreground="{StaticResource CuebotMuted}" />

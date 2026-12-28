@@ -33,6 +33,7 @@ action as plain text, so use the page's key box instead (see [IFTTT](ifttt.md)).
   - [Shopify](shopify.md): paid, cancelled and refunded orders, buyers' privacy, a merch counter and goal, stock
     alerts, the Webhook API version, and the products widget and catch-up with the Shopify API.
   - [Throne](throne.md): wishlist gifts.
+  - [Buy Me a Coffee](buy-me-a-coffee.md): donations, shop orders, commissions, wishlist payments and memberships.
   - [Custom webhooks](custom-webhooks.md): let any other program or website start your actions.
 - [IFTTT](ifttt.md): send events to IFTTT so it can do something else, like a phone notification.
 - Heart rate: [Pulsoid](pulsoid.md) and [HypeRate](hyperate.md).

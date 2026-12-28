@@ -114,7 +114,8 @@ Everything Cuebot talks to: your platforms, OBS, your other apps and the service
   right; and the card **Last events**.
 - **Webhooks** ([Webhooks](../services/webhooks.md)): events from web services.
     - Tab **Services**: one card per service ([Ko-fi](../services/ko-fi.md), [Patreon](../services/patreon.md),
-      [Fourthwall](../services/fourthwall.md), [Shopify](../services/shopify.md), [Throne](../services/throne.md)),
+      [Fourthwall](../services/fourthwall.md), [Shopify](../services/shopify.md), [Throne](../services/throne.md),
+      [Buy Me a Coffee](../services/buy-me-a-coffee.md)),
       then **Ko-fi extras**, **Patreon extras**, **Fourthwall extras**, **Shopify extras**, **Custom webhooks**
       ([Custom webhooks](../services/custom-webhooks.md)), **Last events**.
     - Tab **Relay**: cards **The easy way: Cuebot's shared relay** (when available), **Or your own relay**, **Webhook

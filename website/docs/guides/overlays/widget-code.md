@@ -325,7 +325,7 @@ These are the `listener` names that come with `onEventReceived`.
 | `jewels-latest` | YouTube Jewels (Cuebot only). | Yes |
 | `redemption-latest` | Channel points, or something bought in Cuebot's points store (Cuebot only). | Yes |
 | `charityCampaignDonation-latest` | A charity donation. | Yes |
-| `merch-latest` | Merch bought (StreamElements, Streamlabs, Ko-fi shop and commissions, Fourthwall, Shopify). | Yes |
+| `merch-latest` | Merch bought (StreamElements, Streamlabs, Ko-fi shop and commissions, Fourthwall, Shopify, Buy Me a Coffee). | Yes |
 | `cuebot-alert` | An alert from the **Show alert** sub-action (see [below](#send-your-own-data-to-a-widget)). | Yes |
 | `event` | The raw form of each alert above: `{ type, provider, data }`. It comes right after the alert. | No |
 | `kvstore:update` | A widget saved something with `SE_API.store.set`. | No |
@@ -386,7 +386,7 @@ These are the `listener` names that come with `onEventReceived`.
   type: "follower",
   providerId: "…", avatar: "…", _id: "…",
   createdAt: "2026-11-01T18:30:00.0000000Z",
-  service: "twitch",      // where it came from: twitch, kick, rumble, youtube, donations, kofi, patreon, fourthwall, shopify
+  service: "twitch",      // where it came from: twitch, kick, rumble, youtube, donations, kofi, patreon, fourthwall, shopify, buymeacoffee
   isCatchUp: false        // Cuebot only: true when it did not just happen (see below)
 }
 ```
@@ -608,6 +608,7 @@ Your live overlays in OBS never see them.
 | Patreon | Follow (a free member), Membership (a new pledge), Upgrade |
 | Fourthwall | Tip, Order, Stream gifts |
 | Shopify | Order |
+| Buy Me a Coffee | Tip, Membership, Shop order |
 
 Emulated events go through the same steps as real ones, so they look exactly like the real thing.
 

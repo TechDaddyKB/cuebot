@@ -9,7 +9,7 @@ Runs each time a viewer gets a place in the viewer queue. Good for a quick “yo
 
 | Setting | What to put in |
 | --- | --- |
-| **Platform** | Only viewers from this site, like Twitch. Any = every site. Options: All, Twitch, Rumble, YouTube, Kick, Streamlabs, StreamElements, TipeeeStream, DonorDrive, TreatStream, Pally.gg, StreamLoots, Crowd Control, Ko-fi, Patreon, Shopify, Fourthwall, Throne. Starts as: `All`. |
+| **Platform** | Only viewers from this site, like Twitch. Any = every site. Options: All, Twitch, Rumble, YouTube, Kick, Streamlabs, StreamElements, TipeeeStream, DonorDrive, TreatStream, Pally.gg, StreamLoots, Crowd Control, Ko-fi, Patreon, Shopify, Fourthwall, Throne, Buy Me a Coffee. Starts as: `All`. |
 
 **Variables you get**
 
@@ -29,7 +29,7 @@ Runs when a viewer gives up their place, or when their place is taken away. Not 
 
 | Setting | What to put in |
 | --- | --- |
-| **Platform** | Only viewers from this site, like Twitch. Any = every site. Options: All, Twitch, Rumble, YouTube, Kick, Streamlabs, StreamElements, TipeeeStream, DonorDrive, TreatStream, Pally.gg, StreamLoots, Crowd Control, Ko-fi, Patreon, Shopify, Fourthwall, Throne. Starts as: `All`. |
+| **Platform** | Only viewers from this site, like Twitch. Any = every site. Options: All, Twitch, Rumble, YouTube, Kick, Streamlabs, StreamElements, TipeeeStream, DonorDrive, TreatStream, Pally.gg, StreamLoots, Crowd Control, Ko-fi, Patreon, Shopify, Fourthwall, Throne, Buy Me a Coffee. Starts as: `All`. |
 
 **Variables you get**
 
@@ -76,7 +76,7 @@ Runs when a viewer is picked from the queue to play. Good for calling them in ch
 
 | Setting | What to put in |
 | --- | --- |
-| **Platform** | Only viewers from this site, like Twitch. Any = every site. Options: All, Twitch, Rumble, YouTube, Kick, Streamlabs, StreamElements, TipeeeStream, DonorDrive, TreatStream, Pally.gg, StreamLoots, Crowd Control, Ko-fi, Patreon, Shopify, Fourthwall, Throne. Starts as: `All`. |
+| **Platform** | Only viewers from this site, like Twitch. Any = every site. Options: All, Twitch, Rumble, YouTube, Kick, Streamlabs, StreamElements, TipeeeStream, DonorDrive, TreatStream, Pally.gg, StreamLoots, Crowd Control, Ko-fi, Patreon, Shopify, Fourthwall, Throne, Buy Me a Coffee. Starts as: `All`. |
 
 **Variables you get**
 

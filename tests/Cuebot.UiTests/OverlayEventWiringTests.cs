@@ -57,6 +57,7 @@ public sealed class OverlayEventWiringTests : IAsyncDisposable
         var services = new Dictionary<string, string>
         {
             ["donations"] = "donations", ["kofi"] = "kofi", ["patreon"] = "patreon", ["fourthwall"] = "fourthwall", ["shopify"] = "shopify",
+            ["buymeacoffee"] = "buymeacoffee",
         };
         foreach (var (platform, kinds) in OverlayEmulator.Kinds)
         {
@@ -114,6 +115,9 @@ public sealed class OverlayEventWiringTests : IAsyncDisposable
     [InlineData("fourthwall.donation", "isReplay", "tip-latest")]
     [InlineData("fourthwall.orderPlaced", "isReplay", "merch-latest")]
     [InlineData("shopify.orderPaid", "isReplay", "merch-latest")]
+    [InlineData("buymeacoffee.donation", "isReplay", "tip-latest")]
+    [InlineData("buymeacoffee.shopOrder", "isReplay", "merch-latest")]
+    [InlineData("buymeacoffee.membershipStarted", "isReplay", "subscriber-latest")]
     [InlineData("patreon.pledgeCreated", "isStale", "subscriber-latest")]
     public void Catch_up_events_are_marked_for_the_alert_box_but_still_reach_lists_and_totals(string type, string flag, string listener)
     {
@@ -161,7 +165,7 @@ public sealed class OverlayEventWiringTests : IAsyncDisposable
         _host.Get<Cuebot.Core.Chat.ChatHub>();
         var ledger = _host.Get<Cuebot.Core.Spending.SpendingLedger>();
         var bus = _host.Get<EventBus>();
-        foreach (var (platform, kind) in new[] { ("kofi", "tip"), ("patreon", "membership"), ("fourthwall", "order"), ("shopify", "order") })
+        foreach (var (platform, kind) in new[] { ("kofi", "tip"), ("patreon", "membership"), ("fourthwall", "order"), ("shopify", "order"), ("buymeacoffee", "tip") })
         {
             var e = OverlayEmulator.Create(platform, kind, new Random(1))!;
             // As emulate_event's "everything" target sends them.

@@ -18,7 +18,7 @@
       }
     },
     "animaze.avatarChanged": {
-      "description": "Runs when Animaze switches to another avatar, whoever switched it (you, Cuebot or another app).",
+      "description": "Runs when Animaze switches to another avatar, whoever switched it (you, Cuebot or another app). The Steam version tried in December 2026 did not tell Cuebot about it, so this may never run.",
       "fields": {
         "avatar": "Only react to these avatars. Separate several with commas. Leave empty for any."
       },
