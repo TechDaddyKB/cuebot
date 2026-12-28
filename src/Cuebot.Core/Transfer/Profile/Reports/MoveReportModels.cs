@@ -181,6 +181,7 @@ public sealed class MoveReport
 
     /// <summary>The decisions of the plan it was made for (<see cref="MoveDecisions.Stamp"/>), or null without a plan.</summary>
     internal string? Decided { get; init; }
+    internal object? ReadId { get; init; }
 
     /// <summary>Rows found in the source and missing from this report. Not zero means Cuebot has a mistake.</summary>
     public long NotAccountedFor => Totals.Sum(t => Math.Abs(t.NotAccountedFor));

@@ -363,6 +363,8 @@ public sealed class MoveReportViewModel : ObservableObject, IAsyncDisposable
     private void Take(MoveReport report)
     {
         _report = report;
+        if (ShowsAnonymous) AnonymousSummary = MoveReportText.Anonymous(report);
+        Status = "";
         _items = [.. report.Items.Select(i => new MoveItemRow(i))];
         ShowRows();
     }

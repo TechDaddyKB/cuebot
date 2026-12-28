@@ -40,7 +40,7 @@ public sealed class ImportPlanner
         options ??= new();
         var voices = _voices();
         // Answers, voices, output devices or alias names may have changed since the report was shown.
-        if (report is not null && (report.SpeechChoices != options.Speech || report.VoiceNames?.Voices != voices)) report = null;
+        if (report is not null && (report.ReadId != source.ReadId || report.SpeechChoices != options.Speech || report.VoiceNames?.Voices != voices)) report = null;
         return Plan(source, report, options, ViewerAccounts.Of(source, cancel), report is not null ? report.VoiceNames : voices is null ? null : new VoiceNames(source.Info.Id, voices), cancel, viewers);
     }
 
@@ -136,8 +136,9 @@ public sealed class ImportPlanner
         items.AddRange(counted.Values.SelectMany(c => c));
 
         var tasks = report.Tasks.Where(t => !builder.Answered.Contains(t.Text)).Concat(builder.Tasks).ToList();
-        if (items.Any(i => i.Status != ProfileImportStatus.Skipped && i.Placeholders.Count > 0))
-            tasks.Add(new(MoveTaskKind.Look, "Look at the steps that did not come over. They are notes in the imported actions.", [.. items.Where(i => i.Status != ProfileImportStatus.Skipped && i.Placeholders.Count > 0).Select(i => i.Name)]));
+        var notes = items.Where(i => i.Placeholders.Count > 0 && planned.Contains(i.Source)).Select(i => i.Name).ToArray();
+        if (notes.Length > 0)
+            tasks.Add(new(MoveTaskKind.Look, "Look at the steps that did not come over. They are notes in the imported actions.", notes));
         if (decided.Values.SelectMany(d => d.Parts).Any(p => p.Planned.Store.Kind == ActionStore.Id))
             tasks.Add(new(MoveTaskKind.Review, "Read the imported actions, approve them, and switch them on.", []));
 
@@ -147,7 +148,7 @@ public sealed class ImportPlanner
         return new ProfileImportPlan
         {
             ProfileId = _profileId(), Profile = source, Report = report, Options = options, Accounts = accounts, Items = items, Tasks = tasks,
-            Questions = ImportQuestions.Of(source, voices, options.Speech, age, cancel),
+            Questions = ImportQuestions.Of(source, voices, options.Speech, age, planned, cancel),
             Prepared = builder.Viewers, Edits = edits, Changes = changes, SwitchedOff = off,
             Signature = ImportJson.Hash($"{builder.Viewers?.BalanceStamp:X8} " + string.Join('\n', decided.Values.SelectMany(d => d.Parts.Select(p => $"{p.Planned.Entry:D} {d.Status} {p.Write is not null} {p.Print} {(p.Now is null ? "-" : ImportJson.Hash(p.Now))}")))),
         };
@@ -253,7 +254,7 @@ public sealed class ImportPlanner
             edits.Add(new(draft.Source, label, deleted));
         }
         if ((deleted || edited) && !options.TakeBackupVersion.Contains(draft.Source))
-            return new(status, deleted ? "You deleted it in Cuebot, so it stays away." : "You changed it in Cuebot, so it stays as it is.", newer, [], IsFinal: deleted);
+            return new(status, deleted ? "You deleted it in Cuebot, so it stays away." : "You changed it in Cuebot, so it stays as it is.", newer, [], IsFinal: true);
         older &= !deleted && !edited;
         if (older && !options.UseOlderBackup && !options.TakeBackupVersion.Contains(draft.Source))
             return new(ProfileImportStatus.Skipped, (saved is null ? "This file does not say when it was made, so it may be older than the last one." : "This file is older than the last one used for this item.") + " Choose its version to replace the current one.", false, [], true);
@@ -321,11 +322,13 @@ public sealed class ImportPlanner
 
     private static ProfileImportItem Item(MoveItem line, ProfileImportDraft? draft, Decision? decision) => new()
     {
-        Source = line.Id ?? new SourceId(line.Section, ""), Name = line.Name, Group = line.Group, Kind = line.Kind, Count = line.Count, Outcome = Held(line.Outcome, draft), Reasons = line.Reasons,
+        Source = line.Id ?? new SourceId(line.Section, ""), Name = line.Name, Group = line.Group, Kind = line.Kind, Count = line.Count, Outcome = decision is { IsFinal: true } ? line.Outcome : Held(line.Outcome, draft), Reasons = line.Reasons,
         Status = decision?.Status ?? (line.IsPartOfOthers ? ProfileImportStatus.Inside : ProfileImportStatus.Skipped),
         Why = decision?.Why ?? (line.Outcome == MoveOutcome.NotRead ? "It could not be read." : line.Reasons.FirstOrDefault()?.Text ?? "There is no separate item to import."),
         BackupIsNewer = decision?.Newer ?? false, WasOn = draft?.Parts.FirstOrDefault(p => p.Store.Kind == GameStore.Id)?.WasOn ?? draft?.Parts.Any(p => p.WasOn) ?? false,
-        KeptOff = draft?.KeptOff ?? [], Notes = draft?.Notes ?? [], Placeholders = draft?.Placeholders ?? [],
+        KeptOff = decision is { IsFinal: true } ? [] : draft?.KeptOff ?? [],
+        Notes = decision is { IsFinal: true } ? [] : draft?.Notes ?? [],
+        Placeholders = decision is { IsFinal: true } ? [] : draft?.Placeholders ?? [],
     };
 
     /// <summary>Something the import could not do never looks as if it works. The lines of the report know that already.</summary>

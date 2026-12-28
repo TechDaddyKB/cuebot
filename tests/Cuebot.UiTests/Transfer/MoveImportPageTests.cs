@@ -28,6 +28,36 @@ public sealed class MoveImportPageTests : IAsyncDisposable
     }
 
     [AvaloniaFact]
+    public async Task An_open_summary_and_newly_saved_files_follow_a_changed_answer()
+    {
+        _p.Source.Quotes.Add((1, "private-quote", null, "03/04/2024 10:00:00 +00:00"));
+        var page = _p.Vm;
+        await page.CheckAsync(_p.Backup());
+        page.ShowAnonymousCommand.Execute(null);
+        var before = page.AnonymousSummary;
+        using var file = new MemoryStream();
+        await page.SaveAsync("before.txt", () => Task.FromResult<Stream>(file));
+        var saved = System.Text.Encoding.UTF8.GetString(file.ToArray());
+        Assert.Contains(QuoteRules.Question, saved, StringComparison.Ordinal);
+
+        page.NextCommand.Execute(null);
+        await _p.Import.PlanAsync();
+        _p.Import.QuoteDates = _p.Import.DateChoices[1];
+        await _p.Import.PlanAsync();
+        _p.Import.BackCommand.Execute(null);
+
+        Assert.True(page.IsResult);
+        Assert.DoesNotContain(QuoteRules.Question, page.FileContent(false)!, StringComparison.Ordinal);
+        Assert.DoesNotContain("private-quote", saved + page.FileContent(true) + page.AnonymousSummary, StringComparison.Ordinal);
+        Assert.NotEqual(before, page.AnonymousSummary);
+        Assert.Equal(MoveReportText.Anonymous(_p.Import.Plan!.Report), page.AnonymousSummary);
+        Assert.Empty(page.Status);
+        using var updated = new MemoryStream();
+        await page.SaveAsync("after.html", () => Task.FromResult<Stream>(updated));
+        Assert.Equal(MoveReportText.Html(_p.Import.Plan.Report), System.Text.Encoding.UTF8.GetString(updated.ToArray()));
+    }
+
+    [AvaloniaFact]
     public async Task What_is_shown_is_imported_and_the_result_follows()
     {
         _p.Chat("hello");
