@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.WebSockets;
 using System.Text;
 using System.Threading.Channels;
 using Cuebot.Donations.Transport;
@@ -66,7 +65,7 @@ internal sealed class FakeSocket(FakeServer server) : IWebSocketTransport
         if (server.Fail(url) is { } failure) throw failure;
         if (server.Reject(url))
         {
-            throw new WebSocketException($"Unable to connect to {url}: status code '400'");
+            throw new WebSocketUpgradeException(400, null);   // as ClientWebSocketTransport says it
         }
         Url = url;
         server.Accept(this, url);
