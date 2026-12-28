@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 using Cuebot.Core.ChatGames;
 using Cuebot.Core.Commands;
 using Cuebot.Core.Transfer.Profile.Reports;
@@ -6,7 +7,7 @@ using Cuebot.Core.Transfer.Profile.Reports;
 namespace Cuebot.Core.Transfer.Profile.Import;
 
 /// <summary>One conversion for the report and the import. A missing bet, chance or return never gets a template value.</summary>
-internal sealed class GameMapping(SourceProfile source, SourceCommand command, Func<Guid, string?> currency)
+internal sealed partial class GameMapping(SourceProfile source, SourceCommand command, Func<Guid, string?> currency)
 {
     public List<string> Review { get; } = [];
     public List<(SourceCommand Command, GameReply Reply)> Replies { get; } = [];
@@ -67,6 +68,7 @@ internal sealed class GameMapping(SourceProfile source, SourceCommand command, F
             else Reject("Choose a round time between 1 and 3,600 seconds.");
             game.Started = Hook(f, "StartedCommand");
             game.Refunded = Hook(f, game.Versus ? "NotAcceptedCommand" : "NotEnoughPlayersCommand");
+            Invitation(game);
         }
         if (kind == ChatGameKind.Heist)
         {
@@ -103,6 +105,7 @@ internal sealed class GameMapping(SourceProfile source, SourceCommand command, F
         var costs = command.Requirements.Where(r => r.Kind == "CurrencyRequirementModel").ToList();
         // The first rule was the bet. More of them only took points on top, and no win was ever counted from those.
         if (costs.Count > 1) Review.Add("The game had more than one points rule. The first one is the bet in Cuebot. The others also took points each time and do not move.");
+        foreach (var other in costs.Skip(1)) SourceReads.Cover(other.Fields);
         if (costs is [var cost, ..] && cost.Fields.Id("CurrencyID") is { } id && currency(id) is { Length: > 0 } variable)
         {
             game.Currency = variable;
@@ -113,6 +116,7 @@ internal sealed class GameMapping(SourceProfile source, SourceCommand command, F
                 0 => game.Minimum, 1 => long.MaxValue, 2 => f.Integer("MaxAmount"), _ => 0,
             };
             if (f.Integer("RequirementType", -1) == 0) game.Bet = BetStyle.Fixed;
+            if (f.Integer("RequirementType", -1) is 0 or 1) SourceReads.Same(f, "MaxAmount");   // it only counts in a range
             if (game.Minimum < 1 || game.Maximum < game.Minimum) Reject("Check the bet type and limits. Only positive whole bets can move.");
         }
         else Reject("Choose a points currency for the bets. Free games and missing or ambiguous currencies cannot move.");
@@ -154,6 +158,20 @@ internal sealed class GameMapping(SourceProfile source, SourceCommand command, F
             }
         }
     }
+
+    /// <summary>In Cuebot people join a round with the word that started it. The start message may name another one.</summary>
+    private void Invitation(ChatGame game)
+    {
+        if (game.Command.Length == 0 || Replies.FirstOrDefault(r => r.Reply == game.Started).Command is not { } start) return;
+        var words = start.AllSteps().Where(s => s.Kind == "ChatActionModel").SelectMany(s => CommandWord().Matches(s.Fields.Text("ChatText") ?? "")).Select(m => m.Value)
+            .Where(w => !w.Equals(game.Command, StringComparison.OrdinalIgnoreCase) && !source.Commands.Any(c => c != command &&
+                c.Triggers.Any(t => w.Equals(c.NeedsExclamation && !t.StartsWith('!') ? "!" + t : t, StringComparison.OrdinalIgnoreCase))));
+        foreach (var word in words.Distinct(StringComparer.OrdinalIgnoreCase).Take(3))
+            Review.Add($"The start message says {MoveTexts.Line(word)}, but in Cuebot viewers join with {MoveTexts.Line(game.Command)}. Change the message.");
+    }
+
+    [GeneratedRegex(@"(?<![\w!])![\p{L}\p{N}_]+", RegexOptions.CultureInvariant)]
+    private static partial Regex CommandWord();
 
     private static string[] Symbols(SourceFields f) => [.. f.List("Symbols").Select(s => s.Text ?? "")];
 

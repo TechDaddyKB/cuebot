@@ -76,6 +76,23 @@ public sealed class ImportTrueOutcomeTests
         Assert.All(plan.Items.Where(i => i.Name is "Hello" or "Bye"), i => Assert.Equal((Line(plan, i.Name).Outcome, Line(plan, i.Name).Reasons), (i.Outcome, i.Reasons)));
     }
 
+    [Fact]
+    public async Task Rules_that_were_never_set_are_not_explained()
+    {
+        await using var w = new ImportWorld();
+        w.AddChat("Hello", "hello", [ImportWorld.Say("hi")],
+        [
+            ImportWorld.Rule("CooldownRequirementModel", new() { ["Type"] = 0, ["IndividualAmount"] = 0 }),
+            ImportWorld.Rule("ArgumentsRequirementModel", new() { ["Items"] = new JsonArray() }),
+            ImportWorld.Rule("ThresholdRequirementModel", new() { ["Amount"] = 0, ["TimeSpan"] = 0 }),
+            ImportWorld.Rule("SettingsRequirementModel", new() { ["DeleteChatMessageWhenRun"] = false, ["ShowOnChatContextMenu"] = false }),
+        ]);
+        w.AddChat("Bye", "bye", [ImportWorld.Say("bye")], [ImportWorld.Rule("ThresholdRequirementModel", new() { ["Amount"] = 5, ["TimeSpan"] = 30 })]);
+        var plan = (await w.ImportAsync()).Plan;
+        Assert.DoesNotContain(Line(plan, "Hello").Reasons, r => r.Where.Contains("Rule", StringComparison.Ordinal));
+        Assert.Contains(Line(plan, "Bye").Reasons, r => r.Where.Contains("Rule", StringComparison.Ordinal));
+    }
+
     [Theory]
     [InlineData("PatreonBenefitID", "5", "Patreon")]
     [InlineData("TrovoCustomRole", "Knight", "role")]

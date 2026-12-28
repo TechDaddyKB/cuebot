@@ -307,8 +307,8 @@ You can make the backup on Windows and import it on a Mac or a Linux computer. C
 ## Privacy
 
 Cuebot reads your backup on this computer and does not upload it. While it reads, a copy is in a private folder of your
-Cuebot data. Cuebot deletes the copy before it shows the report. If the computer stops at that moment, Cuebot deletes it
-the next time it starts. Only the **channel IDs** of YouTube viewers are sent, to
+Cuebot data. Cuebot deletes the copy before it shows the report. If the computer stops at that moment, Cuebot tries to
+delete it the next time it starts. Only the **channel IDs** of YouTube viewers are sent, to
 YouTube, to check that the channel still exists. No names, points or notes go with them. That happens when you click
 **Ask YouTube now**, and by itself after an import while you are signed in to YouTube.
 

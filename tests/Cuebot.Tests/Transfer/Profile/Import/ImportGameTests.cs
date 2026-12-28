@@ -189,6 +189,34 @@ public sealed class ImportGameTests
         var kept = plan.Items.Single(i => i.Group == MoveGroup.Games).KeptOff;
         Assert.Contains(kept, k => k.Contains("more than one points rule", StringComparison.Ordinal));
         Assert.Contains(kept, k => k.Contains("several words", StringComparison.Ordinal));
+        // The limit of a fixed bet meant nothing, and one sentence is enough for the other rule.
+        Assert.DoesNotContain(plan.Report.Items.Single(i => i.Group == MoveGroup.Games).Reasons, r => r.Text.Contains("max amount", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Theory]
+    [InlineData("Duel", 3)]
+    [InlineData("Heist", 5)]
+    public async Task A_start_message_with_another_word_is_named(string name, int type)
+    {
+        await using var w = new ImportWorld();
+        w.AddChat("Rules", "rules", [Say("Be nice")]);
+        var f = Fields(type);
+        f["StartedCommand"]!["Actions"] = new JsonArray(Say("Wow!! Type !fight or !play now. See !rules"));
+        w.Source.AddCommand(name + "GameCommandModel", 5, f);
+        var plan = (await w.ImportAsync()).Plan;
+        const string said = "The start message says !fight, but in Cuebot viewers join with !play. Change the message.";
+        Assert.Equal([said], plan.Items.Single(i => i.Group == MoveGroup.Games).KeptOff);
+        Assert.Contains(plan.Report.Items.Single(i => i.Group == MoveGroup.Games).Reasons, r => r.Text == said);
+    }
+
+    [Fact]
+    public async Task A_changed_game_is_called_by_its_own_name()
+    {
+        await using var w = new ImportWorld();
+        w.Source.AddCommand("SpinGameCommandModel", 5, Fields(12));
+        await w.ImportAsync();
+        w.Host.Edit(p => p.ChatGames![0].GameWait = 77);
+        Assert.Equal("chat games — Test", Assert.Single((await w.ImportAsync()).Plan.Edits).Label);
     }
 
     [Fact]
@@ -200,6 +228,8 @@ public sealed class ImportGameTests
         w.Source.AddCommand("SpinGameCommandModel", 5, free);
         var trivia = Fields(12);
         (trivia["Name"], trivia["GameType"]) = ("Quiz", 15);
+        trivia["CorrectAnswerCommand"] = Hook("Right");
+        trivia["CorrectAnswerCommand"]!["Actions"] = new JsonArray(Say("$gamequestion $nosuchcode"));
         w.Source.AddCommand("TriviaGameCommandModel", 5, trivia);
         var plan = (await w.ImportAsync()).Plan;
         Assert.Empty(w.Host.Profile.Snapshot.ChatGames);
@@ -208,7 +238,7 @@ public sealed class ImportGameTests
         Assert.DoesNotContain(report.SelectMany(i => i.Reasons), r => r.Text.Contains("starts switched off", StringComparison.Ordinal));
         Assert.Contains(report.Single(i => i.Name == "Test").Reasons, r => r.Text == GameImport.Skipped);
         var quiz = report.Single(i => i.Name == "Quiz");
-        Assert.Contains("Cuebot cannot import Trivia", Assert.Single(quiz.Reasons, r => r.Outcome == MoveOutcome.StaysOff).Text, StringComparison.Ordinal);
+        Assert.Contains("Cuebot cannot import Trivia", Assert.Single(quiz.Reasons).Text, StringComparison.Ordinal);
         Assert.Contains(plan.Items.Single(i => i.Name == "Quiz").Reasons, r => r.Text.Contains("Cuebot cannot import Trivia", StringComparison.Ordinal));
         Assert.DoesNotContain(plan.Tasks, t => t.Items.Contains("Quiz"));
     }

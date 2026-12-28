@@ -35,6 +35,16 @@ internal sealed record RuleProblem(string What, string Why)
         }.OfType<RuleProblem>();
     }
 
+    /// <summary>The other bot saves these with every command. Like this they do nothing.</summary>
+    public static bool IsUnset(SourceRequirement rule) => rule.Kind switch
+    {
+        "ArgumentsRequirementModel" => rule.Fields.List("Items").Count == 0,
+        "ThresholdRequirementModel" => rule.Fields.Integer("Amount") <= 1,
+        "CooldownRequirementModel" => rule.Fields.Choice("Type")?.Number is 0 or 1 && rule.Fields.Integer("IndividualAmount") <= 0,
+        DeleteMessageRule.Kind => !rule.Fields.Flag("DeleteChatMessageWhenRun") && !rule.Fields.Flag("DontDeleteChatMessageWhenRun") && !rule.Fields.Flag("ShowOnChatContextMenu"),
+        _ => false,
+    };
+
     public static readonly RuleProblem Inventory = new("inventory items", "It takes items from an inventory. Cuebot has no inventories, so it stays off.");
     public static readonly RuleProblem Unknown = new("a rule it does not know", "It has a rule Cuebot does not know, so it stays off.");
 

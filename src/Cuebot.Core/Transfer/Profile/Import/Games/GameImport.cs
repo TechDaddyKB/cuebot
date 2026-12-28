@@ -12,7 +12,7 @@ internal static class GameImport
     internal const string NoSuchGame = "Cuebot has no game like this one. The game and its settings stay in your backup.";
 
     /// <summary>For a game Cuebot does not have: the same words as in the report.</summary>
-    private static string WhyNoGame(SourceCommand command)
+    internal static string WhyNoGame(SourceCommand command)
     {
         var catalog = ProfileDestinationCatalog.Default;
         var entry = catalog.Lookup(DestinationArea.RecordType, "Record:" + command.Kind);

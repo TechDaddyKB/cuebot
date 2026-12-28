@@ -61,7 +61,8 @@ public sealed partial class MoveReportBuilder
             _gameStays = false;
             if (Import.GameMapping.IsGame(command) && !Import.GameMapping.Supports(command))
             {
-                if (!command.IsKnown) draft.Add(MoveOutcome.StaysOff, "Game", Import.GameImport.NoSuchGame);
+                // Nothing in its settings or replies can be checked in Cuebot.
+                draft.Close(MoveOutcome.StaysOff, Import.GameImport.WhyNoGame(command));
             }
             else if (Import.GameMapping.IsGame(command))
             {
@@ -103,7 +104,7 @@ public sealed partial class MoveReportBuilder
                 CountKind(_catalog.LookupRequirement(rule.Kind));
                 draft.Add(MoveOutcome.NeedsALook, where, wait);
             }
-            else if (game && rule.IsKnown) CountKind(_catalog.LookupRequirement(rule.Kind));
+            else if (rule.IsKnown && (game || Import.RuleProblem.IsUnset(rule))) CountKind(_catalog.LookupRequirement(rule.Kind));
             else if (game || Import.RuleProblem.Of(command, rule, _profile).ToArray() is not { Length: > 0 } problems)
             {
                 if (rule.IsKnown) Judge(draft, _catalog.LookupRequirement(rule.Kind), where);
@@ -367,6 +368,7 @@ public sealed partial class MoveReportBuilder
 
     private void Codes(Draft draft, SourceValue value, bool isCode = false)
     {
+        if (draft.IsClosed) return;
         if (value.Text is { } text)
         {
             foreach (System.Text.RegularExpressions.Match match in TextCodes.Code().Matches(text))

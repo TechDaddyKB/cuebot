@@ -206,6 +206,7 @@ public sealed class ImportPlanner
         if (draft.Parts.Count == 0) return new(ProfileImportStatus.Skipped, "Cuebot cannot bring this over yet.", false, []);
 
         var parts = new List<Part>();
+        Part? touched = null;   // what the streamer changed or deleted: a reply inside a game only when nothing else was
         bool added = false, changed = false, edited = false, deleted = false, newer = false, older = false;
         foreach (var part in draft.Parts)
         {
@@ -222,6 +223,7 @@ public sealed class ImportPlanner
             if (now is null)
             {
                 deleted |= known is not null;
+                if (known is not null) Touched(state);
                 added |= known is null;
                 newer |= isNewer;
             }
@@ -233,6 +235,7 @@ public sealed class ImportPlanner
             else if (known is null || !part.Store.SamePrint(known, print))
             {
                 edited = true;
+                Touched(state);
                 newer |= isNewer;
             }
             else changed = true;
@@ -244,7 +247,7 @@ public sealed class ImportPlanner
         // A counted line (for example quotes) can stand for many independent choices.
         if ((deleted || edited) && draft.Source != ViewerImport.All && parts.Any(p => _ledger.Find(p.Planned.Entry) is not null))
         {
-            var first = parts[0].Planned;
+            var first = (touched ?? parts[0]).Planned;
             var label = first.Store.Kind switch
             {
                 QuoteImportStore.Id when first.Key != QuoteImportStore.Numbering => $"Quote #{first.Key}",
@@ -267,6 +270,11 @@ public sealed class ImportPlanner
             foreach (var action in parts.Where(p => p.Planned.Store.Kind == ActionStore.Id && p.Write is null && p.Now is not null))
                 action.Write = ActionStore.Lock(action.Now!);
         return new(status, "", false, parts, older);
+
+        void Touched(Part part)
+        {
+            if (touched is null || touched.Planned.Store.Kind == ActionStore.Id && part.Planned.Store.Kind != ActionStore.Id) touched = part;
+        }
     }
 
     /// <summary>
