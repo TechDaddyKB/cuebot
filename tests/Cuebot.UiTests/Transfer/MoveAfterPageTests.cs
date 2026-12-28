@@ -152,6 +152,29 @@ public sealed class MoveAfterPageTests : IAsyncDisposable
     }
 
     [AvaloniaFact]
+    public async Task A_windows_file_lock_does_not_take_away_undo()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        _p.Chat("hello");
+        await _p.ImportAsync();
+        await _p.After.UndoCommand.ExecuteAsync(null);
+
+        using (File.Open(Path.Combine(_p.Folder, "actions.json"), FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            await MovePage.YesAsync(_p.After.Confirm);
+            Assert.Contains("stopped while saving", _p.After.Error);
+            Assert.Contains(_p.Profile.Snapshot.Actions, a => a.Name == "hello");
+            Assert.True(_p.After.CanUndo);
+            Assert.Contains("try again", _p.After.UndoText);
+        }
+
+        await _p.After.UndoCommand.ExecuteAsync(null);
+        await MovePage.YesAsync(_p.After.Confirm);
+        Assert.DoesNotContain(_p.Profile.Snapshot.Actions, a => a.Name == "hello");
+        Assert.StartsWith("The import was undone.", _p.After.Message, StringComparison.Ordinal);
+    }
+
+    [AvaloniaFact]
     public async Task Finish_says_what_is_deleted_and_keeps_the_rest()
     {
         _p.Chat("hello");

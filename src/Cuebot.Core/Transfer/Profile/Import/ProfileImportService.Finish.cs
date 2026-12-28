@@ -38,6 +38,9 @@ public sealed partial class ProfileImportService
     /// <summary>For tests: told after every step of a finish that is on the disk.</summary>
     internal Action<string>? FinishStep { get; set; }
 
+    /// <summary>Whether an undo record can still be checked after a temporary file error.</summary>
+    public bool CanRetryUndoCheck => _journal.HasUndo && !_journal.IsFinishing;
+
     /// <summary>What <see cref="FinishAsync"/> would give up, or null when there is nothing left to finish.</summary>
     public ProfileImportFinish? PreviewFinish()
     {

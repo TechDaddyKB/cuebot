@@ -62,6 +62,7 @@ public sealed class MoveAfterViewModel : ObservableObject, IAsyncDisposable
     private int _asked;
     private Task _reading = Task.CompletedTask;
     private ProfileImportUndoLimit? _limit;
+    private bool _undoCheckFailed;
     private ProfileImportFinish? _finish;
 
     public MoveAfterViewModel(ProfileImportService service, ImportedViewers viewers, ProfileService profile, CommandStore commands, TransferService transfer, MoveWaitingViewModel waiting)
@@ -167,10 +168,12 @@ public sealed class MoveAfterViewModel : ObservableObject, IAsyncDisposable
 
     // ---- undo and finish ----
 
-    public bool CanUndo => _limit is not null;
+    public bool CanUndo => _limit is not null || _undoCheckFailed;
     public bool CanFinish => _finish is not null;
     public bool HasEnd => CanUndo || CanFinish;
-    public string UndoText => _limit is { } limit
+    public string UndoText => _undoCheckFailed
+        ? "Cuebot could not check the undo. Close any other program using its files and try again."
+        : _limit is { } limit
         ? $"Imported on {Date(limit.ImportedAt)}. You can undo it until {Date(limit.Ends)}. After that Cuebot deletes what it keeps for the undo. Everything you imported stays."
         : "The last import can no longer be undone.";
 
@@ -210,25 +213,29 @@ public sealed class MoveAfterViewModel : ObservableObject, IAsyncDisposable
         IReadOnlyList<ImportedOffItem> off = [];
         ProfileImportUndoLimit? limit = null;
         ProfileImportFinish? finish = null;
+        var checkingUndo = true;
+        var undoCheckFailed = false;
         await Task.Run(async () =>
         {
             try
             {
                 limit = await _service.CheckUndoLimitAsync().ConfigureAwait(false);
+                checkingUndo = false;
+                finish = _service.PreviewFinish();
                 off = await _service.AwaitingSwitchAsync().ConfigureAwait(false);
             }
             catch (Exception ex) when (ex is not OutOfMemoryException)
             {
                 // Another Cuebot has the folder, or the disk is full. It is tried again the next time.
+                undoCheckFailed = checkingUndo && _service.CanRetryUndoCheck;
             }
-            finish = _service.PreviewFinish();
         });
         if (turn != _asked)
         {
             await _reading;
             return;
         }
-        (_limit, _finish) = (limit, finish);
+        (_limit, _finish, _undoCheckFailed) = (limit, finish, undoCheckFailed);
         WaitingCount = _viewers.WaitingCount;
         ToDo = [.. _service.ToDo.Select(task => (Task: task, Place: MovePlace.Of(task)))
             .Where(item => HasWaiting || item.Place != MovePlace.WaitingList)
@@ -338,10 +345,11 @@ public sealed class MoveAfterViewModel : ObservableObject, IAsyncDisposable
     private async Task AskToUndoAsync()
     {
         ProfileImportUndo? undo = null;
-        await TryAsync("Looking at the import", () =>
+        await TryAsync("Looking at the import", async () =>
         {
+            if (_undoCheckFailed && await _service.CheckUndoLimitAsync().ConfigureAwait(false) is null) return "";
             undo = _service.PreviewUndo();
-            return Task.FromResult("");
+            return "";
         });
         if (undo is not { } u) return;
         Confirm = new("Undo the import?",
