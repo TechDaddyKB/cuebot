@@ -94,6 +94,7 @@ public sealed class VeadotubeServiceTests : IAsyncLifetime
             asked.Add($"{m.GetProperty("type").GetString()}:{m.GetProperty("payload").GetProperty("event").GetString()}");
         }
         Assert.Equal(["stateEvents:listen", "stateEvents:list", "stateEvents:peek", "boolean:listen", "boolean:get"], asked);
+        Assert.Equal("list", Sent(await socket.NextSentAsync()).GetProperty("event").GetString());   // ends the first read of the boolean
         socket.Push(Nodes(new
         {
             @event = "payload", type = "stateEvents", id = "mini", name = "avatar state",

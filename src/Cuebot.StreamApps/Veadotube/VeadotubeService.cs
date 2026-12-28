@@ -42,6 +42,8 @@ public sealed class VeadotubeService : StreamAppConnection
     /// <summary>
     /// Boolean nodes whose first value is still expected (until the time given). veadotube mini 2.2 does not answer a
     /// boolean "get" while it has no value, so a value arriving after this is a change from "off", not the first read.
+    /// veadotube answers in order, so the node list Cuebot asks for right after the "get" also ends the wait: without it,
+    /// a press within the first second would be taken for the first read. The time is only the fallback.
     /// </summary>
     private readonly ConcurrentDictionary<string, DateTimeOffset> _firstRead = new();
     private static readonly TimeSpan FirstReadWindow = TimeSpan.FromSeconds(1);
@@ -183,6 +185,8 @@ public sealed class VeadotubeService : StreamAppConnection
         {
             var known = _nodes;
             _nodes = message.Entries;
+            _firstRead.Clear();
+            var firstReads = false;
             foreach (var node in message.Entries)
             {
                 var isNew = !known.Contains(node);
@@ -198,12 +202,14 @@ public sealed class VeadotubeService : StreamAppConnection
                 {
                     _firstRead[Key(node)] = DateTimeOffset.UtcNow + FirstReadWindow;
                     await SendAsync(VeadotubeProtocol.BooleanGet(node), ct).ConfigureAwait(false);
+                    firstReads = true;
                 }
                 else if (isNew && node.Type == VeadotubeProtocol.NumberType)
                 {
                     await SendAsync(VeadotubeProtocol.NumberGet(node), ct).ConfigureAwait(false);
                 }
             }
+            if (firstReads) await SendAsync(VeadotubeProtocol.ListNodes(), ct).ConfigureAwait(false);
             UpdateStatus();
             return;
         }

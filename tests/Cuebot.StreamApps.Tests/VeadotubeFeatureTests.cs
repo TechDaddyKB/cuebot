@@ -57,7 +57,7 @@ public sealed class VeadotubeFeatureTests : IAsyncLifetime
                 new { type = "number", id = "n1", name = "hype" },
             },
         }));
-        for (var i = 0; i < 7; i++) await socket.NextSentAsync(); // listen/list/peek, listen/get, listen/get
+        for (var i = 0; i < 8; i++) await socket.NextSentAsync(); // listen/list/peek, listen/get, listen/get, node list again
         socket.Push(Nodes(new
         {
             @event = "payload", type = "stateEvents", id = "mini", name = "avatar state",
@@ -219,6 +219,35 @@ public sealed class VeadotubeFeatureTests : IAsyncLifetime
         socket.Push(Nodes(new { @event = "payload", type = "boolean", id = "mini", name = "push-to-talk", payload = true }));
         var on = await _env.WaitForEventAsync(VeadotubeEvents.SwitchChanged);
         Assert.Equal("On", on.Args["state"]);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task The_node_list_after_the_first_read_tells_a_quick_press_from_a_switch_that_was_already_on(bool alreadyOn)
+    {
+        _veado.Settings.Instance = "mini";
+        await _veado.ConnectAsync();
+        var socket = await _env.Server.NextAsync();
+        await socket.NextSentAsync();
+        await socket.NextSentAsync();
+        var list = Nodes(new { @event = "list", entries = new[] { new { type = "boolean", id = "mini", name = "push-to-talk" } } });
+        string Value(bool on) => Nodes(new { @event = "payload", type = "boolean", id = "mini", name = "push-to-talk", payload = on });
+        socket.Push(list);
+        await socket.NextSentAsync(); // listen
+        await socket.NextSentAsync(); // get
+        Assert.Equal("list", Sent(await socket.NextSentAsync()).Str("event"));
+        // As veadotube mini 2.2 answers: an existing value twice (listen and get) before the list, no value: only the list.
+        if (alreadyOn)
+        {
+            socket.Push(Value(true));
+            socket.Push(Value(true));
+        }
+        socket.Push(list);
+        if (alreadyOn) socket.Push(Value(false));
+        else socket.Push(Value(true));
+        await _env.WaitForEventAsync(VeadotubeEvents.SwitchChanged);
+        Assert.Equal(alreadyOn ? "Off" : "On", Assert.Single(_env.Events(VeadotubeEvents.SwitchChanged)).Args["state"]);
     }
 
     [Fact]

@@ -622,6 +622,9 @@ VRChat only through unit tests (it stopped at its terms page before OSC came up)
 - Commands: stateEvents payload `set|push|pop|toggle` with `state`, or `clear`; boolean `set` with `value` or `toggle`;
   number `set|add` with `value`. veadotube does not acknowledge them; the listen updates confirm.
 - A boolean answering `{}` has no value yet and is treated as off, so the first push-to-talk press is a change.
+- After a boolean's `listen` and `get`, Cuebot asks for the node list once more. Answers come in order (checked live on
+  mini 2.2, 2026-12-27): an existing value arrives before that list, no value sends nothing before it. So a value after
+  the list is a change, also right after connecting.
 - Checked live on veadotube mini 2.2 (2026-11-11): right after the upgrade veadotube sends
   `instance:{"event":"info",name,id,version,language,server}` (used for the status when connected by address); a
   stateEvents `listen` answers at once with `list` and `peek`; a boolean `get` gets no answer while it has no value, and
