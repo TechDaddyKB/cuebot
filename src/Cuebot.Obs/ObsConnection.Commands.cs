@@ -364,8 +364,8 @@ public sealed partial class ObsConnection
             if (i > 0) await Task.Delay(PauseCheckInterval, ct).ConfigureAwait(false);
             if ((await RequestAsync("GetRecordStatus", ct: ct).ConfigureAwait(false)).GetBoolOrNull("outputPaused") != false) return;
         }
-        throw new InvalidOperationException("OBS did not pause the recording. It cannot do that while the recording quality is \"Same as stream\". " +
-            "Choose another quality in OBS under Settings > Output > Recording.");
+        throw new InvalidOperationException("OBS did not pause the recording. The usual reason: the recording quality is \"Same as stream\". " +
+            "Then choose another quality in OBS under Settings > Output > Recording.");
     }
 
     private const int PauseChecks = 10;
