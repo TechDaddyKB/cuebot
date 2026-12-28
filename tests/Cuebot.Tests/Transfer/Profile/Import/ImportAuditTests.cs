@@ -73,7 +73,7 @@ public sealed class ImportAuditTests
         Assert.DoesNotContain(plan.Items, i => i.Status == ProfileImportStatus.Waiting && i.Outcome == MoveOutcome.Ready);
         Assert.DoesNotContain(plan.Items.SelectMany(i => i.KeptOff), text => text.Contains("later part of the move", StringComparison.Ordinal));
         Assert.Contains(plan.Items, i => i.Name == "TrovoSpell" && i.IsWritten && i.Outcome == MoveOutcome.StaysOff);
-        Assert.Contains(plan.Items, i => i.Name == "Plant" && i.Reasons.Any(r => r.Text.Contains("leaves the chat message in place", StringComparison.Ordinal)));
+        Assert.Contains(plan.Items, i => i.Name == "Plant" && i.Reasons.Any(r => r.IsLeftBehind && r.Text.Contains("chat", StringComparison.Ordinal)));
         Assert.All(plan.Items.Where(i => !i.IsWritten), i => Assert.NotEmpty(i.Why));
         foreach (var section in new[] { SourceSection.Inventories, SourceSection.StreamPasses, SourceSection.StoreProducts, SourceSection.StorePurchases, SourceSection.Statistics })
         {

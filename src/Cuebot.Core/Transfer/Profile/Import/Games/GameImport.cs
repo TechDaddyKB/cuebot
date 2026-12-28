@@ -12,6 +12,7 @@ internal static class GameImport
     internal static void Add(ProfileImportBuilder builder, SourceCommand command, ProfileImportDraft item, SourceStepTranslators steps,
         Func<IEnumerable<string>>? reserved = null)
     {
+        using var reads = builder.Reads.Follow(command.Id);
         var mapping = new GameMapping(builder.Source, command, id => builder.Source.Currencies.Count(c => c.OwnId == id) == 1
             ? builder.Currencies.GetValueOrDefault(id)?.Variable : null);
         var game = mapping.Read();
@@ -49,6 +50,8 @@ internal static class GameImport
             item.Put(ActionStore.Id, role, action, wasOn: inner.Enabled);
         }
         item.Note(Check);
+        foreach (var rule in command.Requirements.Where(r => r.Kind == DeleteMessageRule.Kind))
+            if (DeleteMessageRule.NoteOf(command, rule.Fields, builder.Source.Settings) is { } note) item.Note(note);
         item.Put(GameStore.Id, GameStore.Id, game, wasOn: command.Enabled);
 
         bool Same(string word) => game.Command.Equals(word.Trim(), StringComparison.OrdinalIgnoreCase);

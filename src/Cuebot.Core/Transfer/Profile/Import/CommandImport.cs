@@ -95,6 +95,7 @@ internal sealed class CommandImport(IEnumerable<ISourceStepTranslator> translato
 
         void Add(SourceCommand command, ProfileImportDraft item)
         {
+            using var reads = builder.Reads.Follow(command.Id);
             var id = builder.IdOf(command.Id, ActionRole);
             if (converter is SourceTextConverter scoped) scoped.BeginCommand(command);
             var context = new SourceStepContext(builder, item, steps, converter);
@@ -109,6 +110,7 @@ internal sealed class CommandImport(IEnumerable<ISourceStepTranslator> translato
             if (action.Name != MoveTexts.Line(Named(command))) item.Note($"Cuebot already has an action with this name. This one is called \"{action.Name}\".");
             var chat = IsChat(command);
             var made = rules.Read(command, item, out var platform);
+            if (DeleteMessageRule.Applies(command, builder.Source.Settings)) DeleteMessageRule.AddTo(action, builder.IdOf(command.Id, CommandRole), context);
             if (chat || made is not null || platform is not null)
             {
                 var rule = new CommandDefinition
@@ -223,6 +225,7 @@ internal sealed class QueueImport(ProfileImportBuilder builder)
 
     public void Assign(SourceCommand command, ActionDefinition action, ProfileImportDraft item, bool personal)
     {
+        SourceReads.Same(builder.Source.Settings, "CommandServiceLockType", "UnlockAllCommands");
         if (personal || (_personal || _pausesWelcomes) && IsWelcome(command))
         {
             var waits = _personal || !(_allUnlocked || command.Unlocked || _mode == 4 || _mode == 2 && !ShowsSomething(command));
@@ -282,6 +285,7 @@ internal sealed class QueueImport(ProfileImportBuilder builder)
     /// <summary>Itself, or a command it runs and waits for.</summary>
     private bool ShowsSomething(SourceCommand command)
     {
+        using var reads = SourceReads.Pause();
         if (command.OwnId is not { } own) return Any(command);
         if (_shows.TryGetValue(own, out var known)) return known;
         _shows[own] = false;   // while looking: commands can call each other in a circle

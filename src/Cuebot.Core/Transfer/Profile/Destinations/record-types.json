@@ -222,7 +222,7 @@
     {"key":"Record:SerialActionModel","status":"kept","reason":"action_note","plan":"done","sensitive":true},
     {"key":"Record:SerialDeviceModel","status":"leftOut","reason":"kept_disabled","plan":"notPlanned","sensitive":true},
     {"key":"Record:SettingsBackupHistory","status":"secret","reason":"secret_backup_history","plan":"notPlanned","sensitive":true},
-    {"key":"Record:SettingsRequirementModel","status":"differs","reason":"req_chat_options","plan":"done"},
+    {"key":"Record:SettingsRequirementModel","status":"works","targets":[{"kind":"subAction","id":"chat.moderate"}],"reason":"req_chat_options","plan":"done"},
     {"key":"Record:SettingsV3Model","status":"differs","reason":"setting_identity","plan":"done"},
     {"key":"Record:SlotMachineGameCommandModel","status":"differs","reason":"game_import","reasonArg":"Slots","plan":"done","targets":[{"kind":"store","id":"ProfileService"}]},
     {"key":"Record:SlotMachineGameOutcomeModel","status":"differs","reason":"game_import","reasonArg":"Slots","plan":"done","targets":[{"kind":"store","id":"ProfileService"}]},

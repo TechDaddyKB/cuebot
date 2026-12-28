@@ -31,7 +31,11 @@ public sealed partial class ImportedViewers
             {
                 var key = KeyOf(account);
                 var count = written.Length > 0 && key == KeyOf(written[0]) ? d.Person.Strikes : 0;
-                if (strikes.GetValueOrDefault(key).Count == 0 && (count != 0 || state.Strikes?.ContainsKey(key) == true)) strikes[key] = (account, count);
+                if (strikes.GetValueOrDefault(key).Count != 0)
+                {
+                    if (count != 0) change.RepeatedStrikes.Add(d.Person.Id);
+                }
+                else if (count != 0 || state.Strikes?.ContainsKey(key) == true) strikes[key] = (account, count);
             }
         }
         SetCounts(strikes.Values, state, change);
@@ -70,6 +74,7 @@ public sealed partial class ImportedViewers
             if (before != written.GetValueOrDefault(key))
             {
                 change.StrikesKept++;
+                change.StrikesKeptFor.Add(key);
                 continue;
             }
             if (before.Count == count) continue;

@@ -25,7 +25,7 @@ internal sealed class ViewerSteps(IImportLinks links) : ISourceStepTranslator
         if (mode is < 0 or > 7) return "Cuebot does not know this points change.";
         var amount = (f.Text("Amount") ?? "").Trim();
         if (amount.Length == 0 || StepTexts.TryNumber(amount, out var number) && number is < 0 or > long.MaxValue) return "Check the number of points. It must be zero or more.";
-        if (f.Flag("DeductFromUser") && mode != 1 && (mode != 2 || f.Flag("UsersMustBePresent", true) && !string.IsNullOrWhiteSpace(f.Text("Username"))))
+        if (mode != 1 && f.Flag("DeductFromUser") && (mode != 2 || f.Flag("UsersMustBePresent", true) && !string.IsNullOrWhiteSpace(f.Text("Username"))))
             return "This step charges one viewer and changes other balances. Cuebot cannot check all recipients before charging.";
         return mode is 3 or 5 && Role(f) is null ? "Cuebot cannot limit this change to the selected role." : null;
     }
@@ -56,9 +56,7 @@ internal sealed class ViewerSteps(IImportLinks links) : ISourceStepTranslator
         if (!dynamicAmount) amount = StepTexts.Text(decimal.Floor(number));
         var variable = context.OwnVariable("pointAmount");
         var value = dynamicAmount ? $"%{variable}%" : amount;
-        var deduct = fields.Flag("DeductFromUser");
-        var present = fields.Flag("UsersMustBePresent", true);
-        SubActionDefinition change;
+                SubActionDefinition change;
         switch (mode)
         {
             case 0: change = context.Make("points.add", ("amount", value), ("currency", currency)); break;
@@ -69,8 +67,9 @@ internal sealed class ViewerSteps(IImportLinks links) : ISourceStepTranslator
             case 2 or 4:
                 var name = context.Text(fields.Text("Username"));
                 // Without a name it was the viewer the command is about, or else the one who used it. Nobody asked if they are here.
-                if (string.IsNullOrWhiteSpace(name)) (name, present) = (context.Text("$targetusername"), false);
-                change = deduct ? context.Make("points.transfer", ("toUserName", name), ("amount", value), ("currency", currency))
+                var present = !string.IsNullOrWhiteSpace(name) && fields.Flag("UsersMustBePresent", true);
+                if (string.IsNullOrWhiteSpace(name)) name = context.Text("$targetusername");
+                change = fields.Flag("DeductFromUser") ? context.Make("points.transfer", ("toUserName", name), ("amount", value), ("currency", currency))
                     : context.Make(mode == 2 ? "points.add" : "points.remove", ("userName", name), ("amount", value),
                         ("onlyIfPresent", LocalReview.Flag(present)), ("currency", currency));
                 break;

@@ -44,7 +44,6 @@ internal sealed class ViewerImport(ImportedViewers viewers) : IProfileImportPart
         builder.Viewers = prepared;
 
         Lines(builder, prepared);
-        Tasks(builder, prepared.Preview);
     }
 
     private static void Lines(ProfileImportBuilder builder, PreparedViewers prepared)
@@ -64,7 +63,19 @@ internal sealed class ViewerImport(ImportedViewers viewers) : IProfileImportPart
         }
     }
 
-    private static void Tasks(ProfileImportBuilder builder, ViewerImportPreview preview)
+    /// <summary>When the whole viewer import stays out, report no writes or new waiting entries.</summary>
+    internal static ViewerImportPreview Skipped(ViewerImportPreview preview, string why)
+    {
+        ViewerImportSum Skip(ViewerImportSum sum) => new(sum.Name, sum.Source, 0, 0,
+            sum.Written + sum.Waiting == 0 ? sum.LeftOut : [.. sum.LeftOut, new(why, sum.IncludedCount, sum.Written + sum.Waiting)]);
+        return new()
+        {
+            Entries = preview.Entries, LeftOut = [new(why, preview.Entries)], NotNumbers = preview.NotNumbers,
+            Points = [.. preview.Points.Select(Skip)], Minutes = Skip(preview.Minutes), Strikes = Skip(preview.Strikes),
+        };
+    }
+
+    internal static void Tasks(ProfileImportBuilder builder, ViewerImportPreview preview)
     {
         if (preview.StrikesWritten + preview.StrikesKept + preview.StrikesWaiting > 0)
             builder.Tasks.Add(new(MoveTaskKind.Review, FormattableString.Invariant($"Check viewer strikes in Auto-moderation. Accounts to update: {preview.StrikesWritten}. Kept as you set them: {preview.StrikesKept}. Still waiting: {preview.StrikesWaiting}."), []));

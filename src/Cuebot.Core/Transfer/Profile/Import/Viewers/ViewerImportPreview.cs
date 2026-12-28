@@ -27,10 +27,13 @@ public sealed record ViewerImportCount(string Why, long Viewers);
 public sealed record ViewerImportLeftOut(string Why, long Count, decimal Sum);
 
 /// <summary>
-/// One kind of points, or the minutes. <see cref="Source"/> is always <see cref="Written"/> + <see cref="Waiting"/> + the
+/// One kind of points, the minutes or the strikes. <see cref="Source"/> is always <see cref="Written"/> + <see cref="Waiting"/> + the
 /// sums of <see cref="LeftOut"/>, to the last point.
 /// </summary>
-public sealed record ViewerImportSum(string Name, decimal Source, decimal Written, decimal Waiting, IReadOnlyList<ViewerImportLeftOut> LeftOut);
+public sealed record ViewerImportSum(string Name, decimal Source, decimal Written, decimal Waiting, IReadOnlyList<ViewerImportLeftOut> LeftOut)
+{
+    internal long IncludedCount { get; init; }
+}
 
 /// <summary>What an import does with the viewers of the other bot, in numbers. Names nobody.</summary>
 public sealed record ViewerImportPreview
@@ -67,7 +70,11 @@ public sealed record ViewerImportPreview
 
     /// <summary>Notes that stay as the streamer has them in Cuebot.</summary>
     public int NotesKept { get; init; }
+    internal bool NotesLeftOut { get; init; }
     public int Excluded { get; init; }
+
+    /// <summary>The strikes themselves. The numbers below are accounts.</summary>
+    public ViewerImportSum Strikes { get; init; } = new("Strikes", 0, 0, 0, []);
     public int StrikesWritten { get; init; }
     public int StrikesWaiting { get; init; }
     public int StrikesKept { get; init; }

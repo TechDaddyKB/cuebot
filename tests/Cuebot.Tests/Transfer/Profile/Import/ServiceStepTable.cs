@@ -32,7 +32,7 @@ public static class ServiceStepTable
     private static ServiceStepRow Row(string kind, int type, int mode, string fields, string expected, params string[] told) => new($"{kind} {mode}", kind, type, $"'ActionType':{mode}{(fields.Length > 0 ? "," : "")}{fields}", expected, told);
     private static ServiceStepRow Twitch(int mode, string fields, string expected, params string[] told) => Row("Twitch", 25, mode, fields, expected, told);
     private static ServiceStepRow Meld(int mode, string fields, string expected) => Row("MeldStudio", 43, mode, fields, expected);
-    private static ServiceStepRow Aitum(int mode, string fields, string expected) => Row("Aitum", 53, mode, fields, expected, Test);
+    private static ServiceStepRow Aitum(int mode, string fields, string expected, params string[] told) => Row("Aitum", 53, mode, fields, expected, [Test, .. told]);
     private static string Vendor(string request, string data = "{}", string vendor = "aitum-vertical-canvas") => $"obs.callVendorRequest(vendor={vendor}, requestType={request}, requestData={data})";
     private static string Web(string body) => "core.httpRequest(method=POST, url=http://localhost:9450/api, body=" + body + ", contentType=application/json)";
 
@@ -194,7 +194,7 @@ public static class ServiceStepTable
         Row("SAMMI", 32, 1, "'ButtonID':'b1'", Web("""{"request":"releaseButton","buttonID":"b1"}"""), Json),
         Row("SAMMI", 32, 2, "'GlobalVariableName':'mood','GlobalVariableValue':'good'", Web("""{"request":"setVariable","name":"mood","value":"good"}"""), Json),
         Row("SAMMI", 32, 2, "'GlobalVariableName':'mood','GlobalVariableValue':'$username'", Note, "cannot safely put text codes") with { Name = "SAMMI 2 with words of a viewer" },
-        Aitum(3, "'Plugin':0,'Value':'Game','Width':1080", Vendor("switch_scene", """{"scene":"Game"}""")),
+        Aitum(3, "'Plugin':0,'Value':'Game','Width':1080", Vendor("switch_scene", """{"scene":"Game"}"""), "Not brought over: width"),
         Aitum(5, "'Plugin':0,'Width':1080,'Height':1920", Vendor("start_streaming", """{"width":1080,"height":1920}""")),
         Aitum(6, "'Plugin':0", Vendor("stop_streaming")),
         Aitum(7, "'Plugin':0", Vendor("toggle_streaming")),
@@ -209,7 +209,7 @@ public static class ServiceStepTable
         Aitum(16, "'Plugin':0,'Value':''", Vendor("save_backtrack")),
         Aitum(17, "'Plugin':0", Vendor("start_virtual_camera")),
         Aitum(18, "'Plugin':0", Vendor("stop_virtual_camera")),
-        Aitum(22, "'Plugin':1,'Value':'Out','Width':5", Vendor("start_output", """{"name":"Out"}""", "aitum-multistream")),
+        Aitum(22, "'Plugin':1,'Value':'Out','Width':5", Vendor("start_output", """{"name":"Out"}""", "aitum-multistream"), "Not brought over: width"),
         Aitum(23, "'Plugin':1,'Value':'Out'", Vendor("stop_output", """{"name":"Out"}""", "aitum-multistream")),
 
         // Programs around the stream

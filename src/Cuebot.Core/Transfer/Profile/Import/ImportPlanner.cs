@@ -65,14 +65,41 @@ public sealed class ImportPlanner
             VoiceNames = voices, AudioDevices = voices?.Voices.Devices,
         };
         foreach (var part in _parts().OrderBy(p => p.Order)) part.Plan(builder);
+        cancel.ThrowIfCancellationRequested();
 
-        // The currency part has now resolved names and the streamer's choices for this plan.
-        report ??= MoveReportBuilder.Build(source, voices, options.Speech, Links, cancel, viewers);
         var drafts = builder.Drafts.ToDictionary(d => d.Source);
         var current = drafts.Values.SelectMany(d => d.Parts).GroupBy(p => p.Store)
             .ToDictionary(g => g.Key, g => g.Key.Read([.. g.Select(p => p.Key)]));
         var edits = new List<ProfileImportEdit>();
         var decided = drafts.Values.ToDictionary(d => d.Source, d => Decide(d, options, current, source.Info.Saved, edits));
+        string? skippedViewers = null;
+        if (builder.Viewers is { } prepared)
+        {
+            var viewersDecision = decided[ViewerImport.All];
+            if (viewersDecision.Parts.Count == 0)
+            {
+                skippedViewers = viewersDecision.Why;
+                prepared.Preview = ViewerImport.Skipped(prepared.Preview, skippedViewers);
+            }
+            else ViewerImport.Tasks(builder, prepared.Preview);
+        }
+
+        // The currency part has now resolved names and the streamer's choices for this plan.
+        var planned = decided.Where(d => d.Value.Parts.Count > 0).Select(d => d.Key).ToHashSet();
+        if (source.CommandGroups.Count + source.CooldownGroups.Count > 0)
+        {
+            GroupUse.Of(source, planned).Describe(builder, drafts);
+            foreach (var draft in builder.Drafts)
+                if (drafts.TryAdd(draft.Source, draft))
+                    decided.Add(draft.Source, Decide(draft, options, current, source.Info.Saved, edits));
+        }
+        // A report that was made without a plan, or for other choices, does not know which details stay behind.
+        // Waiting accounts, edited strikes and the decision to skip all viewers can change between previews.
+        if (builder.Viewers is not null || report?.Detailed?.SetEquals(planned) != true)
+            report = MoveReportBuilder.Build(source, voices, options.Speech, Links, cancel, viewers, builder.Reads, planned, builder.Viewers?.Preview, skippedViewers);
+        foreach (var line in report.Items)
+            if (line.Id is { } id && drafts.TryGetValue(id, out var draft))
+                foreach (var left in line.Reasons.Where(r => r.IsLeftBehind)) draft.Note(left.Where.Length > 0 ? $"{left.Where}: {left.Text}" : left.Text);
         var written = decided.Values.SelectMany(d => d.Parts).Where(p => p.Write is not null).ToList();
         NameTargets(written);
 
@@ -160,6 +187,7 @@ public sealed class ImportPlanner
     {
         if (draft.Clashes is { } clash) return new(ProfileImportStatus.Clash, clash, false, []);
         if (draft.Skipped is { } why) return new(ProfileImportStatus.Skipped, why, false, []);
+        if (draft.Inside is { } how) return new(ProfileImportStatus.Inside, how, false, []);
         if (draft.Parts.Count == 0) return new(ProfileImportStatus.Skipped, "Cuebot cannot bring this over yet.", false, []);
 
         var parts = new List<Part>();
@@ -280,7 +308,7 @@ public sealed class ImportPlanner
     private static ProfileImportItem Item(MoveItem line, ProfileImportDraft? draft, Decision? decision) => new()
     {
         Source = line.Id ?? new SourceId(line.Section, ""), Name = line.Name, Group = line.Group, Kind = line.Kind, Count = line.Count, Outcome = Held(line.Outcome, draft), Reasons = line.Reasons,
-        Status = decision?.Status ?? ProfileImportStatus.Skipped,
+        Status = decision?.Status ?? (line.IsPartOfOthers ? ProfileImportStatus.Inside : ProfileImportStatus.Skipped),
         Why = decision?.Why ?? (line.Outcome == MoveOutcome.NotRead ? "It could not be read." : line.Reasons.FirstOrDefault()?.Text ?? "There is no separate item to import."),
         BackupIsNewer = decision?.Newer ?? false, WasOn = draft?.Parts.FirstOrDefault(p => p.Store.Kind == GameStore.Id)?.WasOn ?? draft?.Parts.Any(p => p.WasOn) ?? false,
         KeptOff = draft?.KeptOff ?? [], Notes = draft?.Notes ?? [], Placeholders = draft?.Placeholders ?? [],

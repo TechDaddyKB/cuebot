@@ -32,8 +32,8 @@ internal static class LocalReview
         "ScriptActionModel" => "Review the code and adapt its entry point and result. Use Cuebot variables in code. Viewer text is never pasted into a script.",
         "InputActionModel" when step.Fields.Choice("ActionType")?.Number == 1 => "Cuebot releases the key after a quarter of a second.",
         "ConsumablesActionModel" when step.Fields.Integer("ActionType") is 3 or 5 => "Cuebot changes the points of viewers who chatted a short while ago. It does not know who only watches.",
-        "ConsumablesActionModel" when step.Fields.Integer("ActionType") is 2 or 4 && step.Fields.Flag("UsersMustBePresent", true)
-            && !string.IsNullOrWhiteSpace(step.Fields.Text("Username")) => "Cuebot changes these points only for a viewer who chatted a short while ago.",
+        "ConsumablesActionModel" when step.Fields.Integer("ActionType") is 2 or 4 && !string.IsNullOrWhiteSpace(step.Fields.Text("Username"))
+            && step.Fields.Flag("UsersMustBePresent", true) => "Cuebot changes these points only for a viewer who chatted a short while ago.",
         "ModerationActionModel" when step.Fields.Integer("ActionType") is 0 or 1 or 3 => "Cuebot never times out or bans moderators and VIPs.",
         "CommandActionModel" when step.Fields.Choice("ActionType")?.Number == 11 => "A step that resumes every queue also resumes the welcome queue.",
         _ => null,

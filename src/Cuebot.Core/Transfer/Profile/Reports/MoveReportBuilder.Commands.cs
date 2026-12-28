@@ -10,6 +10,8 @@ public sealed partial class MoveReportBuilder
     private const string RecordPrefix = "Record:";
     internal const string ViewerTargetNote = "When Run action checks this command’s rules, it runs only for the last viewer to join. Only that viewer pays. In chat it runs for each viewer.";
 
+    internal const string InventoryCode = "Inventories do not come over, so Cuebot cannot answer this text code.";
+
     internal static string? TierProblem(SourceFields fields, bool exact)
     {
         var list = fields.List("UserRoleList");
@@ -26,6 +28,8 @@ public sealed partial class MoveReportBuilder
     private readonly Dictionary<Guid, Draft> _commands = [];
     private readonly List<(Draft Caller, Guid Called)> _calls = [];
     private bool? _pausesWelcomes;
+    private Import.GroupUse? _groupUse;
+    private Import.GroupUse Groups => _groupUse ??= Import.GroupUse.Of(_profile, _reads is null ? null : _planned);
 
     private void Commands()
     {
@@ -50,6 +54,9 @@ public sealed partial class MoveReportBuilder
             }
             if (command.OwnId is { } id && viewers.Welcomes.Contains(id) && Import.CommandImport.CanLink(command))
                 draft.Add(MoveOutcome.Differs, "Start", "This welcome runs for the linked viewer’s first words, only after an account ID matches. " + Import.QueueImport.WelcomeNote);
+            if (_reads is not null && Import.CommandImport.IsTimer(command) && _planned.Contains(command.Id) &&
+                (!_reads.TimerSchedules.TryGetValue(command.Id, out var schedule) || !_planned.Contains(schedule)))
+                draft.Add(MoveOutcome.NeedsALook, "Start", "The action comes over without its schedule and choice of platform from this backup. Check its timer group.");
             if (Import.GameMapping.IsGame(command))
             {
                 var mapping = new Import.GameMapping(_profile, command, id => _profile.Currencies.Count(c => c.OwnId == id) == 1 ? id.ToString("D") : null);
@@ -82,13 +89,27 @@ public sealed partial class MoveReportBuilder
         foreach (var rule in command.Requirements)
         {
             var where = inside + (rule.IsKnown ? $"Rule ({MoveTexts.Words(rule.Kind.Replace("RequirementModel", "", StringComparison.Ordinal))})" : "Rule");
-            if (rule.IsKnown) Judge(draft, _catalog.LookupRequirement(rule.Kind), where);
+            if (rule.Kind == "CooldownRequirementModel" && Groups.WaitProblem(rule.Fields) is { } wait)
+            {
+                CountKind(_catalog.LookupRequirement(rule.Kind));
+                draft.Add(MoveOutcome.NeedsALook, where, wait);
+            }
+            else if (rule.IsKnown) Judge(draft, _catalog.LookupRequirement(rule.Kind), where);
             else draft.Add(MoveOutcome.NeedsALook, where, "Cuebot does not know this rule. Without it, the wrong people could use the command.");
             var fields = rule.Fields;
             if (rule.Kind == "RoleRequirementModel" && TierProblem(fields, command.EventType?.Number is not (220 or 221) && _profile.Settings.Flag("ExplicitUserRoleRequirements")) is { } problem)
                 draft.Add(MoveOutcome.NeedsALook, where, problem);
             if (rule.Kind == "ThresholdRequirementModel" && fields.Integer("Amount") > 1 && fields.Flag("RunForEachUser"))
                 draft.Add(MoveOutcome.Differs, where, ViewerTargetNote);
+            if (rule.Kind == Import.DeleteMessageRule.Kind && Import.DeleteMessageRule.NoteOf(command, fields, _profile.Settings) is { } deletes)
+            {
+                draft.Add(MoveOutcome.Differs, where, deletes);
+                if (deletes == Import.DeleteMessageRule.Note && (_reads is null || _planned.Contains(command.Id)))
+                {
+                    draft.Add(MoveOutcome.NeedsYou, where, Import.DeleteMessageRule.Review);
+                    _tasks.Add(MoveTaskKind.Review, Import.DeleteMessageRule.Review, draft.Name);
+                }
+            }
             if (rule.Kind switch
             {
                 "CooldownRequirementModel" => fields.Choice("Type") is null
@@ -99,25 +120,30 @@ public sealed partial class MoveReportBuilder
                 _ => false,
             }) draft.Add(MoveOutcome.NeedsALook, where, "Part of this rule is missing. Check who can use the command and what it costs.");
             Ask(draft, fields, where);
+            Details(draft, fields, where);
         }
         Steps(draft, command.Steps, inside + "Step ");
         // Command names, rule names and reward identifiers are literals. Costs and feedback settings are numbers.
         Ask(draft, command.Fields, inside);
+        Details(draft, command.Fields, inside.TrimEnd(',', ' '));
 
         _names.EndCommand();
         var number = 0;
-        foreach (var inner in command.Inner()) Command(draft, inner, $"{inside}Inside {(++number).ToString(CultureInfo.InvariantCulture)}, ");
+        foreach (var inner in command.Inner().Where(c => !_untouched.Contains(c))) Command(draft, inner, $"{inside}Inside {(++number).ToString(CultureInfo.InvariantCulture)}, ");
     }
 
-    private void Steps(Draft draft, IReadOnlyList<SourceStep> steps, string prefix)
+    private void Steps(Draft draft, IReadOnlyList<SourceStep> steps, string prefix, bool detailsOnly = false)
     {
         for (var i = 0; i < steps.Count; i++)
         {
             var step = steps[i];
             var number = prefix + (i + 1).ToString(CultureInfo.InvariantCulture);
             var where = $"{number} ({StepDestinations.Title(step)})";
-            if (!step.Enabled && step.IsKnown)
+            Details(draft, step.Fields, where);
+            if (detailsOnly || !step.Enabled && step.IsKnown)
             {
+                Steps(draft, step.Children, number + ".", detailsOnly: true);
+                if (detailsOnly) continue;
                 // It does nothing in the other bot either, so it cannot make the command worse.
                 draft.Add(MoveOutcome.Ready, where, "Switched off in the other bot. It stays switched off and was not judged.");
                 continue;
@@ -226,7 +252,9 @@ public sealed partial class MoveReportBuilder
     {
         var callers = _calls.Where(c => _commands.ContainsKey(c.Called)).ToLookup(c => _commands[c.Called], c => c.Caller);
         foreach (var (caller, called) in _calls)
-            if (!_commands.ContainsKey(called)) caller.Add(MoveOutcome.NeedsALook, "", "It runs a command that is no longer in this backup.");
+            if (!_commands.TryGetValue(called, out var target)) caller.Add(MoveOutcome.NeedsALook, "", "It runs a command that is no longer in this backup.");
+            else if (_reads is not null && target.Id is { } id && !_planned.Contains(id))
+                caller.Add(MoveOutcome.NeedsALook, "", "Check the action it runs. The other command from this backup is not being imported.");
         if (_calls.Count == 0) return;
         CheckChains(callers);
         var own = _drafts.ToDictionary(d => d, d => d.Outcome);
@@ -342,8 +370,8 @@ public sealed partial class MoveReportBuilder
                         draft.Add(MoveOutcome.Differs, "$" + name, "Cuebot has this text code in another form. Check what it says.");
                         break;
                     case TextCodeStatus.NotYet:
-                        draft.Add(MoveOutcome.Later, "$" + name, name.EndsWith("usernotes", StringComparison.Ordinal)
-                            ? "Viewer notes are private. Cuebot leaves this code as text." : "Cuebot cannot answer this text code yet.");
+                        draft.Add(MoveOutcome.Later, "$" + name, name.EndsWith("usernotes", StringComparison.Ordinal) ? "Viewer notes are private. Cuebot leaves this code as text."
+                            : _names.IsInventory(name) ? InventoryCode : "Cuebot cannot answer this text code yet.");
                         break;
                     case TextCodeStatus.Unknown:
                         draft.Add(MoveOutcome.NeedsALook, "$" + name, "Cuebot does not know this text code. It may be ordinary text.");

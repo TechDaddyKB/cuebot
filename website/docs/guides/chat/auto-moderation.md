@@ -32,7 +32,8 @@ Choose the consequence yourself. Read and approve each strike action before swit
 Limits and exempt viewers work as they did before. If VIPs and subscribers were exempt together, both stay ticked.
 If Cuebot cannot tell who was exempt, the rule stays off and the report tells you to choose.
 
-Strikes come over once per matched viewer. Cuebot keeps counts you already had or changed here. A name alone
+Strikes come over once per matched viewer. If the backup has the same viewer twice with the same
+count, it counts once. With two different counts, neither is used. The import tells you how many strikes that leaves out. Cuebot keeps counts you already had or changed here. A name alone
 never gives someone a strike. If you match a waiting viewer to an account yourself, that account also gets
 their strikes and personal welcome. Check **Strikes** before turning moderation on. Imported rules keep strikes until
 you remove them, unless the backup called for a reset at startup.

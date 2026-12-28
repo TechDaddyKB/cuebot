@@ -367,7 +367,8 @@ Approving the action leaves the code locked.
 
 When you move a profile, steps can switch a matching widget on or off and show temporary items on their
 original overlay. Pick local files again. The move report lists differences in text styles and animations.
-Steps that show your own HTML once stay off.
+Steps that show your own HTML once stay off. A step that started the end credits hides and shows the
+[credits roll](widgets/credits-roll.md), so it starts again.
 
 ### Timing and placement
 

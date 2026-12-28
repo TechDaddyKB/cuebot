@@ -63,10 +63,9 @@ public sealed class ProfileReaderCatalogTests
     }
 
     [Fact]
-    public void Every_moving_field_has_a_reader_and_only_end_credits_are_still_planned()
+    public void Every_moving_field_has_a_reader_and_nothing_is_still_planned()
     {
-        Assert.Equal(["5:Overlay/end credits add line", "5:Overlay/end credits play"],
-            Catalog.All.Where(r => r.Status == DestinationStatus.Planned).Select(r => r.Key).Order(StringComparer.Ordinal));
+        Assert.DoesNotContain(Catalog.All, r => r.Status == DestinationStatus.Planned);
         foreach (var row in Catalog.All.Where(r => r.Area is DestinationArea.Field or DestinationArea.Setting
             && r.Status is DestinationStatus.Works or DestinationStatus.Differs or DestinationStatus.NeedsYou or DestinationStatus.Kept))
         {

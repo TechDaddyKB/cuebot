@@ -14,8 +14,8 @@ internal sealed class AvatarSteps() : ServiceStep("VTubeStudioActionModel", "Voi
             // A place that was left empty stays where the model is.
             1 => [context.Make("vtubestudio.moveModel", [("time", StepChecks.Words(f, "MovementTimeInSeconds") is { Length: > 0 } time ? time : "0"), ("relative", YesNo(f.Flag("MovementRelative"))),
                 .. Filled(("positionX", StepChecks.Words(f, "MovementX")), ("positionY", StepChecks.Words(f, "MovementY")), ("rotation", StepChecks.Words(f, "Rotation")), ("size", StepChecks.Words(f, "Size")))])],
-            2 => [context.Make("vtubestudio.triggerHotkey", ("hotkey", f.Text("HotKeyID") ?? ""))],
-            3 => [context.Make("vtubestudio.triggerHotkey", ("hotkey", context.Text(f.Text("HotKeyName"))))],
+            2 => [context.Make("vtubestudio.triggerHotkey", ("hotkey", Hotkey(f, "HotKeyID")))],
+            3 => [context.Make("vtubestudio.triggerHotkey", ("hotkey", context.Text(Hotkey(f, "HotKeyName"))))],
             _ => null,
         },
         "VoicemodActionModel" => mode switch
@@ -37,8 +37,18 @@ internal sealed class AvatarSteps() : ServiceStep("VTubeStudioActionModel", "Voi
         _ => null,
     };
 
-    private static string Avatar(SourceFields f, SourceStepContext context) =>
-        context.Text(f.Text("StateName")) is { } name && name.Trim().Length > 0 ? name : f.Text("StateID") ?? "";
+    private static string Avatar(SourceFields f, SourceStepContext context)
+    {
+        SourceReads.Same(f, "StateID");
+        return context.Text(f.Text("StateName")) is { } name && name.Trim().Length > 0 ? name : f.Text("StateID") ?? "";
+    }
+
+    /// <summary>The model is only where the streamer found the hotkey.</summary>
+    private static string Hotkey(SourceFields f, string name)
+    {
+        SourceReads.Same(f, "ModelID", "HotKeyID", "HotKeyName");
+        return f.Text(name) ?? "";
+    }
 }
 
 /// <summary>What a command does on the overlay. Changes widgets, shows temporary items, adjusts timers and adds goal points.</summary>
@@ -56,7 +66,19 @@ internal sealed class OverlayStep() : ServiceStep("OverlayActionModel")
         if (context.Rules.Goal(f) is { } goal)
             return [context.Make("goals.addPoints", ("goal", OverlayImport.TimerId(context.Builder, goal)), ("points", Text(f, "GoalAmount", context)), ("useMultiplier", StepTexts.No))];
         var plan = context.Rules.OverlayPlan(f);
+        if (plan.Widget is not null && OverlayStepPlan.Plays(f)) return Roll(plan.Settings(context), context);
         if (plan.Widget is not null) return [context.Make(f.Id("WheelID") is not null ? "wheel.spin" : "overlays.layer", plan.Settings(context))];
         return OverlayStepPlan.Temporary(f.Map("OverlayItemV3")) ? [context.Make("overlays.showOnce", plan.Settings(context))] : null;
     }
+
+    /// <summary>
+    /// The credits roll from the start each time their layer appears. An overlay page only gets the newest state,
+    /// so without the wait it could miss that the layer was gone.
+    /// </summary>
+    private static SubActionDefinition[] Roll(IReadOnlyList<(string Key, string Value)> layer, SourceStepContext context) =>
+    [
+        context.Make("overlays.layer", [.. layer, ("mode", "Hide")]),
+        context.Make("core.delay", ("milliseconds", "1000")),
+        context.Make("overlays.layer", [.. layer, ("mode", "Show")]),
+    ];
 }

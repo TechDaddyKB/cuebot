@@ -47,6 +47,7 @@ public sealed class SourceViewer
     public IReadOnlyList<Guid> CustomCommandIds { get; init; } = [];
     public DateTimeOffset? LastActivity { get; init; }
     public DateTimeOffset? LastUpdated { get; init; }
+    internal bool HasStrikeCount { get; init; }
     public long ModerationStrikes { get; init; }
     public long StreamsWatched { get; init; }
     public double AmountDonated { get; init; }
@@ -159,6 +160,7 @@ internal static class SourceViewerFile
         Write(to, v.LastActivity);
         Write(to, v.LastUpdated);
         to.Write(v.AmountDonated);
+        to.Write(v.HasStrikeCount);
         foreach (var number in (long[])[v.ModerationStrikes, v.StreamsWatched, v.SubsGifted, v.SubsReceived, v.MessagesSent, v.TimesTagged, v.CommandsRun, v.MonthsSubscribed, v.BitsCheered])
             to.Write7BitEncodedInt64(number);
     }
@@ -200,6 +202,7 @@ internal static class SourceViewerFile
             LastActivity = Date(from),
             LastUpdated = Date(from),
             AmountDonated = from.ReadDouble(),
+            HasStrikeCount = from.ReadBoolean(),
             ModerationStrikes = from.Read7BitEncodedInt64(),
             StreamsWatched = from.Read7BitEncodedInt64(),
             SubsGifted = from.Read7BitEncodedInt64(),

@@ -147,7 +147,8 @@ internal sealed class SourceViewerReader(SourceCleaner cleaner, SourceReadLog lo
             CustomCommandIds = [.. SourceCleaner.List(SourceCleaner.Property(json, "CustomCommandIDs")).Select(c => cleaner.Id(c)).OfType<Guid>()],
             LastActivity = Date(json, "LastActivity", item),
             LastUpdated = Date(json, "LastUpdated", item),
-            ModerationStrikes = Number(json, "ModerationStrikes", item),
+            ModerationStrikes = Number(json, "ModerationStrikes", item, out var hasCount),
+            HasStrikeCount = hasCount,
             StreamsWatched = Number(json, "TotalStreamsWatched", item),
             AmountDonated = SourceCleaner.Property(json, "TotalAmountDonated") is { ValueKind: JsonValueKind.Number } donated && donated.TryGetDouble(out var amount) && double.IsFinite(amount) ? amount : 0,
             SubsGifted = Number(json, "TotalSubsGifted", item),
@@ -262,10 +263,17 @@ internal sealed class SourceViewerReader(SourceCleaner cleaner, SourceReadLog lo
         return null;
     }
 
-    private long Number(JsonElement json, string field, SourceId item)
+    private long Number(JsonElement json, string field, SourceId item) => Number(json, field, item, out _);
+
+    private long Number(JsonElement json, string field, SourceId item, out bool present)
     {
+        present = false;
         if (SourceCleaner.Property(json, field) is not { ValueKind: not JsonValueKind.Null } value) return 0;
-        if (SourceCleaner.Whole(value) is { } number) return number;
+        if (SourceCleaner.Whole(value) is { } number)
+        {
+            present = true;
+            return number;
+        }
         log.Problem(SourceProblemCode.BadNumber, item, field);
         return 0;
     }

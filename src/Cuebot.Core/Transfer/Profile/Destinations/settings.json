@@ -100,7 +100,7 @@
     {"key":"SettingsV3Model.DefaultAudioOutput","status":"needsYou","reason":"setting_audio","plan":"done"},
     {"key":"SettingsV3Model.DefaultStreamingPlatform","status":"leftOut","reason":"setting_platform_default_differs","plan":"notPlanned"},
     {"key":"SettingsV3Model.DefaultStreamingSoftware","status":"differs","reason":"setting_software_default_differs","plan":"done"},
-    {"key":"SettingsV3Model.DeleteChatCommandsWhenRun","status":"leftOut","reason":"kept_setting","plan":"notPlanned"},
+    {"key":"SettingsV3Model.DeleteChatCommandsWhenRun","status":"differs","targets":[{"kind":"subAction","id":"chat.moderate"}],"reason":"setting_command_rules_planned","plan":"done"},
     {"key":"SettingsV3Model.DelimitedArgumentsSeparator","status":"differs","targets":[{"kind":"store","id":"CommandStore"}],"reason":"setting_command_rules_planned","plan":"done"},
     {"key":"SettingsV3Model.DisableAllTimers","status":"differs","targets":[{"kind":"store","id":"ProfileService"}],"reason":"setting_timer_rules_planned","plan":"done"},
     {"key":"SettingsV3Model.DisableAnimatedEmotes","status":"leftOut","reason":"kept_setting","plan":"notPlanned"},

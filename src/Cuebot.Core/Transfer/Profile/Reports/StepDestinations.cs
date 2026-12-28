@@ -119,7 +119,7 @@ internal sealed class StepDestinations
         if (step.Kind != "OverlayActionModel") return checks;
         if (Find(step).Count > 1)
             return [new(MoveOutcome.NeedsALook, "This step names several overlay items. Choose which one it should change.", true)];
-        if (step.Fields.Id("WheelID") is not null || step.Fields.Id("WidgetID") is not null || OverlayStepPlan.Temporary(step.Fields.Map("OverlayItemV3")))
+        if (step.Fields.Id("WheelID") is not null || step.Fields.Id("WidgetID") is not null || OverlayStepPlan.Plays(step.Fields) || OverlayStepPlan.Temporary(step.Fields.Map("OverlayItemV3")))
             return checks.Concat(OverlayPlan(step.Fields).Checks);
         if (step.Fields.Id("PersistentTimerID") is not null && Timer(step.Fields) is null) checks = checks.Append(new(MoveOutcome.NeedsYou, "The timer of this step did not come over.", true));
         if (step.Fields.Id("GoalID") is not null && Goal(step.Fields) is null) checks = checks.Append(new(MoveOutcome.NeedsYou, "Cuebot counts this goal by itself, or it did not come over, so a step cannot add to it.", true));
@@ -151,7 +151,7 @@ internal sealed class StepDestinations
         if (f.Id("StreamBossID") is not null) found.Add(Named(modes, "stream boss damage/heal"));
         if (f.Id("GoalID") is not null) found.Add(Named(modes, "goal add"));
         if (f.Id("PersistentTimerID") is not null) found.Add(Named(modes, f["PauseUnpausePersistentTimer"]?.Flag is not null ? "timer pause/unpause" : "timer add time"));
-        if (f.Id("EndCreditsID") is not null) found.Add(Named(modes, f.Id("EndCreditsSectionID") is null ? "end credits play" : "end credits add line"));
+        if (f.Id("EndCreditsID") is not null) found.Add(Named(modes, OverlayStepPlan.Plays(f) ? "end credits play" : "end credits add line"));
         if (f.Id("EventListID") is not null) found.Add(Named(modes, "event list add"));
         if (f.Id("WheelID") is not null) found.Add(Named(modes, "wheel spin"));
         if (f.Id("RunWidgetFunctionID") is not null) found.Add(Named(modes, "run widget function"));

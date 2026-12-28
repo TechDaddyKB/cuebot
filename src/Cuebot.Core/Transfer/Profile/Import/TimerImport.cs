@@ -25,6 +25,7 @@ internal sealed class TimerImport : IProfileImportPart
         var own = new Dictionary<SourceCommandGroup, List<SourceCommand>>();
         foreach (var timer in timers)
         {
+            if (builder.Options.Leave.Contains(timer.Id)) continue;
             if (string.IsNullOrWhiteSpace(timer.Group)) shared.Add(timer);
             else if (!groups.TryGetValue(timer.Group.Trim(), out var group))
             {
@@ -38,16 +39,16 @@ internal sealed class TimerImport : IProfileImportPart
         if (shared.Count > 0)
         {
             var item = builder.Item(new SourceId(SourceSection.Settings, "timers"), "Timers that take turns", MoveGroup.Timers, "Timer group");
+            using var following = builder.Reads.Follow(item.Source);
             Add(item, "Timers", settings.Integer("TimerCommandsInterval", DefaultMinutes), settings.Integer("TimerCommandsMinimumMessages", DefaultMessages), shared);
         }
-        foreach (var group in builder.Source.CommandGroups)
-            if (own.TryGetValue(group, out var members)) Add(builder.Item(group.Id), group.Name, group.TimerInterval, 0, members);
-            else builder.Item(group.Id).Skip("Its commands carry the name of the group. There is nothing else to bring over.");
-        foreach (var cooldown in builder.Source.CooldownGroups)
-            builder.Item(cooldown.Id).Skip("Its time is written into every command that shares it.");
+        foreach (var (group, members) in own)
+            Add(builder.Item(group.Id), group.Name, group.TimerInterval, 0, members);
 
         void Add(ProfileImportDraft item, string name, long minutes, long messages, List<SourceCommand> members)
         {
+            using var following = builder.Reads.Follow(item.Source);
+            foreach (var timer in members) builder.Reads.TimerSchedules[timer.Id] = item.Source;
             var id = builder.IdOf(item.Source, Role);
             if (minutes < 1)
             {

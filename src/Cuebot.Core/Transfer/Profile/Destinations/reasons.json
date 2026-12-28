@@ -6,7 +6,7 @@
     "action_needs_review": "Review this {0} before turning it on. The scan can miss keys and passwords in text.",
     "action_partial_gap": "Cuebot has a similar step ({0}).",
     "action_placeholder_only": "Left out because it is only a blank placeholder, not a real step.",
-    "action_planned_layer": "Cuebot cannot change the credits this way. The step becomes a disabled note.",
+    "action_credits_line": "Cuebot's credits fill in names by themselves and take no lines of your own. Only a disabled note with cleaned details comes over.",
     "chat_switch": "Cuebot cannot switch chat on or off this way.",
     "watch_only": "Auto-moderation only watches until you turn it on. Check the rules first.",
     "strike_counts": "Strikes go to an exact account ID. Existing counts stay as they are.",
@@ -73,7 +73,7 @@
     "record_command_reward_twitch": "Cuebot uses the saved reward ID and name. If you recreate a reward, check its trigger.",
     "record_command_webhook": "Paste the new webhook link into your service. The old link stays private.",
     "record_user_data": "Cuebot groups viewers by account ID. It writes the total to one account or waits for a match.",
-    "req_chat_options": "Cuebot leaves the chat message in place and uses its own chat menu. These preferences stay behind.",
+    "req_chat_options": "Cuebot has its own chat menu. Only imported chat commands can delete their starting message.",
     "req_check_charge_refund": "Cuebot will check the rules before taking points and give them back if the command fails.",
     "req_cooldown_groups": "Your cooldowns will move too, including limits shared by several commands.",
     "req_inventory_deferred": "Cuebot cannot check inventory. The command stays blocked and the item details stay in the backup.",
@@ -170,7 +170,7 @@
     "overlay_action": "Only some overlay steps can use this. Others become disabled notes.",
     "counter_name": "Cuebot uses this as a global variable name. Punctuation or a clash can change the name.",
     "counter_amount": "Cuebot saves the number unless the counter resets on launch. In that case it starts at zero.",
-    "disabled_rule": "Cuebot leaves these chat preferences behind. It does not delete messages when a command runs.",
+    "disabled_rule": "Cuebot has its own chat menu, so this preference stays behind.",
     "opaque_command": "The step becomes a note. The service command and its details stay only in your original backup.",
     "command_group": "Commands keep the name of the group. A timer group is created only for timers with their own interval."
   }

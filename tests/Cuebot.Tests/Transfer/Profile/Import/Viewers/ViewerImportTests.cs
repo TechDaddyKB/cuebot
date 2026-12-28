@@ -236,7 +236,9 @@ public sealed class ViewerImportTests : IAsyncDisposable
     {
         _w.Add("Twitch:1", 5, note: "one");
         _w.Add("Twitch:", 5, note: ViewerWorld.Marker);
-        await _w.ImportAsync(new() { LeaveViewerNotes = true });
+        var plan = (await _w.ImportAsync(new() { LeaveViewerNotes = true })).Plan;
+        Assert.DoesNotContain(plan.Items.SelectMany(i => i.Reasons), r => r.Text.Contains("notes and linked accounts come over", StringComparison.Ordinal));
+        Assert.Contains(plan.Report.Notes, n => n.Contains("left out viewer notes and titles", StringComparison.Ordinal));
         Assert.Null(_w.Notes.Get("twitch", "1"));
         Assert.DoesNotContain(ViewerWorld.Marker, await File.ReadAllTextAsync(Path.Combine(_w.Host.Folder, "import-viewers.json")), StringComparison.Ordinal);
     }

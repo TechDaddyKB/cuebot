@@ -29,6 +29,9 @@ public enum ProfileImportStatus
 
     /// <summary>It waits in Cuebot, with everything that belongs to it (<see cref="ImportedViewers.Waiting"/>).</summary>
     Waiting,
+
+    /// <summary>Other items bring it over with them, so it has no place of its own; <see cref="ProfileImportItem.Why"/> says how.</summary>
+    Inside,
 }
 
 /// <summary>One item of the source and what an import does with it.</summary>
@@ -118,7 +121,7 @@ public sealed class ProfileImportPlan
     /// <summary>What there is to do afterwards.</summary>
     public IReadOnlyList<MoveTask> Tasks { get; init; } = [];
 
-    /// <summary>The viewers in numbers, or null when the source has none. When they are left out, this is what would come over.</summary>
+    /// <summary>The viewers in numbers, or null when the source has none. Amounts left out have a reason.</summary>
     public ViewerImportPreview? Viewers => Prepared?.Preview;
 
     /// <summary>What to ask the streamer about this source. The same whatever was answered.</summary>

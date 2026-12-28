@@ -81,6 +81,30 @@ public sealed class OverlayLivePageTests
         Assert.Equal(0, (int)result["end"]!);
     }
 
+    [NodeFact]
+    public async Task A_widget_that_was_hidden_loads_again_when_it_shows()
+    {
+        var result = await WidgetNode.RunAsync(WidgetNode.Runtime("once.js") + WidgetNode.Runtime("overlay.js"), """
+            const show = changes => socket.onmessage({ data: JSON.stringify({ type: "render", items: [], layers: changes }) });
+            const frames = () => H.created.filter(e => e.tagName === "IFRAME").length;
+            const credits = CUEBOT_OVERLAY.layers[0];
+            loaded();
+            show([]);
+            const first = frames();
+            show([{ ...credits, visible: false }]);
+            show([{ ...credits, visible: true }]);
+            return { first, again: frames() };
+            """, """
+            globalThis.CUEBOT_OVERLAY = { live: true, widgetPort: 2, layers: [{ id: "credits", visible: true, type: "custom", settings: {} }] };
+            globalThis.location = { protocol: "http:", host: "localhost", hostname: "localhost", pathname: "/o/o" };
+            globalThis.fetch = () => Promise.resolve({ ok: true, json: () => Promise.resolve({ src: "/w/credits" }) });
+            globalThis.WebSocket = class { constructor() { globalThis.socket = this; } };
+            document.addEventListener = (_, fn) => { globalThis.loaded = fn; };
+            """);
+        // A credits roll starts when its widget loads, so an action can start it again this way.
+        Assert.Equal((1, 2), ((int)result["first"]!, (int)result["again"]!));
+    }
+
     [Fact]
     public async Task The_designers_own_page_never_takes_the_sound_from_the_stream()
     {

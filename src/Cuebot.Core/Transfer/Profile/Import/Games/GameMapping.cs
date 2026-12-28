@@ -178,6 +178,7 @@ internal sealed class GameMapping(SourceProfile source, SourceCommand command, F
                 Reject("Each chance must be a whole percentage from 0 to 100.");
                 continue;
             }
+            if (game.Versus && f["Payout"]?.Number != 2) SourceReads.Forget(f, "Payout");
             var gross = 2m; // Duel and Steal always paid two stakes, whatever was saved.
             if (!game.Versus && (f["Payout"]?.Number is not (>= 0 and <= 1000000 and var payout) ||
                 !decimal.TryParse(payout.ToString("R", CultureInfo.InvariantCulture), NumberStyles.Float, CultureInfo.InvariantCulture, out gross) || (double)gross != payout))
@@ -190,7 +191,11 @@ internal sealed class GameMapping(SourceProfile source, SourceCommand command, F
             if (f.Text("ProbabilityExpression") is { } expression && !string.IsNullOrWhiteSpace(expression))
             {
                 // A viewer without points had a chance of zero, not the saved one.
-                if (game.Kind == ChatGameKind.Heist && ChanceVariable(expression.Trim()) is { } variable) (rate.Chance, rate.ChanceVariable) = (0, variable);
+                if (game.Kind == ChatGameKind.Heist && ChanceVariable(expression.Trim()) is { } variable)
+                {
+                    SourceReads.Forget(f, "Probability");
+                    (rate.Chance, rate.ChanceVariable) = (0, variable);
+                }
                 else Review.Add("A chance formula stays in the backup. Cuebot uses only the saved percentage or the reels.");
             }
             if (!rates.TryAdd(role.Number, rate)) Reject("Two payouts map to the same role. Choose one.");

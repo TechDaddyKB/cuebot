@@ -25,9 +25,14 @@ public sealed partial class MoveReportBuilder
     private readonly Dictionary<Guid, SourceCommand> _own = [];
     private readonly CancellationToken _cancel;
     private bool _hasChatReplies, _hasSteps;
+    private Import.ViewerImportPreview? ViewerPreview { get; init; }
+    private string? SkippedViewers { get; init; }
 
-    private MoveReportBuilder(SourceProfile profile, ProfileDestinationCatalog catalog, VoiceNames? voices, SpeechChoices speech, Import.IImportLinks links, CancellationToken cancel)
+    private MoveReportBuilder(SourceProfile profile, ProfileDestinationCatalog catalog, VoiceNames? voices, SpeechChoices speech, Import.IImportLinks links, CancellationToken cancel,
+        SourceReads? reads = null, IEnumerable<SourceId>? planned = null)
     {
+        _reads = reads;
+        _planned.UnionWith(planned ?? []);
         (_profile, _catalog, _cancel, _speech, _links, _voiceNames, _steps, _names) = (profile, catalog, cancel, speech, links, voices,
             new StepDestinations(catalog, profile.Settings.Choice("DefaultStreamingSoftware")?.Number, profile.Widgets, profile.OverlayPages), new TextCodeNames(profile));
         foreach (var command in profile.Commands)
@@ -43,8 +48,12 @@ public sealed partial class MoveReportBuilder
         new MoveReportBuilder(profile, ProfileDestinationCatalog.Default, voices is null ? null : new VoiceNames(profile.Info.Id, voices), speech ?? new(), links ?? new Import.NoImportLinks(), cancel).Build(viewers);
 
     /// <summary>For a plan: the report and the import name the voices together.</summary>
-    internal static MoveReport Build(SourceProfile profile, VoiceNames? voices, SpeechChoices speech, Import.IImportLinks? links, CancellationToken cancel, IProgress<long>? viewers = null) =>
-        new MoveReportBuilder(profile, ProfileDestinationCatalog.Default, voices, speech, links ?? new Import.NoImportLinks(), cancel).Build(viewers);
+    /// <param name="reads">What the plan used of the source.</param>
+    /// <param name="planned">The items it makes something of.</param>
+    internal static MoveReport Build(SourceProfile profile, VoiceNames? voices, SpeechChoices speech, Import.IImportLinks? links, CancellationToken cancel, IProgress<long>? viewers,
+        SourceReads reads, IEnumerable<SourceId> planned, Import.ViewerImportPreview? viewerPreview, string? skippedViewers) =>
+        new MoveReportBuilder(profile, ProfileDestinationCatalog.Default, voices, speech, links ?? new Import.NoImportLinks(), cancel, reads, planned)
+        { ViewerPreview = viewerPreview, SkippedViewers = skippedViewers }.Build(viewers);
 
     private MoveReport Build(IProgress<long>? viewers)
     {
@@ -78,6 +87,7 @@ public sealed partial class MoveReportBuilder
             PrivacyNotice = _profile.Report.PrivacyNotice,
             Kinds = [.. _kinds.OrderBy(k => k.Key, StringComparer.Ordinal).Select(k => new MoveKeyCount(k.Key, k.Value))],
             UnknownCount = _profile.Report.Unknown.Sum(u => u.Count),
+            LeftBehindCount = _detailCount, Detailed = _reads is null ? null : _planned,
         };
     }
 
@@ -103,8 +113,10 @@ public sealed partial class MoveReportBuilder
         public required string Kind { get; init; }
         public string Detail { get; init; } = "";
         public long Count { get; init; } = 1;
+        public bool IsPartOfOthers { get; set; }
         public MoveOutcome Outcome { get; private set; }
         public List<(MoveOutcome Outcome, string Where, string Text)> Reasons { get; } = [];
+        private List<(string Where, string Text)>? _details;
         public List<ProfileDestinationEntry> Asks { get; } = [];
         public Dictionary<string, TextCodeStatus> TextCodes { get; } = new(StringComparer.Ordinal);
 
@@ -114,6 +126,12 @@ public sealed partial class MoveReportBuilder
             if (text.Length > 0) Reasons.Add((outcome, where, text));
         }
 
+        public void AddDetails(string where, IReadOnlyList<string> names)
+        {
+            Raise(MoveOutcome.Differs);
+            (_details ??= []).Add((where, MoveTexts.NotBroughtOver(names)));
+        }
+
         public void Raise(MoveOutcome outcome)
         {
             if (outcome > Outcome) Outcome = outcome;
@@ -121,8 +139,9 @@ public sealed partial class MoveReportBuilder
 
         public MoveItem Finish() => new()
         {
-            Id = Id, Section = Section, Group = Group, Name = Name, Kind = Kind, Detail = Detail, Count = Count, Outcome = Outcome,
+            Id = Id, Section = Section, Group = Group, Name = Name, Kind = Kind, Detail = Detail, Count = Count, Outcome = Outcome, IsPartOfOthers = IsPartOfOthers,
             Reasons = [.. Reasons.GroupBy(r => (r.Outcome, r.Text)).Select(g => new MoveReason(g.Key.Outcome, Places([.. g.Select(r => r.Where).Where(w => w.Length > 0).Distinct()]), g.Key.Text))
+                .Concat((_details ?? []).GroupBy(d => d.Text).Select(g => new MoveReason(MoveOutcome.Differs, Places([.. g.Select(d => d.Where).Where(w => w.Length > 0).Distinct()]), g.Key) { IsLeftBehind = true }))
                 .OrderByDescending(r => r.Outcome)],
             TextCodes = [.. TextCodes.Select(c => new MoveTextCode(c.Key, c.Value)).OrderByDescending(c => c.Status).ThenBy(c => c.Name, StringComparer.Ordinal)],
         };
@@ -252,4 +271,5 @@ public sealed partial class MoveReportBuilder
     private static string Many(long number, string what) => $"{N(number)} {what}{(number == 1 ? "" : "s")}";
 
     internal static string N(long number) => number.ToString("N0", CultureInfo.InvariantCulture);
+    internal static string N(decimal number) => number.ToString("N0", CultureInfo.InvariantCulture);
 }

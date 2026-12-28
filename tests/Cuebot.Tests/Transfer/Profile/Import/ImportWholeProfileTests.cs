@@ -27,9 +27,10 @@ public sealed class ImportWholeProfileTests : IDisposable
             Unknowns: variant == "damaged", DamagedRow: variant == "damaged"));
         await using var host = new ImportHost(_dir.Path);
         using var source = await f.Reader().ReadAsync(made.BackupPath);
-        var report = MoveReportBuilder.Build(source);
+        var first = host.Import.Planner.Plan(source);
+        var report = first.Report;
 
-        var result = await host.Import.ApplyAsync(host.Import.Planner.Plan(source, report));
+        var result = await host.Import.ApplyAsync(first);
 
         // The same rows with the same answers as in the report.
         var plan = result.Plan;

@@ -13,12 +13,12 @@ namespace Cuebot.Tests.Transfer.Profile.Import;
 /// <summary>What the report says about an event or a step is what the import does with it, for the whole list.</summary>
 public sealed class ImportCatalogTests
 {
-    private sealed class Links : IImportLinks
+    internal sealed class Links : IImportLinks
     {
         public string? Currency(SourceCurrency currency) => "Stars";
     }
 
-    private sealed class Audio : IImportAudio
+    internal sealed class Audio : IImportAudio
     {
         public IReadOnlyList<(string Id, string Name)> Devices() => [];
         public void AddVoice(ProfileImportDraft item, string name, ImportedVoice voice) { }
@@ -41,7 +41,7 @@ public sealed class ImportCatalogTests
     }
 
     /// <summary>One step for every row of the list that can be brought over, with settings that make sense.</summary>
-    private static async Task<List<(ProfileDestinationEntry Row, JsonObject Step)>> StepsAsync(ImportWorld w)
+    internal static async Task<List<(ProfileDestinationEntry Row, JsonObject Step)>> StepsAsync(ImportWorld w)
     {
         var kinds = w.Host.Get<IEnumerable<ISourceStepTranslator>>().SelectMany(t => t.Kinds).ToHashSet();
         var sound = Path.Combine(w.Host.Folder, "a.wav");
@@ -160,6 +160,10 @@ public sealed class ImportCatalogTests
         Assert.Equal(linked ? 0 : 8, rows.Count(r => plan.Items.Single(i => i.Name == r.Key).KeptOff.Any(k => k.StartsWith("Link this currency", StringComparison.Ordinal))));
         // What works needs no words. ServiceStepTests has the steps for programs and services, with all their settings.
         foreach (var row in rows.Where(r => linked && r.Status == DestinationStatus.Works && int.Parse(r.Key.Split(':')[0], CultureInfo.InvariantCulture) is not (2 or 3 or 4 or 14 or 18 or 19 or 22 or >= 23 and <= 36 or >= 41 and <= 47 or >= 49) && !StepApproval.Pending(w.Host.Action(r.Key)).Any()))
-            Assert.Empty(plan.Report.Items.Single(i => i.Name == row.Key).Reasons);
+        {
+            // The steps here have settings of every other mode too. SourceDetailStepTests has what is said about those.
+            var reasons = plan.Report.Items.Single(i => i.Name == row.Key).Reasons.Where(r => !r.IsLeftBehind).ToList();
+            Assert.True(reasons.Count == 0, string.Join(" ", reasons.Select(r => $"{row.Key}: {r.Text}")));
+        }
     }
 }

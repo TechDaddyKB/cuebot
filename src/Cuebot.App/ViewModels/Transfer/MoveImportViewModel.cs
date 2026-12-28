@@ -308,9 +308,17 @@ public sealed partial class MoveImportViewModel : ObservableObject, IAsyncDispos
     private static IEnumerable<string> Lines(ViewerImportPreview v)
     {
         yield return v.Written == 1 ? "1 viewer gets their points and watch time." : $"{N(v.Written)} viewers get their points and watch time.";
-        foreach (var points in v.Points)
-            yield return $"{points.Name}: {N(points.Written)} of {N(points.Source)} come in"
-                + (points.Waiting > 0 ? $", {N(points.Waiting)} wait" : "") + (points.LeftOut.Sum(l => l.Sum) is > 0 and var left ? $", {N(left)} stay out" : "") + ".";
+        if (v.Merged > 0)
+            yield return v.Merged == 1 ? "1 more entry belongs to one of them. Its points and watch time are added."
+                : $"{N(v.Merged)} more entries belong to them. Their points and watch time are added.";
+        // Why whole viewers stay out follows below, once for everything they have.
+        var viewers = v.LeftOut.Select(l => l.Why).ToHashSet(StringComparer.Ordinal);
+        foreach (var sum in v.Points.Append(v.Minutes).Append(v.Strikes).Where((s, i) => i < v.Points.Count || s.Source != 0 || s.LeftOut.Count > 0))
+        {
+            yield return $"{sum.Name}: {N(sum.Written)} of {N(sum.Source)} come in"
+                + (sum.Waiting > 0 ? $", {N(sum.Waiting)} wait" : "") + (sum.LeftOut.Sum(l => l.Sum) is not 0 and var left ? $", {N(left)} stay out" : "") + ".";
+            foreach (var why in sum.LeftOut.Where(l => !viewers.Contains(l.Why))) yield return $"{sum.Name}: {N(why.Sum)} stay out. {why.Why}";
+        }
         foreach (var waits in v.Waiting) yield return $"{N(waits.Viewers)} wait: {waits.Why}";
         foreach (var left in v.LeftOut) yield return $"{N(left.Viewers)} stay out: {left.Why}";
         if (v.StrikesWritten > 0) yield return v.StrikesWritten == 1 ? "1 viewer gets their strikes in Auto-moderation." : $"{N(v.StrikesWritten)} viewers get their strikes in Auto-moderation.";
