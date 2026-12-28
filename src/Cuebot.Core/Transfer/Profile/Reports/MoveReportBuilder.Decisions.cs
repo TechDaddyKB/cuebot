@@ -24,12 +24,8 @@ public sealed partial class MoveReportBuilder
 
     private static void Settle(Draft draft, MoveDecision decision)
     {
-        if (decision.Status is ProfileImportStatus.YouChanged || decision is { Status: ProfileImportStatus.Skipped, Why.Length: > 0 })
-        {
-            // What stays as it is in Cuebot can still need what the backup's version needs.
-            var stays = decision.Status == ProfileImportStatus.YouChanged ? MoveOutcome.Differs : MoveOutcome.StaysOff;
-            Say(draft, draft.Outcome > MoveOutcome.Differs ? draft.Outcome : stays, decision.Why);
-        }
+        if (decision is { Status: ProfileImportStatus.Skipped, Why.Length: > 0 })
+            Say(draft, draft.Outcome > MoveOutcome.Differs ? draft.Outcome : MoveOutcome.StaysOff, decision.Why);
         foreach (var why in decision.KeptOff) Say(draft, decision.Blocked.Contains(why) ? MoveOutcome.StaysOff : MoveOutcome.NeedsYou, why);
         foreach (var step in decision.Placeholders) Say(draft, MoveOutcome.NeedsYou, step);
     }

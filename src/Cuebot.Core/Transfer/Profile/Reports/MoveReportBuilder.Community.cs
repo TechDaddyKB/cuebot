@@ -94,7 +94,8 @@ public sealed partial class MoveReportBuilder
             var (isHidden, outcome, name, why) = group.Key;
             var draft = Counted(SourceSection.Quotes, MoveGroup.Quotes, name, group.LongCount(), entry)!;
             if (why.Length > 0) draft.Add(outcome, "", why);
-            if (outcome == MoveOutcome.NeedsYou) _tasks.Add(MoveTaskKind.Question, why, "Quotes");
+            if (outcome == MoveOutcome.NeedsYou && (_decisions is null || group.Any(q => _planned.Contains(q.Source.Id))))
+                _tasks.Add(MoveTaskKind.Question, why, "Quotes");
             if (isHidden) Hide(draft);
         }
     }

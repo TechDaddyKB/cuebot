@@ -87,7 +87,7 @@ public sealed partial class MoveReportBuilder
             PrivacyNotice = _profile.Report.PrivacyNotice,
             Kinds = [.. _kinds.OrderBy(k => k.Key, StringComparer.Ordinal).Select(k => new MoveKeyCount(k.Key, k.Value))],
             UnknownCount = _profile.Report.Unknown.Sum(u => u.Count),
-            LeftBehindCount = _detailCount, Decided = _decisions?.Stamp,
+            LeftBehindCount = _detailCount, Decided = _decisions?.Stamp, ReadId = _profile.ReadId,
         };
     }
 
@@ -164,7 +164,8 @@ public sealed partial class MoveReportBuilder
         _drafts.Add(draft);
         draft.Id = id;
         // A second item with the same ID is not the one the plan decided about.
-        if (id is { } own && _byId.TryAdd(own, draft) && _decisions?.Of(own) is { IsFinal: true } decision) draft.Close(MoveOutcome.StaysOff, decision.Why);
+        if (id is { } own && _byId.TryAdd(own, draft) && _decisions?.Of(own) is { IsFinal: true } decision)
+            draft.Close(decision.Status == Import.ProfileImportStatus.YouChanged ? MoveOutcome.Differs : MoveOutcome.StaysOff, decision.Why);
         return draft;
     }
 

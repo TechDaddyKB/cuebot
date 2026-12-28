@@ -20,6 +20,7 @@ internal sealed class SourceQuoteReader(SourceDatabase database, SourceCleaner c
         var others = database.Filled("Quotes", [.. columns.Where(c => !names.Contains(c, StringComparer.OrdinalIgnoreCase))]);
         if (others > 0) log.Unknown(Section, "Quote", "", others);
         var rows = new List<(SourceId Id, long Number, string Text, string? Game, string? Date)>();
+        var copies = new Dictionary<long, int>();
         long count = 0, size = 0;
         foreach (var row in database.Rows("Quotes", names, limits.RowBytes, cancel))
         {
@@ -32,7 +33,11 @@ internal sealed class SourceQuoteReader(SourceDatabase database, SourceCleaner c
             if (problem is { } code) log.Problem(code, id);
             else
             {
-                rows.Add((id, number!.Value, Clean(text!, "Quote", id), Optional(row, game, "GameName", id), Optional(row, date, "DateTime", id)));
+                // A repeated number gets its own decision. Skipping it must not skip the first quote too.
+                var key = number!.Value;
+                var copy = copies[key] = copies.GetValueOrDefault(key) + 1;
+                if (copy > 1) id = id.Inside("copy", copy);
+                rows.Add((id, key, Clean(text!, "Quote", id), Optional(row, game, "GameName", id), Optional(row, date, "DateTime", id)));
             }
             progress(count);
         }

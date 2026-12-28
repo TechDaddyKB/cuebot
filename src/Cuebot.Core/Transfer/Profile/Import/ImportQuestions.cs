@@ -43,7 +43,7 @@ public sealed record ImportQuestions
     public string CounterFolder { get; init; } = "";
     public ImportSourceAge Age { get; init; }
 
-    internal static ImportQuestions Of(SourceProfile source, VoiceNames? voices, SpeechChoices choices, ImportSourceAge age, CancellationToken cancel)
+    internal static ImportQuestions Of(SourceProfile source, VoiceNames? voices, SpeechChoices choices, ImportSourceAge age, IReadOnlySet<SourceId> planned, CancellationToken cancel)
     {
         var unclear = new SortedDictionary<long, (SourceChoice Choice, int Steps)>();
         var noKey = new SortedSet<string>(StringComparer.Ordinal);
@@ -61,7 +61,7 @@ public sealed record ImportQuestions
                 if (local.Length == 0) local = plan.CouldSpeak;
             }
         }
-        var dates = source.Quotes.Where(q => q.DateStatus == SourceDateStatus.Unclear).ToList();
+        var dates = source.Quotes.Where(q => q.DateStatus == SourceDateStatus.Unclear && planned.Contains(q.Id)).ToList();
         return new()
         {
             VoicesWithoutKey = [.. noKey], LocalVoice = local,

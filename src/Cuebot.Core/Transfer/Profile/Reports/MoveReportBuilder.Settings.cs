@@ -260,7 +260,7 @@ public sealed partial class MoveReportBuilder
         SourceProblemCode.BadDate => "dates could not be read and were left out.",
         SourceProblemCode.BadText or SourceProblemCode.BadValue => "details were damaged or unexpected and were left out.",
         SourceProblemCode.TooDeep => "steps were nested too deep and were left out.",
-        SourceProblemCode.DuplicateId => "items shared an ID with another one. All of them are kept.",
+        SourceProblemCode.DuplicateId => "items shared an ID with another one. Check their individual results.",
         SourceProblemCode.DuplicateField => "details were saved twice. The last one counts.",
         SourceProblemCode.SumTooLarge => "totals are too large to add up exactly.",
         SourceProblemCode.LookupMismatch => "viewers had two different account IDs. The viewer's own data counts.",

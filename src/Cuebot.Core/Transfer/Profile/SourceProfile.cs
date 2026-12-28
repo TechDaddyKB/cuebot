@@ -37,6 +37,9 @@ public sealed class SourceProfile : IDisposable
 
     internal SourceProfile(SourceWorkFolder folder) => _folder = folder;
 
+    /// <summary>Distinguishes separate reads of the same backup without keeping its contents in the report.</summary>
+    internal object ReadId { get; } = new();
+
     public required SourceProfileInfo Info { get; init; }
     public required SourceReport Report { get; init; }
 

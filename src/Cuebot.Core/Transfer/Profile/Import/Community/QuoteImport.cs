@@ -25,7 +25,7 @@ internal sealed class QuoteImport(QuoteStore quotes) : IProfileImportPart
             {
                 if (now.TryGetValue(quote.Id, out var taken) && !builder.IsKnown(rule.Source.Id, Role) && QuoteText.Of(taken) != QuoteText.Of(quote))
                     item.Clash("Cuebot has its own quote with this number, which stays. Add the other one by hand under a new number.");
-                else comes = true;
+                else if (!builder.Options.Leave.Contains(rule.Source.Id)) comes = true;
                 item.Put(QuoteImportStore.Id, Role, QuoteText.Of(quote), quote.Id.ToString(CultureInfo.InvariantCulture));
             }
         }
