@@ -159,7 +159,7 @@ public sealed partial class VnyanCardViewModel(VnyanService vnyan) : StreamAppCa
         set { S.WebSocketPort = (int)(value ?? 8000); vnyan.SaveSettings(); OnPropertyChanged(); }
     }
 
-    /// <summary>VNyan's OSC receiver port; empty until set (VNyan's docs give no default).</summary>
+    /// <summary>VNyan's OSC receiver port; empty when not set (settings from before Cuebot knew the default).</summary>
     public decimal? OscPort
     {
         get => S.OscPort > 0 ? S.OscPort : null;

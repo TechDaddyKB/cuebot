@@ -190,7 +190,7 @@ public sealed class VnyanService : IConnectionStatus, IAsyncDisposable
     {
         if (messages.Count == 0) throw new ArgumentException("Nothing to send.");
         if (Settings.OscPort is not (> 0 and < 65536))
-            throw new StreamAppRequestException("Set VNyan's OSC port on the VNyan card first: in VNyan it is under Settings > Misc (OSC Receiver Port).");
+            throw new StreamAppRequestException("Set VNyan's OSC port on the VNyan card first: in VNyan it is under Settings > Misc (OSC Receiver Port, 28569 unless you changed it).");
         var packet = messages.Count == 1 ? Osc.Encode(messages[0]) : Osc.EncodeBundle(messages);
         try
         {

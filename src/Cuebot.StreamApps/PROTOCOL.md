@@ -663,9 +663,10 @@ VRChat only through unit tests (it stopped at its terms page before OSC came up)
 
 ### VNyan (`Vnyan/`)
 
-- Sources: the VNyanDoc GitHub wiki (How-To "VNyan Rest API", Callback-Nodes "API Message"/"WebSocket", Action-Nodes
+- Sources: the official docs (vnyan.net/docs, read 2026-12-28) and, before them, the older VNyanDoc GitHub wiki (How-To "VNyan Rest API", Callback-Nodes "API Message"/"WebSocket", Action-Nodes
   "Websocket Message", Parameters "OSC Parameters"/"VRChat OSC Parameters", Miscellaneous), read 2026-11-11. The wiki
-  has no Streamer.bot section (empty heading) and gives no default for the WebSocket or OSC receiver ports.
+  has no Streamer.bot section (empty heading) and gives no default for the WebSocket or OSC receiver ports; the official
+  docs name 28569 for OSC.
 - HTTP API: `POST http://<host>:8069/` with `{"action":"<name>","payload":{..}}`. VNyan answers `{"result":0}` when it
   got the message; that reply was observed live, it is not documented, so a non-zero result being a refusal is
   Cuebot's reading. It fires the API Message node with that action name (letter case is ignored, checked 2026-12-28;
@@ -685,14 +686,16 @@ VRChat only through unit tests (it stopped at its terms page before OSC came up)
   docs' Mix It Up example. A text message fires WebSocket nodes whose Command Text equals it or is its first
   space-separated part; the number after it is the node's `Value` (an int). Cuebot opens the connection on the first
   command and keeps it (`Common/KeptWebSocketSender`, shared with Warudo), opening it again after VNyan closed it.
-- OSC receiver (UDP, port under Settings > Misc, no documented default so the setting starts empty):
+- OSC receiver (UDP, port under Settings > Misc, 28569 by default; settings saved as 0 before Cuebot knew that stay
+  empty and the steps ask for the port):
   `/VNyan/Param/Float (name:s, value:f)` and `/VNyan/Param/String (name:s, value:s)` set `[name]` / `<name>`;
   bundles are accepted (several parameters go as one bundle, time tag 1). `/avatar/parameters/<name> (f)` is
   accepted too. VNyan's own strings name these addresses in lower case; Cuebot sends the documented casing.
 - VNyan → Cuebot: the "Websocket Message" action node sends text to a WebSocket server address. Cuebot can listen on
   `ws://127.0.0.1:<port>/` (default 8070, any path, loopback only) and publishes `vnyan.message`: JSON objects give
   every key as an argument plus `vnyanCommand` (command/event/action/name) and `vnyanValue` (value); other text is
-  split like VNyan's WebSocket node (first word, then the rest, a number when it is one). Whether the node keeps its
+  split like VNyan's WebSocket node (first word, then the rest, a number when it is one). The docs say the node's
+  Message "doesn't support parameters at the moment", so a typed `<name>` is probably sent as it is. Whether the node keeps its
   connection open, and whether it needs VNyan's own receiver on, is unchecked.
 - Not done: a VNyan plugin (`VNyanInterface.dll` trigger listener / `callTrigger` / parameters) would need Unity and
   VNyan's reference assembly and a live test; and ready-made graph files need VNyan to export them.
@@ -700,8 +703,8 @@ VRChat only through unit tests (it stopped at its terms page before OSC came up)
   back), and its Websocket Message node fired the trigger each time. VNyan's OSC receiver loses some messages: 2 of 58
   from Cuebot and 5 of 101 from a plain sender, while a plain listener got 120 of 120. Cuebot does not repeat them,
   because a graph that uses up a value and resets it would then run twice.
-- Still to check live: the reply for unknown or malformed messages, which address 8069 binds to, the default OSC and
-  WebSocket ports, whether `"100"` and `100` differ in VNyan's dictionary, and the installed version.
+- Still to check live: the reply for unknown or malformed messages, which address 8069 binds to, the default
+  WebSocket port, whether the Websocket Message node fills in `<name>`, whether `"100"` and `100` differ in VNyan's dictionary, and the installed version.
 
 ### VRChat (`Vrchat/`)
 
@@ -758,7 +761,7 @@ live against VSeeFace 1.13.38c under Wine: VSeeFace received Cuebot's packets (a
 in that setup expressions did not visibly change. On 2026-12-28 expressions were checked with VSeeFace 1.13.38c on
 Windows 11: shown and cleared within 0.4 s, and one held for 3 s ended cleanly. Other VMC apps were not tried.
 On 2026-12-28 PNGTuber Remix 1.4.7 was checked again on Windows 11: all 12 steps, 5 triggers and reconnecting.
-Animaze is covered by unit tests only (it is Windows-only and installs through Steam).
+Animaze (Windows only, from Steam) was tried on 2026-12-28, see below.
 
 ### PNGTuber Remix (`PngtuberRemix/`)
 
@@ -816,14 +819,14 @@ Animaze is covered by unit tests only (it is Windows-only and installs through S
 
 ### Animaze (`Animaze/`)
 
-- Source: Holotech's "Animaze API" page (holotechconfluence.atlassian.net/wiki/spaces/HD/pages/157941761). The page
-  documents request/answer shapes up to GetPoses; action names and fields after that (`TriggerPose`/`TriggerIdle`/
-  `LoadQuickscene` with `index`, `Broadcast` with `toggle`) match the public AnimazePy client's usage.
+- Source: Holotech's "Animaze API" page (holotechconfluence.atlassian.net/wiki/spaces/HD/pages/157941761). It documents
+  every request Cuebot sends, also `TriggerPose`/`TriggerIdle`/`LoadQuickscene` with `index` and `Broadcast` with
+  `toggle` (checked again 2026-12-28).
 - `ws://127.0.0.1:9000`, off until Settings > Animaze API is on. Requests `{"action":..,"id":..}`; the answer repeats
   both and adds `error` on failure. Cuebot sends a GUID id per request and matches on it.
 - Lists: `GetAvatars` (`avatars:[names]`), `GetScenes`, `GetQuickscenes`, `GetEmotes`
   (`emotes:[{friendlyName,itemName}]`), `GetSpecialActions` (`specialActions:[{animName,index}]`), `GetPoses`,
-  `GetIdleAnims`. Undocumented list answers are read leniently: the first array, items as strings (numbered by
+  `GetIdleAnims`. List answers are read leniently: the first array, items as strings (numbered by
   position) or objects (`index` plus a name field).
 - Actions: `LoadAvatar`/`LoadScene` `{name}`, `TriggerEmote {itemName}`, `TriggerSpecialAction|TriggerPose|TriggerIdle|
   LoadQuickscene {index}`, `Broadcast {toggle}` (virtual camera).
@@ -851,8 +854,8 @@ Animaze is covered by unit tests only (it is Windows-only and installs through S
 ## VTuber apps: nizima LIVE, RahiTuber
 
 Added 2026-11-01. RahiTuber (Linux build from itch.io, October 2026) was checked live: every request form Cuebot sends
-reached its state queue, including a name with an accent and quotes. nizima LIVE 2.7.0 is covered by unit tests only:
-under Wine it aborts at start (unimplemented `GDI32.D3DKMTSetProcessSchedulingPriorityClass`).
+reached its state queue, including a name with an accent and quotes. nizima LIVE 2.7.0 aborts at
+start under Wine (unimplemented `GDI32.D3DKMTSetProcessSchedulingPriorityClass`); 2.7.2 was tried on Windows, see below.
 
 ### nizima LIVE (`Nizima/`)
 
@@ -860,7 +863,7 @@ under Wine it aborts at start (unimplemented `GDI32.D3DKMTSetProcessSchedulingPr
 - `ws://localhost:22022/` (localhost only; the port shows in the Plugin Manager and may change if taken). Every message
   is `{"nLPlugin":"1.0.0","Timestamp":ms,"Id":..,"Type":"Request|Response|Event|Error","Method":..,"Data":{..}}`; a
   Response or Error repeats the request's Id. Errors carry `Data.ErrorType` (InvalidToken, InvalidModelId, ...).
-- Handshake: first `RegisterPlugin {Name,Developer,Version}` -> `{Token}`, saved in streamapps.json (Nizima.Token);
+- Handshake: first `RegisterPlugin {Name,Developer,Version}` -> `{Token}`, saved as a secret (Nizima.Token; streamapps.json only refers to it);
   later `EstablishConnection {Name,Token}` -> `{Enabled}`; `InvalidToken` (plug-in removed) means registering again. The
   user switches the plug-in on in the Plugin Manager; nizima LIVE then sends Event `NotifyEnabledChanged {Enabled}`.
   Other methods fail until then, so steps say how to switch it on.

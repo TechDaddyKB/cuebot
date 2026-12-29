@@ -43,6 +43,8 @@ public sealed class FourthwallData
     /// <summary>The webhook configuration's types as Fourthwall last reported them (empty until checked).</summary>
     public List<string> WebhookTypes { get; set; } = [];
 
+    /// <summary>The address it sends to. A secret: it holds the relay's route secret.</summary>
+    [Secret]
     public string WebhookUrl { get; set; } = "";
 
     /// <summary>Who runs stream gift draws (TWITCH, STREAMELEMENTS, OPEN_API, NOT_SELECTED), as last read.</summary>

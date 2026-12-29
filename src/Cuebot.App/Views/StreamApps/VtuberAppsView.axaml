@@ -177,14 +177,14 @@
           </Grid>
           <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding UsedNames}" />
           <TextBlock Classes="muted" TextWrapping="Wrap"
-                     Text="WebSocket nodes and parameters: in VNyan open Settings, then Misc. For the &quot;Send WebSocket command&quot; step turn on Websockets &gt; Start Receiver; for the parameter steps type VNyan's OSC Receiver Port below." />
+                     Text="WebSocket nodes and parameters: in VNyan open Settings, then Misc. For the &quot;Send WebSocket command&quot; step turn on Websockets &gt; Start Receiver; for the parameter steps check that VNyan's OSC Receiver Port is the OSC port below." />
           <Grid ColumnDefinitions="Auto,140,Auto,140" RowDefinitions="Auto">
             <TextBlock Text="WebSocket port" VerticalAlignment="Center" Margin="0,0,8,0" />
             <NumericUpDown Grid.Column="1" Name="VnyanWebSocketPort" Value="{Binding WebSocketPort}" Minimum="1" Maximum="65535" FormatString="0"
                            ToolTip.Tip="The port of VNyan's WebSocket receiver (Settings &gt; Misc &gt; Websockets). VNyan's docs use 8000." />
             <TextBlock Grid.Column="2" Text="OSC port" VerticalAlignment="Center" Margin="12,0,8,0" />
             <NumericUpDown Grid.Column="3" Name="VnyanOscPort" Value="{Binding OscPort}" Minimum="1" Maximum="65535" FormatString="0"
-                           ToolTip.Tip="VNyan's OSC Receiver Port (Settings &gt; Misc). Needed by the Set parameter steps." />
+                           ToolTip.Tip="VNyan's OSC Receiver Port (Settings &gt; Misc), 28569 unless you changed it. Needed by the Set parameter steps." />
           </Grid>
           <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto">
             <TextBlock Text="Test command" VerticalAlignment="Center" Margin="0,0,8,0" />

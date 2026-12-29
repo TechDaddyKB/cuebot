@@ -1,6 +1,6 @@
 namespace Cuebot.StreamApps;
 
-/// <summary>Persisted stream-app configuration (streamapps.json). Neither app uses credentials.</summary>
+/// <summary>Persisted stream-app configuration (streamapps.json). Tokens are secrets and not in the file.</summary>
 public sealed class StreamAppsSettings
 {
     public MeldStudioSettings Meld { get; set; } = new();

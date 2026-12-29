@@ -152,8 +152,9 @@ public sealed class DesktopSettings
 
     /// <summary>
     /// Linux: the XDG RemoteDesktop portal's restore token for key presses, so the desktop asks for permission only
-    /// once (empty until the user first allows it).
+    /// once (empty until the user first allows it). A secret.
     /// </summary>
+    [Secret]
     public string KeyboardPortalToken { get; set; } = "";
 }
 

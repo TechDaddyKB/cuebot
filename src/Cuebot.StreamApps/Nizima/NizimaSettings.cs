@@ -1,3 +1,4 @@
+using Cuebot.Core.Storage;
 namespace Cuebot.StreamApps;
 
 /// <summary>nizima LIVE connection settings (its Plugin API; the token comes from registering, no password).</summary>
@@ -14,6 +15,7 @@ public sealed class NizimaSettings
     /// <summary>Reconnect (with backoff) when nizima LIVE closes or its plug-in function is off.</summary>
     public bool AutoReconnect { get; set; } = true;
 
-    /// <summary>What nizima LIVE handed out when Cuebot registered; used to reconnect without registering again.</summary>
+    /// <summary>What nizima LIVE handed out when Cuebot registered; used to reconnect without registering again. A secret.</summary>
+    [Secret]
     public string Token { get; set; } = "";
 }

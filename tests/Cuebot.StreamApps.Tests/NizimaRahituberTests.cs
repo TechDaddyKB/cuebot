@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Cuebot.Core;
+using Cuebot.Core.Storage;
 using Cuebot.StreamApps.Nizima;
 using Cuebot.StreamApps.Tests.Support;
 
@@ -69,6 +70,30 @@ public sealed class NizimaServiceTests : IAsyncLifetime
     {
         await _nizima.DisposeAsync();
         _env.Dispose();
+    }
+
+    [Fact]
+    public async Task A_token_saved_as_plain_text_still_signs_in_without_registering_again()
+    {
+        var dir = Directory.CreateTempSubdirectory("cuebot-nizima-").FullName;
+        try
+        {
+            var path = Path.Combine(dir, "streamapps.json");
+            File.WriteAllText(path, """{"nizima":{"token":"tok-old"}}""");
+            using var settings = new JsonFile<StreamAppsSettings>(path, _env.Log);
+            Assert.DoesNotContain("tok-old", File.ReadAllText(path));
+            var server = new FakeServer();
+            await using var nizima = new NizimaService(settings, _env.Bus, _env.Log, server.Create, TestTimings.Fast);
+            await nizima.ConnectAsync();
+            var sent = JsonDocument.Parse(await (await server.NextAsync()).NextSentAsync()).RootElement;
+            Assert.Equal("EstablishConnection", sent.GetProperty("Method").GetString());
+            Assert.Equal("tok-old", sent.GetProperty("Data").GetProperty("Token").GetString());
+        }
+        finally
+        {
+            SecretStore.ResetCache(dir);
+            Directory.Delete(dir, recursive: true);
+        }
     }
 
     [Fact]
