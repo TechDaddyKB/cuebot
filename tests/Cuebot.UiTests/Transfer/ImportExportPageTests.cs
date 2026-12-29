@@ -134,7 +134,7 @@ public sealed class ImportExportPageTests : IAsyncDisposable
         Pump();
         Assert.True(vm.HasPlan);
         Assert.Contains("Shoutout pack", vm.PreviewHeader);
-        Assert.Contains("conflict", vm.ImportStatus);
+        Assert.Contains("you already have", vm.ImportStatus);
         var actions = vm.PreviewGroups.Single(g => g.Title == "Actions");
         Assert.All(actions.Items, i => Assert.True(i.HasConflict));
         ExpandAll(window);

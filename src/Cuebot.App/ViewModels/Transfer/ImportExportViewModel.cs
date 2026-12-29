@@ -303,7 +303,7 @@ public sealed class ImportExportViewModel : PageViewModel
         foreach (var p in plan.Report.Placeholders) ReportPlaceholders.Add($"{p.ActionName}: {p.ItemKind} type {p.OriginalType}");
         foreach (var w in plan.Report.Warnings) ReportWarnings.Add(w);
         var conflicts = plan.Items.Count(i => i.HasConflict);
-        ImportStatus = $"{plan.Items.Count} item(s) ready to import" + (conflicts > 0 ? $", {conflicts} conflict(s): yours stay as they are unless you choose Overwrite" : "")
+        ImportStatus = $"{plan.Items.Count} item(s) ready to import" + (conflicts > 0 ? $", {conflicts} you already have: choose below what happens with them" : "")
                        + (ReportPlaceholders.Count > 0 ? $", {ReportPlaceholders.Count} placeholder(s)" : "")
                        + (Needs.Any(n => n.IsUnresolved) ? ". Look at What it needs before you import" : "") + ".";
     }
