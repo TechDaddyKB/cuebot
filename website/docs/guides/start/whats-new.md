@@ -5,11 +5,12 @@ What changed in each version of Cuebot, newest first. Each line links to the gui
 To get the newest version, see [Updating Cuebot](updating.md). For every place to download Cuebot and the phone app, see
 [Where to get Cuebot](get-cuebot.md).
 
-## Next version
+## 1.2.0
 
-Not out yet: it comes soon. The other guides already describe it.
+Bring your whole setup from another bot, find your way more easily, and use phone apps made for every screen. Everything you made
+keeps working, and nothing was taken out. Update Cuebot, and update the phone app from Google Play or the App Store.
 
-Cuebot is easier to find your way in. Everything you made keeps working, and nothing was taken out.
+- **YouTube viewers are kept longer.** Viewers with points, notes or other saved values used to be erased 30 days after you last saw them. Cuebot now checks them with YouTube about once a month and keeps them for up to 12 months. You can shorten this or switch it off. See [YouTube viewers who stay away](../chat/users-and-groups.md#youtube-viewers-who-stay-away).
 
 - **Bring everything from Streamer.bot.** Choose your Streamer.bot folder, or one of its backup zips. Besides actions, commands and timers, Cuebot now brings what Streamer.bot's export leaves out, like viewers, counters and settings. You see it all first, and a list tells you what is still to do. See [Moving from Streamer.bot](moving-from-streamer-bot.md#bring-everything-across).
 - **Fixed: Streamer.bot commands for YouTube chat** came in for every chat, with a warning. They now listen to the chat they had in Streamer.bot. See [Moving from Streamer.bot](moving-from-streamer-bot.md).

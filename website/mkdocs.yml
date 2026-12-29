@@ -46,7 +46,7 @@ theme:
 extra:
   # The newest release, while the guides describe the version after it: every page then says so at its top. Empty it when that
   # version is released.
-  guides_ahead_of_release: "1.1.1"
+  guides_ahead_of_release: ""
 
 extra_css:
   - stylesheets/extra.css

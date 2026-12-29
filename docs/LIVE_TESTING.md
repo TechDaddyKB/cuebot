@@ -17,13 +17,13 @@ helps find it in the log.
 
 **App and connections**
 
-- [ ] The title bar shows **Cuebot 1.1.1**.
+- [ ] The title bar shows **Cuebot 1.2.0**.
 - [ ] Every platform and service you use shows as connected in the top bar. With more than four, they are small
       badges; hovering one shows its name and status. Nothing covers the search box, title or profile switcher.
 - [ ] Optional: run the automated tests for what you will use on stream (see [Running](#running)), for example
       `tools/run-live-tests.sh Kick`. Leave `CUEBOT_LIVE_STREAM` unset so nothing goes live.
 
-**The new menu** (new in the version after 1.1.1)
+**The new menu** (new in 1.2.0)
 
 - [ ] After the update, with your own settings: every page is still there and **Show everything** is ticked. Untick it:
       each section shows its main pages and **Show … more**. Tick it again.
