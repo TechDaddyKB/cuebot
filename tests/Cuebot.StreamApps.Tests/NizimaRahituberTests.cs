@@ -247,6 +247,24 @@ public sealed class NizimaServiceTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_late_answer_about_the_old_model_does_not_bring_it_back()
+    {
+        await Event("NotifyCurrentModelChanged", """{"ModelId":"2"}""");
+        await _env.WaitForEventAsync(NizimaEvents.ModelChanged);
+        await Event("NotifyModelsChanged", """{"Models":[]}""");
+        await Wait.UntilAsync(() => _nizima.StatusMessage.EndsWith("no model on screen", StringComparison.Ordinal), "status");
+
+        var changes = 0;
+        _nizima.DataChanged += () => Interlocked.Increment(ref changes);
+        await AnswerAsync("GetExpressions", """{"Expressions":[{"Name":"Old","ExpressionPath":"old.exp3.json","Active":true}]}""");
+        await AnswerAsync("GetMotions", """{"Motions":[]}""");
+        await Task.Delay(200);
+        Assert.EndsWith("no model on screen", _nizima.StatusMessage);
+        Assert.Empty(_nizima.Expressions);
+        Assert.Equal(0, changes);
+    }
+
+    [Fact]
     public async Task Steps_give_the_real_reason_when_not_connected()
     {
         await _nizima.DisconnectAsync();

@@ -47,6 +47,7 @@ public sealed class NizimaService : StreamAppConnection
     private readonly JsonFile<StreamAppsSettings> _settings;
     private readonly ConcurrentDictionary<string, TaskCompletionSource<JsonElement>> _pending = new(StringComparer.Ordinal);
     private readonly SemaphoreSlim _refreshGate = new(1, 1);
+    private readonly Lock _modelLists = new();   // a late re-read must not replace a newer one
     private readonly SemaphoreSlim _modelGate = new(1, 1);   // model changes are published in the order they came
     private long _nextId;
     private volatile bool _enabled;
@@ -419,22 +420,25 @@ public sealed class NizimaService : StreamAppConnection
     private async Task RefreshModelAsync(CancellationToken ct)
     {
         var id = _currentModelId;
-        if (id.Length == 0)
+        IReadOnlyList<NizimaClip> expressions = [], motions = [];
+        if (id.Length > 0)
         {
-            _expressions = [];
-            _motions = [];
-        }
-        else
-        {
-            _expressions = Array(await RequestAsync("GetExpressions", new { ModelId = id }, ct).ConfigureAwait(false), "Expressions")
+            expressions = Array(await RequestAsync("GetExpressions", new { ModelId = id }, ct).ConfigureAwait(false), "Expressions")
                 .Select(e => new NizimaClip(e.Str("Name"), e.Str("ExpressionPath"), e.Bool("Active") ?? false)).ToList();
-            _motions = Array(await RequestAsync("GetMotions", new { ModelId = id }, ct).ConfigureAwait(false), "Motions")
+            motions = Array(await RequestAsync("GetMotions", new { ModelId = id }, ct).ConfigureAwait(false), "Motions")
                 .Select(m => new NizimaClip(m.Str("Name"), m.Str("MotionPath"))).ToList();
         }
-        if (IsConnected && _enabled)
-            SetStatus(ConnectionState.Connected,
-                $"Connected to nizima LIVE at {Host}:{Port}: " + (id.Length == 0 ? "no model on screen"
-                    : $"{(CurrentModel?.Name is { Length: > 0 } name ? $"model {name}, " : "")}{_expressions.Count} expressions, {_motions.Count} motions"));
+        lock (_modelLists)
+        {
+            // Another model was selected (or the last one left the screen) meanwhile: its own re-read shows that.
+            if (id != _currentModelId) return;
+            _expressions = expressions;
+            _motions = motions;
+            if (IsConnected && _enabled)
+                SetStatus(ConnectionState.Connected,
+                    $"Connected to nizima LIVE at {Host}:{Port}: " + (id.Length == 0 ? "no model on screen"
+                        : $"{(CurrentModel?.Name is { Length: > 0 } name ? $"model {name}, " : "")}{_expressions.Count} expressions, {_motions.Count} motions"));
+        }
         DataChanged?.Invoke();
     }
 
