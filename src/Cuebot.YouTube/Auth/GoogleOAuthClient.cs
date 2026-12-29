@@ -104,7 +104,10 @@ internal sealed class GoogleOAuthClient(HttpClient http, YouTubeEndpoints endpoi
             : throw Error("Refreshing the YouTube sign-in failed", response, body);
     }
 
-    /// <summary>Revokes a refresh (or access) token; revoking the refresh token ends the whole grant.</summary>
+    /// <summary>
+    /// Revokes a refresh (or access) token. This ends every sign-in of that Google account in the same Google Cloud
+    /// project, whichever client made it (<see cref="Cuebot.Core.Auth.GoogleSignIns"/>).
+    /// </summary>
     public async Task RevokeAsync(string token, CancellationToken ct)
     {
         using var response = await PostFormAsync("revoke", new() { ["token"] = token }, ct).ConfigureAwait(false);

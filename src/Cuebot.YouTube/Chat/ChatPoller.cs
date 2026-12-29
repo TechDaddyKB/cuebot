@@ -65,6 +65,7 @@ internal sealed class ChatPoller(
     private readonly RecentIds _seen = new();
     private string? _pageToken;
     private bool _seeded;
+    private DateTimeOffset? _lastPageAt;
 
     /// <summary>Number of pages fetched (for tests and diagnostics).</summary>
     public int Polls { get; private set; }
@@ -103,7 +104,7 @@ internal sealed class ChatPoller(
             await api.Quota.WaitWhileExhaustedAsync(ct).ConfigureAwait(false);
             var openedAt = time.GetUtcNow();
             // Without a token YouTube starts with recent history; anything published before this connection is history.
-            DateTimeOffset? historyBefore = string.IsNullOrEmpty(_pageToken) ? openedAt : null;
+            var historyBefore = HistoryBefore(openedAt);
             try
             {
                 StreamConnections++;
@@ -140,6 +141,7 @@ internal sealed class ChatPoller(
                     return null;
                 }
                 backoff = timings.NextBackoff(backoff);
+                ForgetRefusedToken(ex);
                 log.Warn("YouTube", $"Live chat stream failed, reconnecting in {backoff.TotalSeconds:0}s: {ex.Message}");
                 reportProblem?.Invoke(ex.Message);
                 await Task.Delay(backoff, time, ct).ConfigureAwait(false);
@@ -155,6 +157,7 @@ internal sealed class ChatPoller(
         {
             await api.Quota.WaitWhileExhaustedAsync(ct).ConfigureAwait(false);
             ChatPage page;
+            var historyBefore = _seeded ? HistoryBefore(time.GetUtcNow()) : null;
             try
             {
                 page = await api.ListChatMessagesAsync(account, context.LiveChatId, _pageToken, ct).ConfigureAwait(false);
@@ -174,13 +177,14 @@ internal sealed class ChatPoller(
             catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
             {
                 backoff = timings.NextBackoff(backoff);
+                ForgetRefusedToken(ex);
                 log.Warn("YouTube", $"Reading live chat failed, retrying in {backoff.TotalSeconds:0}s: {ex.Message}");
                 reportProblem?.Invoke(ex.Message);
                 await Task.Delay(backoff, time, ct).ConfigureAwait(false);
                 continue;
             }
 
-            var ended = Process(page, _seeded);
+            var ended = Process(page, _seeded, historyBefore);
             _seeded = true;
             if (page.NextPageToken.Length > 0) _pageToken = page.NextPageToken;
             if (ended || page.OfflineAt is not null) return ChatEndReason.ChatEnded;
@@ -191,27 +195,42 @@ internal sealed class ChatPoller(
     }
 
     /// <summary>
+    /// Without a page token YouTube starts with recent history: what was published before <paramref name="now"/>, or, when
+    /// chat was already being read and only the token was lost, before the last page that arrived.
+    /// </summary>
+    private DateTimeOffset? HistoryBefore(DateTimeOffset now) => string.IsNullOrEmpty(_pageToken) ? _lastPageAt ?? now : null;
+
+    /// <summary>
+    /// YouTube refused the page token (over gRPC it only says "invalid argument"): asking with it again would fail forever,
+    /// so the next request starts from the newest messages.
+    /// </summary>
+    private void ForgetRefusedToken(Exception error)
+    {
+        if (error is YouTubeApiException { Reason: "pageTokenInvalid" or "invalidArgument" }) _pageToken = null;
+    }
+
+    /// <summary>
     /// Publishes new items; returns true when the chat ended. Items of the seeding page, and items published before
     /// <paramref name="historyBefore"/>, are history: remembered but not published, unless they were published after
-    /// <see cref="ChatContext.LiveSince"/>.
+    /// <see cref="ChatContext.LiveSince"/>. A change to an item seen before (a deletion, more votes, a bigger combo) keeps
+    /// the item's old publish time but is new once chat is being read.
     /// </summary>
     internal bool Process(ChatPage page, bool seeded, DateTimeOffset? historyBefore = null)
     {
+        _lastPageAt = time.GetUtcNow();
         var ended = false;
-        foreach (var item in page.Items)
+        foreach (var item in page.ActivePoll is { } poll ? page.Items.Append(poll) : page.Items)
         {
-            if (!_seen.Add(ChatItemMapper.DedupeKey(item))) continue;
+            var id = item.Str("id");
+            var key = ChatItemMapper.DedupeKey(item);
+            if (!_seen.Add(key)) continue;
+            var changed = key != id && !_seen.Add(id);
             var publishedAt = item.Prop("snippet").Time("publishedAt");
-            var history = !seeded || (historyBefore is { } cutoff && publishedAt is { } published && published < cutoff);
+            var history = !seeded || (historyBefore is { } cutoff && !changed && publishedAt is { } published && published < cutoff);
             if (history && context.LiveSince is { } since && publishedAt is { } at && at >= since) history = false;
             if (history)
             {
-                // History from before Cuebot connected: remember authors and polls, but trigger nothing.
-                var snippet = item.Prop("snippet");
-                if (snippet.Str("type") == "pollEvent")
-                    context.FirstSightOfPoll(snippet.At("pollDetails").Str("id") is { Length: > 0 } id ? id : item.Str("id"));
-                if (item.Prop("authorDetails") is var a && a.Str("channelId").Length > 0)
-                    context.Chatters.Remember(a.Str("channelId"), a.Str("displayName"));
+                ChatItemMapper.Remember(item, context);
                 continue;
             }
             ChatItemResult result;

@@ -4,6 +4,14 @@
              xmlns:vm="using:Cuebot.App.ViewModels.YouTube"
              x:Class="Cuebot.App.Views.YouTube.YouTubeView"
              x:DataType="vm:YouTubeViewModel">
+  <UserControl.Styles>
+    <Style Selector="Button.link">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="0,2" />
+      <Setter Property="Foreground" Value="{DynamicResource CuebotAccent}" />
+    </Style>
+  </UserControl.Styles>
   <DockPanel>
     <c:PageMessages DockPanel.Dock="Top" Margin="24,12,24,0" Error="{Binding Error}" />
     <ScrollViewer Padding="24">
@@ -48,13 +56,17 @@
                 <Button Content="Sign in with the browser" Classes="accent" Command="{Binding BrowserSignInBroadcasterCommand}" IsVisible="{Binding ShowBrowserSignIn}"
                         ToolTip.Tip="Opens Google in your web browser so you can allow Cuebot to use your YouTube channel. Your Google password is never typed into Cuebot." />
                 <Button Content="Sign in with a code" Command="{Binding SignInBroadcasterCommand}" IsVisible="{Binding ShowCodeSignIn}" ToolTip.Tip="Shows a short code. You type it on a Google page, which can be on another device like your phone. Use this if the browser sign-in does not work." />
-                <Button Content="Sign out" Command="{Binding SignOutBroadcasterCommand}" IsVisible="{Binding IsBroadcasterSignedIn}" ToolTip.Tip="Signs your YouTube account out of Cuebot. You have to sign in again to use YouTube." />
+                <Button Content="Sign out" Command="{Binding SignOutBroadcasterCommand}" IsVisible="{Binding IsBroadcasterSignedIn}" ToolTip.Tip="Signs your YouTube account out of Cuebot. You have to sign in again to use YouTube. If this is your last Google sign-in in Cuebot, Google also ends Cuebot on your other computers." />
               </StackPanel>
               <TextBlock Text="{Binding BotAccount, StringFormat='Bot: {0}'}" TextWrapping="Wrap" Margin="0,8,0,0" />
               <StackPanel Orientation="Horizontal" Spacing="8" IsEnabled="{Binding !IsSigningIn}">
                 <Button Content="Sign in bot with the browser" Command="{Binding BrowserSignInBotCommand}" IsVisible="{Binding ShowBrowserSignIn}" ToolTip.Tip="Opens Google in your web browser so the bot account can allow Cuebot. Log in as the bot account, not as yourself." />
                 <Button Content="Sign in bot with a code" Command="{Binding SignInBotCommand}" IsVisible="{Binding ShowCodeSignIn}" ToolTip.Tip="Shows a short code to type on a Google page while logged in as the bot account." />
-                <Button Content="Sign out bot" Command="{Binding SignOutBotCommand}" IsVisible="{Binding IsBotSignedIn}" ToolTip.Tip="Signs the bot account out of Cuebot." />
+                <Button Content="Sign out bot" Command="{Binding SignOutBotCommand}" IsVisible="{Binding IsBotSignedIn}" ToolTip.Tip="Signs the bot account out of Cuebot. If this is your last Google sign-in in Cuebot, Google also ends Cuebot on your other computers." />
+              </StackPanel>
+              <StackPanel Spacing="4" IsVisible="{Binding SignOutNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                <TextBlock x:Name="SignOutNote" Text="{Binding SignOutNote}" TextWrapping="Wrap" />
+                <Button Classes="link" Content="Open my Google connections" Command="{Binding OpenGoogleConnectionsCommand}" ToolTip.Tip="Opens the Google page that lists the apps with access to your account." />
               </StackPanel>
               <TextBlock Classes="muted" TextWrapping="Wrap"
                          Text="When Google asks, pick the channel you stream on (a brand account if you have one). The bot is a second Google account that can write in your chat. Moderation and title changes always use your own (broadcaster) account." />

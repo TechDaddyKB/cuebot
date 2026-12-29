@@ -119,7 +119,8 @@ The tab **Log** shows every blocked message with the reason. Tick **Show message
 timeout or ban where the platform can do that, and takes the strike away. A deleted message cannot come back.
 
 The log keeps at most 500 lines. Lines are deleted after 14 days. You can choose 1 to 30.
-Undo skips a timeout or ban that has already ended or been replaced.
+Undo skips a timeout or ban that has already ended or been replaced. YouTube cannot end a timeout early, so there Undo only
+takes the strike away.
 
 ## What works where
 
@@ -129,7 +130,7 @@ Undo skips a timeout or ban that has already ended or been replaced.
 | Delete | Yes, under 6 hours old | Yes, while live | Yes | No |
 | Time out | 1 second to 14 days | Up to 24 hours, while live | 1 minute to 7 days | No |
 | Ban | Yes | Yes, while live | Yes | No |
-| Undo a timeout or ban | Yes | Yes, while live | Yes | No |
+| Undo a timeout or ban | Yes | Only a ban, while live | Yes | No |
 | Account age, followers | Yes | No, everybody passes | No, everybody passes | No, everybody passes |
 | Watch time | If Cuebot counts it | If Cuebot counts it | If Cuebot counts it | If Cuebot counts it |
 

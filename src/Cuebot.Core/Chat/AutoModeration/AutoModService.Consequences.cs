@@ -384,7 +384,10 @@ public sealed partial class AutoModService
             {
                 var moderation = _parts.Moderation?.Invoke();
                 if (moderation?.Log is not { } log) return "Could not check the moderation log.";
-                if (row.UserId.Length > 0 && log.FindInForce(row.Platform, row.UserId)?.Id == row.ModLogId)
+                var current = row.UserId.Length > 0 ? log.FindInForce(row.Platform, row.UserId) : null;
+                if (current?.Id != row.ModLogId) parts.Add("The original timeout or ban is no longer current.");
+                else if (!moderation.CanLift(current)) parts.Add(moderation.Capability(row.Platform, ModerationAction.Unban).WhyTimeoutsStay!);
+                else
                 {
                     var result = await moderation.ExecuteAsync(new ModerationCommand(row.Platform, ModerationAction.Unban)
                     {
@@ -394,20 +397,19 @@ public sealed partial class AutoModService
                     lifted = true;
                     parts.Add(result.Message + ".");
                 }
-                else parts.Add("The original timeout or ban is no longer current.");
             }
             lock (_gate)
             {
                 var key = KeyOf(row.Who);
                 if (lifted && _out.TryGetValue(key, out var held) && held.Row == row.Id) _out.Remove(key);
-                ChangeRow(row.Id, current =>
+                ChangeRow(row.Id, changed =>
                 {
-                    if (current.Strikes > 0 && !current.StrikeRemoved && _strikes.TryGetValue(key, out var strikes) && IsLive(strikes, _time.GetUtcNow()))
+                    if (changed.Strikes > 0 && !changed.StrikeRemoved && _strikes.TryGetValue(key, out var strikes) && IsLive(strikes, _time.GetUtcNow()))
                     {
                         if (--strikes.Count == 0) _strikes.Remove(key);
                         parts.Add("Took the strike away.");
                     }
-                    return current with { Undone = true };
+                    return changed with { Undone = true };
                 });
             }
         }

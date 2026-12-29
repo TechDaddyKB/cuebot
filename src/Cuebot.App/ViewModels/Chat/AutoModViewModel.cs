@@ -245,7 +245,7 @@ public sealed partial class AutoModViewModel : PageViewModel
     [
         new("Twitch", "Deletes messages, times out (1 second to 14 days) and bans. Undo lifts a timeout or ban. Cuebot can see how old an account is and who follows you.",
             "deleting messages older than 6 hours, or messages from the other channels in a shared chat. Cuebot only ignores those."),
-        new("YouTube", "Deletes messages, times out (up to 24 hours) and bans, while you are live. Undo lifts a timeout or ban, also only while you are live.",
+        new("YouTube", "Deletes messages, times out (up to 24 hours) and bans, while you are live. Undo lifts a ban, also only while you are live. A timeout ends by itself: Undo then only takes the strike away.",
             "seeing how old an account is or who follows you. Those checks let everybody pass."),
         new("Kick", "Deletes messages, times out (1 minute to 7 days) and bans. Undo lifts a timeout or ban.",
             "seeing how old an account is or who follows you. Those checks let everybody pass."),

@@ -152,8 +152,8 @@ Click **Ban ticked accounts** (or **Time out ticked accounts**). Then each platf
 
 ### Undo
 
-The whole thing is one **incident**. **Undo** lifts every ban and timeout of it that worked (YouTube included, using the
-ban id Cuebot kept). You find it:
+The whole thing is one **incident**. **Undo** lifts every ban and timeout of it that worked (YouTube bans included, using
+the ban id Cuebot kept). You find it:
 
 - in the window, as **Undo incident**;
 - on the chat page, as **Undo**, for 24 hours;
@@ -165,6 +165,7 @@ What Undo cannot do:
 
 - Deleted messages cannot be brought back, on any platform.
 - Twitch warnings cannot be withdrawn.
+- YouTube timeouts cannot be ended early. They end by themselves.
 - Bans done by hand must be lifted by hand.
 
 Undoing is logged too, and costs YouTube quota.

@@ -435,7 +435,7 @@ public sealed class YouTubeServiceTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Signing_out_the_bot_revokes_its_refresh_token_and_keeps_the_broadcaster()
+    public async Task Signing_out_the_bot_does_not_revoke_because_google_would_end_the_broadcaster_too()
     {
         _settings.Value.Bot.AccessToken = "BOT-AT";
         _settings.Value.Bot.RefreshToken = "BOT-RT";
@@ -444,8 +444,61 @@ public sealed class YouTubeServiceTests : IAsyncLifetime
 
         Assert.False(_service.IsBotSignedIn);
         Assert.True(_service.IsBroadcasterSignedIn);
-        Assert.Equal("BOT-RT", _http.To("/revoke").Single().Form("token"));
+        Assert.Empty(_http.To("/revoke"));
+        Assert.Contains("still listed in your Google account", _service.SignOutNote);
+        Assert.Contains("https://myaccount.google.com/connections", _service.SignOutNote);
     }
+
+    [Fact]
+    public async Task Signing_out_the_last_google_sign_in_revokes_it()
+    {
+        await _service.SignOutAsync(YouTubeAccountKind.Broadcaster);
+
+        Assert.Equal("OWNER-RT", _http.To("/revoke").Single().Form("token"));
+        Assert.Equal("", _service.SignOutNote);
+    }
+
+    [Theory]
+    [InlineData("app.json", """{"backups":{"googleDrive":{"refreshToken":"cuebot-secret:9"}}}""")]
+    [InlineData("profiles/other/youtube.json", """{"broadcaster":{"refreshToken":"cuebot-secret:9"}}""")]
+    public async Task Signing_out_does_not_revoke_while_google_drive_or_another_profile_is_signed_in(string file, string json)
+    {
+        var path = Path.Combine(_dataDir, file);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        await File.WriteAllTextAsync(path, json);
+
+        await _service.SignOutAsync(YouTubeAccountKind.Broadcaster);
+
+        Assert.False(_service.IsBroadcasterSignedIn);
+        Assert.Empty(_http.To("/revoke"));
+        Assert.NotEqual("", _service.SignOutNote);
+    }
+
+    [Fact]
+    public async Task Timeouts_are_at_most_24_hours_and_are_never_lifted()
+    {
+        await ConnectLiveAsync();
+        await _service.TimeoutUserAsync(Alice, 100_000);
+
+        var bans = _http.To("/liveChat/bans");
+        Assert.Equal(86_400, bans.Single().Json.GetProperty("snippet").GetProperty("banDurationSeconds").GetInt32());
+        Assert.Contains(_log.Recent(), l => l.Message.Contains("up to 24 hours", StringComparison.Ordinal));
+        var refused = await Assert.ThrowsAsync<InvalidOperationException>(() => _service.UnbanUserAsync(Alice));
+        Assert.Contains("cannot end a timeout early", refused.Message);
+
+        var moderator = new YouTubeChatModerator(_service);
+        Assert.Equal(TimeSpan.FromHours(24), moderator.Capability(Cuebot.Core.Chat.Moderation.ModerationAction.Timeout).MaxDuration);
+        var timeout = await moderator.ExecuteAsync(new Cuebot.Core.Chat.Moderation.ModerationRequest(Cuebot.Core.Chat.Moderation.ModerationAction.Timeout)
+        {
+            UserId = Alice, Duration = TimeSpan.FromDays(3),
+        });
+        Assert.Equal((true, TimeSpan.FromHours(24), null), (timeout.Ok, timeout.AppliedDuration!.Value, timeout.PlatformRef));
+        Assert.DoesNotContain(_http.To("/liveChat/bans"), r => r.Method == HttpMethod.Delete);
+    }
+
+    [Fact]
+    public void Lifting_a_timeout_is_ruled_out_even_while_not_connected() =>
+        Assert.NotNull(new YouTubeChatModerator(_service).Capability(Cuebot.Core.Chat.Moderation.ModerationAction.Unban).WhyTimeoutsStay);
 
     [Fact]
     public async Task Expired_tokens_refresh_before_connecting()

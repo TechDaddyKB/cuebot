@@ -140,6 +140,23 @@ public sealed class ChatStreamTests
         Assert.Equal(ChatEndReason.ChatEnded, await reader2.RunAsync(_done.Token));
     }
 
+    [Fact]
+    public async Task A_streamed_message_is_reported_deleted_once_and_a_refused_token_is_dropped()
+    {
+        const string Tombstone = """{"id":"m1","snippet":{"type":"tombstone","liveChatId":"chat1","authorChannelId":"x","publishedAt":"2026-03-10T17:00:00Z"}}""";
+        var stream = new FakeChatStream();
+        stream.Connect(StreamPage("t1"), StreamPage("t2", Text("m1", "one")));
+        stream.Fail(new YouTubeApiException("bad", 400, "invalidArgument"));
+        stream.Connect(StreamPage("t3", Tombstone, Tombstone.Replace("m1", "never-seen", StringComparison.Ordinal)));
+        stream.Connect(StreamPage("t4", Tombstone));
+        using var api = Create(stream, out var reader);
+
+        await reader.RunAsync(_done.Token);
+
+        Assert.Equal([null, "t2", null, "t3", "t4"], stream.Tokens);
+        Assert.Equal("m1", Assert.Single(_published, e => e.Type == YouTubeEventTypes.MessageDeleted).Args["messageId"]);
+    }
+
     // ------------------------------------------------------------------ protobuf to REST JSON
 
     private static LiveChatMessage Message(string id, LiveChatMessageSnippet.Types.TypeWrapper.Types.Type type) => new()
@@ -238,6 +255,10 @@ public sealed class ChatStreamTests
         Assert.Equal("next", page.NextPageToken);
         Assert.Equal(new DateTimeOffset(2026, 3, 10, 19, 0, 0, TimeSpan.Zero), page.OfflineAt);
         Assert.Single(page.Items);
+        Assert.Null(page.ActivePoll);
+
+        response.ActivePollItem = Message("p1", LiveChatMessageSnippet.Types.TypeWrapper.Types.Type.PollEvent);
+        Assert.Equal("pollEvent", ChatStreamPages.ToPage(response).ActivePoll!.Value.GetProperty("snippet").GetProperty("type").GetString());
     }
 
     // ------------------------------------------------------------------ gRPC transport

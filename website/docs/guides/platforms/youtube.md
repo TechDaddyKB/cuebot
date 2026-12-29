@@ -33,6 +33,13 @@ and alerts. If YouTube briefly stops the chat during a stream, Cuebot starts rea
 [Broadcaster account and bot account](index.md#broadcaster-account-and-bot-account)). The bot can only write in chat:
 moderation and title changes always use your own (broadcaster) account. **Sign out bot** removes it.
 
+**Signing out:** Google can only end all of Cuebot's sign-ins of one Google account together. So while Cuebot has another
+Google sign-in (YouTube, the bot, [Google Drive](../help/google-drive-backups.md) or another
+[profile](profiles.md)), **Sign out** only forgets this one on your computer. Cuebot then stays listed in your Google
+account; the page tells you, and **Open my Google connections** opens the
+[Google page](https://myaccount.google.com/connections) where you can remove it. Removing it there can also sign out the
+others. When you sign out the last one, Cuebot ends its access at Google too, also for Cuebot on your other computers.
+
 **Check it:** open **Send a test message**, type a **Message to the live chat** and click **Send**. It needs a live
 stream, and real viewers see it.
 

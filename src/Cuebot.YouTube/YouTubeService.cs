@@ -22,7 +22,15 @@ public sealed class YouTubeService : IConnectable, IAsyncDisposable, Cuebot.Core
 {
     private const int QuotaSaveStep = 25;
 
+    /// <summary>The longest timeout YouTube accepts (liveChatBans <c>banDurationSeconds</c>): 24 hours.</summary>
+    public const int MaxTimeoutSeconds = 86_400;
+
+    internal const string TimeoutsEndThemselves = "YouTube cannot end a timeout early. It ends by itself when its time is up.";
+
     private readonly JsonFile<YouTubeSettings> _settings;
+
+    /// <summary>The folder every profile shares, where other Google sign-ins are looked for (<see cref="GoogleSignIns"/>).</summary>
+    private readonly string _dataFolder;
     private readonly YouTubeApps _apps;
     private readonly EventBus _bus;
     private readonly AppLog _log;
@@ -47,16 +55,17 @@ public sealed class YouTubeService : IConnectable, IAsyncDisposable, Cuebot.Core
     private int _lastSavedQuota;
     private string? _activePollMessageId;
 
-    public YouTubeService(JsonFile<YouTubeSettings> settings, HttpClient http, EventBus bus, AppLog log)
+    public YouTubeService(JsonFile<YouTubeSettings> settings, HttpClient http, EventBus bus, AppLog log, string? dataFolder = null)
         : this(settings, http, bus, log, YouTubeEndpoints.Production, TimeProvider.System, YouTubeTimings.Default,
-            chatStream: quota => new GrpcChatStream(quota))
+            chatStream: quota => new GrpcChatStream(quota), dataFolder: dataFolder)
     {
     }
 
     internal YouTubeService(JsonFile<YouTubeSettings> settings, HttpClient http, EventBus bus, AppLog log,
         YouTubeEndpoints endpoints, TimeProvider time, YouTubeTimings timings, AppCredentials? builtInBrowserApp = null,
-        AppCredentials? builtInDeviceApp = null, Func<QuotaTracker, IChatStream>? chatStream = null)
+        AppCredentials? builtInDeviceApp = null, Func<QuotaTracker, IChatStream>? chatStream = null, string? dataFolder = null)
     {
+        _dataFolder = dataFolder ?? Path.GetDirectoryName(Path.GetFullPath(settings.FilePath))!;
         _apps = new YouTubeApps(builtInBrowserApp ?? YouTubeApps.BuiltIn.Browser, builtInDeviceApp ?? YouTubeApps.BuiltIn.Device);
         _settings = settings;
         _bus = bus;
@@ -200,13 +209,23 @@ public sealed class YouTubeService : IConnectable, IAsyncDisposable, Cuebot.Core
         await FinishSignInAsync(account, tokens, YouTubeApps.Marker(app, device: false), ct).ConfigureAwait(false);
     }
 
-    /// <summary>Forgets an account's tokens (revoking them at Google in the background). Signing out the broadcaster disconnects.</summary>
+    /// <summary>Set by a sign-out that left Cuebot's access at Google in place: what that means and where to remove it. Else empty.</summary>
+    public string SignOutNote { get; private set; } = "";
+
+    /// <summary>
+    /// Forgets an account's tokens, and revokes them at Google only when this was Cuebot's last Google sign-in: Google would
+    /// end the others too (<see cref="GoogleSignIns"/>). Signing out the broadcaster disconnects.
+    /// </summary>
     public async Task SignOutAsync(YouTubeAccountKind account)
     {
         var tokens = Tokens(account);
         var refresh = tokens.Account.RefreshToken;
         var access = tokens.Account.AccessToken;
+        var token = refresh.Length > 0 ? refresh : access;
         tokens.Account.Clear();
+        var keep = token.Length > 0
+            && (IsBroadcasterSignedIn || IsBotSignedIn || GoogleSignIns.AnyStored(_dataFolder, except: _settings.FilePath));
+        SignOutNote = keep ? GoogleSignIns.AccessKept : "";
         SaveSettings();
         _log.Info("YouTube", $"Signed out the {Label(account)} account");
         if (account == YouTubeAccountKind.Broadcaster)
@@ -218,8 +237,12 @@ public sealed class YouTubeService : IConnectable, IAsyncDisposable, Cuebot.Core
         {
             StatusChanged?.Invoke();
         }
-        var token = refresh.Length > 0 ? refresh : access;
         if (token.Length == 0) return;
+        if (keep)
+        {
+            _log.Info("YouTube", "Cuebot's access stays listed at Google, because another Google sign-in may need it");
+            return;
+        }
         try
         {
             await _oauth.RevokeAsync(token, CancellationToken.None).ConfigureAwait(false);
@@ -235,6 +258,7 @@ public sealed class YouTubeService : IConnectable, IAsyncDisposable, Cuebot.Core
         var target = Tokens(account);
         target.Store(tokens);
         target.Account.SignedInWith = signedInWith;
+        SignOutNote = "";
         var channel = await _api.GetMyChannelAsync(target, ct).ConfigureAwait(false)
             ?? throw new YouTubeApiException("This Google account has no YouTube channel. Create one, or pick the right (brand) account when signing in.", 0, "noChannel");
         var a = target.Account;
@@ -370,26 +394,32 @@ public sealed class YouTubeService : IConnectable, IAsyncDisposable, Cuebot.Core
     /// <summary>Permanently bans a user (channel id, @handle or a recent chatter's display name) from the chat.</summary>
     public Task BanUserAsync(string user, string? broadcastId = null, CancellationToken ct = default) => BanAsync(user, null, broadcastId, ct);
 
-    /// <summary>Times a user out for <paramref name="seconds"/>.</summary>
+    /// <summary>Times a user out for <paramref name="seconds"/> (at most <see cref="MaxTimeoutSeconds"/>).</summary>
     public Task TimeoutUserAsync(string user, int seconds, string? broadcastId = null, CancellationToken ct = default) =>
-        BanAsync(user, Math.Max(1, seconds), broadcastId, ct);
+        BanAsync(user, seconds, broadcastId, ct);
 
     /// <summary>
     /// Bans (<paramref name="seconds"/> null) or times out a user in the chat <paramref name="liveChatId"/> (the chat their
     /// message came from; the latest broadcast's when null). Returns YouTube's ban id, which the mod log keeps: it is the
-    /// only way to lift the ban later.
+    /// only way to lift the ban later. Empty for a timeout, which YouTube cannot lift.
     /// </summary>
-    public async Task<string> BanInChatAsync(string user, int? seconds, string? liveChatId, CancellationToken ct = default)
+    public Task<string> BanInChatAsync(string user, int? seconds, string? liveChatId, CancellationToken ct = default) =>
+        PlaceBanAsync(RequireChat(liveChatId), user, seconds, ct);
+
+    private async Task<string> PlaceBanAsync(YouTubeBroadcast broadcast, string user, int? seconds, CancellationToken ct)
     {
-        var chat = RequireChat(liveChatId).LiveChatId;
+        if (seconds > MaxTimeoutSeconds)
+            _log.Warn("YouTube", "YouTube allows timeouts of up to 24 hours (86400 seconds), so this one is 24 hours.");
+        int? duration = seconds is { } s ? Math.Clamp(s, 1, MaxTimeoutSeconds) : null;
         var (channelId, _) = await ResolveUserAsync(user, ct).ConfigureAwait(false);
-        var banId = await _api.BanAsync(_broadcaster, chat, channelId, seconds is { } s ? Math.Max(1, s) : null, ct).ConfigureAwait(false);
+        var banId = await _api.BanAsync(_broadcaster, broadcast.LiveChatId, channelId, duration, ct).ConfigureAwait(false);
+        if (duration is not null) return "";
         if (banId.Length > 0) lock (_banIds) _banIds[channelId] = banId;
         return banId;
     }
 
     /// <summary>
-    /// Lifts a ban or timeout by YouTube's ban id (from the mod log), or, without one, one Cuebot placed during this
+    /// Lifts a permanent ban by YouTube's ban id (from the mod log), or, without one, one Cuebot placed during this
     /// session.
     /// </summary>
     public async Task UnbanAsync(string user, string? banId, CancellationToken ct = default)
@@ -414,7 +444,10 @@ public sealed class YouTubeService : IConnectable, IAsyncDisposable, Cuebot.Core
     /// </summary>
     public int ModerationQuotaReserve => Math.Max(0, Settings.ModerationQuotaReserve);
 
-    /// <summary>Lifts a ban or timeout that Cuebot placed during this session (YouTube needs the ban's id to lift it).</summary>
+    /// <summary>
+    /// Lifts a permanent ban that Cuebot placed during this session (YouTube needs the ban's id to lift it). YouTube cannot
+    /// lift a timeout, so that is refused without a call.
+    /// </summary>
     public async Task UnbanUserAsync(string user, CancellationToken ct = default)
     {
         RequireConnected();
@@ -422,7 +455,7 @@ public sealed class YouTubeService : IConnectable, IAsyncDisposable, Cuebot.Core
         string? banId;
         lock (_banIds) banId = _banIds.GetValueOrDefault(channelId);
         if (banId is null)
-            throw new InvalidOperationException("Cuebot can only lift bans it placed itself during this session; use YouTube Studio for others.");
+            throw new InvalidOperationException($"Cuebot can only lift bans it placed itself during this session; use YouTube Studio for others. {TimeoutsEndThemselves}");
         await _api.UnbanAsync(_broadcaster, banId, ct).ConfigureAwait(false);
         lock (_banIds) _banIds.Remove(channelId);
     }
@@ -539,13 +572,8 @@ public sealed class YouTubeService : IConnectable, IAsyncDisposable, Cuebot.Core
 
     // ---------------------------------------------------------------- helpers
 
-    private async Task BanAsync(string user, int? seconds, string? broadcastId, CancellationToken ct)
-    {
-        var chat = RequireBroadcast(broadcastId).LiveChatId;
-        var (channelId, _) = await ResolveUserAsync(user, ct).ConfigureAwait(false);
-        var banId = await _api.BanAsync(_broadcaster, chat, channelId, seconds, ct).ConfigureAwait(false);
-        if (banId.Length > 0) lock (_banIds) _banIds[channelId] = banId;
-    }
+    private Task BanAsync(string user, int? seconds, string? broadcastId, CancellationToken ct) =>
+        PlaceBanAsync(RequireBroadcast(broadcastId), user, seconds, ct);
 
     /// <summary>The broadcast with this live chat, or the latest one when no chat is given.</summary>
     private YouTubeBroadcast RequireChat(string? liveChatId)

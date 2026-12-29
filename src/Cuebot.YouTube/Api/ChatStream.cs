@@ -136,11 +136,12 @@ internal static class ChatStreamPages
 
     public static ChatPage ToPage(LiveChatMessageListResponse response) =>
         new(response.Items.Select(ToJson).ToArray(), response.NextPageToken,
-            TimeSpan.Zero, DateTimeOffset.TryParse(response.OfflineAt, out var offline) ? offline : null);
+            TimeSpan.Zero, DateTimeOffset.TryParse(response.OfflineAt, out var offline) ? offline : null,
+            response.ActivePollItem is { } poll ? ToJson(poll) : null);
 
     /// <summary>
     /// Protobuf JSON names fields like the REST API but writes enums as their proto names (TEXT_MESSAGE_EVENT); those
-    /// become the REST spellings (textMessageEvent). A poll's status also moves to where the REST API keeps it.
+    /// become the REST spellings (textMessageEvent).
     /// </summary>
     internal static JsonElement ToJson(LiveChatMessage message)
     {
@@ -149,11 +150,7 @@ internal static class ChatStreamPages
         {
             Rename(snippet, "type");
             if (snippet["userBannedDetails"] is JsonObject banned) Rename(banned, "banType");
-            if (snippet["pollDetails"] is JsonObject poll)
-            {
-                Rename(poll, "status");
-                if (poll["status"] is { } status && poll["metadata"] is JsonObject metadata) metadata["status"] = status.DeepClone();
-            }
+            if (snippet["pollDetails"] is JsonObject poll) Rename(poll, "status");
         }
         return JsonElementExtensions.Parse(item.ToJsonString());
     }

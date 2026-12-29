@@ -22,7 +22,7 @@ Click a message. The **Chatter** tab on the right shows who wrote it and what yo
 | **Delete message** | Removes this one message for everyone. |
 | **Timeout 1 min**, **Timeout 10 min** | Stops the person chatting for that long. |
 | **Ban…** | Stops the person chatting for good. Click once: it turns into **Confirm ban**. Click again to do it. |
-| **Unban** | Lifts a ban or a timeout. |
+| **Unban** | Lifts a ban or a timeout. On YouTube only a ban: a timeout ends by itself. |
 | **Warn** | Warns the person. |
 | **Reason (optional)** | Why you did it. It goes in the mod log. Twitch and Kick also show it to their moderators (Twitch up to 500 characters, Kick up to 100). |
 
@@ -187,7 +187,8 @@ leave for reading chat** is left (2,000 at first; to change it, open the **Polli
 page). For more quota, use your own Google project: open the **Your own Google Cloud project** card there.
 
 YouTube can only lift a ban when it knows the ban's id. Cuebot keeps that id in the mod log. So **Unban** works for
-bans you made from Cuebot, even after a restart. Lift other bans in YouTube Studio.
+bans you made from Cuebot, even after a restart. Lift other bans in YouTube Studio. YouTube cannot end a timeout early: it ends by itself, after at
+most 24 hours.
 
 ## Rumble
 

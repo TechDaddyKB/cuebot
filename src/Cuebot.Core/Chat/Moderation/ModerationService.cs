@@ -405,14 +405,16 @@ public sealed partial class ModerationService : IDisposable
         }
 
         reason = ReasonFor(platform, actor, reason, capability);
-        if (capability.QuotaCost > 0 && QuotaFor(platform)?.Refuse(capability.QuotaCost) is { } noQuota)
-            return Skip(command, actor, reason, capability, noQuota);
-
         ModLogEntry? undoes = null;
         if (command.Action is ModerationAction.Unban && command.UndoesRowId is { } undoesId)
             undoes = Log?.Get(undoesId);
         else if (command.Action is ModerationAction.Unban or ModerationAction.ApproveUnbanRequest && command.TargetUserId.Length > 0)
             undoes = Log?.FindInForce(platform, command.TargetUserId);
+
+        if (command.Action is ModerationAction.Unban && undoes?.Action == "timeout" && capability.WhyTimeoutsStay is { } stays)
+            return Skip(command, actor, reason, capability, stays);
+        if (capability.QuotaCost > 0 && QuotaFor(platform)?.Refuse(capability.QuotaCost) is { } noQuota)
+            return Skip(command, actor, reason, capability, noQuota);
 
         var requested = command.Action == ModerationAction.Timeout ? command.Duration ?? TimeSpan.FromMinutes(10) : (TimeSpan?)null;
         var request = new ModerationRequest(command.Action)

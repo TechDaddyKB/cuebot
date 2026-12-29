@@ -21,6 +21,7 @@ internal sealed class FakeModerator(string platform) : IChatModerator, IChatSend
     public ChatModerationActions Available { get; set; } = ChatModerationActions.DeleteMessage | ChatModerationActions.Timeout | ChatModerationActions.Ban;
     public int DeleteCost { get; init; }
     public int TimeoutCost { get; init; }
+    public string? WhyTimeoutsStay { get; init; }
     public Func<ModerationRequest, CancellationToken, Task<ModerationOutcome>>? Answer { get; set; }
     public ModerationRequest[] Requests { get { lock (_requests) return [.. _requests]; } }
     public string[] Sent { get { lock (_sent) return [.. _sent]; } }
@@ -39,7 +40,7 @@ internal sealed class FakeModerator(string platform) : IChatModerator, IChatSend
 
     public ModerationCapability Capability(ModerationAction action) => action switch
     {
-        ModerationAction.Unban => ModerationCapability.Works(action) with { QuotaCost = TimeoutCost },
+        ModerationAction.Unban => ModerationCapability.Works(action) with { QuotaCost = TimeoutCost, WhyTimeoutsStay = WhyTimeoutsStay },
         ModerationAction.Warn => new(action, ModerationToolState.Closest) { QuotaCost = DeleteCost },
         ModerationAction.Delete => ModerationCapability.FromLegacy(action, Available) with { QuotaCost = DeleteCost },
         _ => ModerationCapability.FromLegacy(action, Available) with { QuotaCost = TimeoutCost },
@@ -131,7 +132,7 @@ internal sealed class AutoModHarness : IDisposable, IProtectedAccounts
     public ViewerStatusCache Status { get; }
     public FakeAges Ages { get; } = new();
     public FakeModerator Twitch { get; } = new("Twitch");
-    public FakeModerator YouTube { get; } = new("YouTube") { DeleteCost = 20, TimeoutCost = 200 };
+    public FakeModerator YouTube { get; } = new("YouTube") { DeleteCost = 20, TimeoutCost = 200, WhyTimeoutsStay = "It ends by itself." };
     public FakeModerator Kick { get; } = new("Kick");
     public FakeModerator Rumble { get; } = new("Rumble") { Available = ChatModerationActions.None };
     public AutoModService Mod { get; private set; }

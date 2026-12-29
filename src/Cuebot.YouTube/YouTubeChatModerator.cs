@@ -8,7 +8,7 @@ namespace Cuebot.YouTube;
 /// <summary>
 /// Moderation for the combined chat, as the broadcaster (liveChatMessages / liveChatBans). Deleting needs a connection;
 /// timeouts and bans also need a live broadcast and go to the chat the message came from. Unbanning needs YouTube's ban
-/// id, which only the mod log (or this session) has. Warnings are a chat message to the viewer; slow mode,
+/// id, which only the mod log (or this session) has; timeouts cannot be lifted. Warnings are a chat message to the viewer; slow mode,
 /// members-only chat and pins are on YouTube Studio; there is no clear, followers-only or emote-only mode.
 /// </summary>
 internal sealed class YouTubeChatModerator(YouTubeService youtube) : IChatModerator
@@ -39,7 +39,12 @@ internal sealed class YouTubeChatModerator(YouTubeService youtube) : IChatModera
         ? $"https://studio.youtube.com/video/{Uri.EscapeDataString(live.Id)}/livestreaming"
         : "https://studio.youtube.com/";
 
-    public ModerationCapability Capability(ModerationAction action)
+    /// <summary>Lifting a timeout is ruled out at any time, also while YouTube is not connected.</summary>
+    public ModerationCapability Capability(ModerationAction action) => action == ModerationAction.Unban
+        ? Describe(action) with { WhyTimeoutsStay = YouTubeService.TimeoutsEndThemselves }
+        : Describe(action);
+
+    private ModerationCapability Describe(ModerationAction action)
     {
         switch (action)
         {
@@ -67,6 +72,7 @@ internal sealed class YouTubeChatModerator(YouTubeService youtube) : IChatModera
             {
                 QuotaCost = QuotaCosts.LiveChatBansInsert,
                 MinDuration = TimeSpan.FromSeconds(1),
+                MaxDuration = TimeSpan.FromSeconds(YouTubeService.MaxTimeoutSeconds),
                 Note = "YouTube keeps no reason; Cuebot's mod log does.",
             },
             ModerationAction.Ban => ModerationCapability.Works(action) with
@@ -78,7 +84,7 @@ internal sealed class YouTubeChatModerator(YouTubeService youtube) : IChatModera
             {
                 QuotaCost = QuotaCosts.LiveChatBansDelete,
                 WebsiteUrl = StudioUrl,
-                Note = "Works for bans Cuebot made (it keeps YouTube's ban id); others are lifted in YouTube Studio.",
+                Note = "Works for bans Cuebot made (it keeps YouTube's ban id); others are lifted in YouTube Studio. " + YouTubeService.TimeoutsEndThemselves,
             },
             ModerationAction.Warn => new ModerationCapability(action, ModerationToolState.Closest)
             {
@@ -114,7 +120,7 @@ internal sealed class YouTubeChatModerator(YouTubeService youtube) : IChatModera
                 }
                 catch (InvalidOperationException) when (string.IsNullOrEmpty(r.PlatformRef))
                 {
-                    return ModerationOutcome.Failed("Cuebot has no record of this ban, so YouTube cannot lift it from here. Lift it in YouTube Studio.");
+                    return ModerationOutcome.Failed("Cuebot has no record of this ban, so YouTube cannot lift it from here. Lift it in YouTube Studio. " + YouTubeService.TimeoutsEndThemselves);
                 }
                 return ModerationOutcome.Done();
             case ModerationAction.Warn:

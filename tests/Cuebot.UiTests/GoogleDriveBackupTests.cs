@@ -339,6 +339,32 @@ public sealed class GoogleDriveBackupTests : IDisposable
         Assert.Contains("Sign in", _service.Error);
     }
 
+    [Theory]
+    [InlineData("streamer")]
+    [InlineData("bot")]
+    [InlineData("other profile")]
+    public async Task Sign_out_does_not_revoke_while_youtube_is_signed_in(string who)
+    {
+        // This profile's sign-in is only in memory yet; another profile's is in its file.
+        using var file = new Cuebot.Core.Storage.JsonFile<Cuebot.YouTube.YouTubeSettings>(Path.Combine(_root, "mine", "youtube.json"), new AppLog());
+        if (who == "streamer") file.Value.Broadcaster.RefreshToken = "yt";
+        if (who == "bot") file.Value.Bot.RefreshToken = "yt";
+        if (who == "other profile")
+        {
+            var other = Directory.CreateDirectory(Path.Combine(_root, "profiles", "other")).FullName;
+            await File.WriteAllTextAsync(Path.Combine(other, "youtube.json"), """{"broadcaster":{"refreshToken":"cuebot-secret:1"}}""", Ct);
+        }
+        SignedIn();
+        using var service = new GoogleDriveBackups(_store, _backups,
+            new GoogleDriveClient(new HttpClient(_drive), FakeGoogleDrive.Endpoints, _time), new AppLog(), AppCredentials.None, file);
+
+        await service.SignOutAsync();
+
+        Assert.False(service.IsSignedIn);
+        Assert.False(_drive.Revoked);
+        Assert.Contains("still listed in your Google account", service.Status);
+    }
+
     [Fact]
     public void Restoring_the_oldest_backup_at_the_keep_limit_does_not_prune_it_first()
     {

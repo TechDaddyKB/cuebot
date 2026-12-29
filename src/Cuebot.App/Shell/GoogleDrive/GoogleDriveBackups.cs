@@ -1,5 +1,7 @@
 using Cuebot.Core.Auth;
 using Cuebot.Core.Logging;
+using Cuebot.Core.Storage;
+using Cuebot.YouTube;
 
 namespace Cuebot.App.Shell.GoogleDrive;
 
@@ -19,13 +21,15 @@ public sealed class GoogleDriveBackups : IDisposable
     private readonly GoogleDriveClient _client;
     private readonly AppLog _log;
     private readonly AppCredentials _builtInApp;
+    private readonly JsonFile<YouTubeSettings>? _youTube;
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly CancellationTokenSource _shutdown = new();
     private IReadOnlyList<RemoteBackup> _remote = [];
 
     public GoogleDriveBackups(AppSettingsStore store, BackupService backups, GoogleDriveClient client, AppLog log,
-        AppCredentials? builtInApp = null)
+        AppCredentials? builtInApp = null, JsonFile<YouTubeSettings>? youTube = null)
     {
+        _youTube = youTube;
         _store = store;
         _builtInApp = builtInApp ?? BuiltInApps.Google;
         _backups = backups;
@@ -126,7 +130,10 @@ public sealed class GoogleDriveBackups : IDisposable
         }
     }
 
-    /// <summary>Forgets the sign-in and revokes it at Google (best effort). Backups already on Drive stay there.</summary>
+    /// <summary>
+    /// Forgets the sign-in, and revokes it at Google (best effort) only when Cuebot has no other Google sign-in, which would
+    /// end too (<see cref="GoogleSignIns"/>). Backups already on Drive stay there.
+    /// </summary>
     public async Task SignOutAsync()
     {
         var token = Settings.RefreshToken;
@@ -134,9 +141,12 @@ public sealed class GoogleDriveBackups : IDisposable
         Save();
         SetRemote([]);
         Error = "";
-        SetStatus("Signed out of Google Drive.");
-        _log.Info(Source, "Signed out of Google Drive");
-        if (token.Length > 0) await _client.RevokeAsync(token, CancellationToken.None).ConfigureAwait(false);
+        // This profile's YouTube sign-in is asked directly: its file is written a moment later.
+        var keep = token.Length > 0 && (_youTube?.Value is { Broadcaster.IsSignedIn: true } or { Bot.IsSignedIn: true }
+            || GoogleSignIns.AnyStored(Path.GetDirectoryName(Path.GetFullPath(_store.Path))!, except: _store.Path));
+        SetStatus(keep ? "Signed out of Google Drive. " + GoogleSignIns.AccessKept : "Signed out of Google Drive.");
+        _log.Info(Source, "Signed out of Google Drive" + (keep ? "; Cuebot's access stays listed at Google, because another Google sign-in may need it" : ""));
+        if (token.Length > 0 && !keep) await _client.RevokeAsync(token, CancellationToken.None).ConfigureAwait(false);
         else _client.Forget();
     }
 

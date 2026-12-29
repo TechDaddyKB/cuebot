@@ -27,6 +27,13 @@ user's own), because Google refreshes a token only through the client that issue
 
 Tokens and the client secret are stored in `youtube.json` in the data folder and are never logged.
 
+**Signing out.** Google's revoke ends *every* sign-in of the same Google account in the same Google Cloud project
+([native apps, "Revoking a token"](https://developers.google.com/identity/protocols/oauth2/native-app#tokenrevoke)).
+YouTube (broadcaster and bot), Google Drive and all profiles normally share one project, and Cuebot cannot tell whether
+two sign-ins belong to one account. So it revokes only when no other Google sign-in is left in the data folder
+(`GoogleSignIns`); otherwise it only forgets the tokens and tells the user where to remove the access. Revoking the last
+one also ends Cuebot on other computers that use the same account.
+
 ## What is read, and what it costs
 
 | Call | Units | When |
@@ -67,8 +74,15 @@ exponentially (5 s up to 5 min). `rateLimitExceeded` (polling too fast) is treat
   (after a pause if it closed within 30 s). If the stream cannot be opened three times in a row before any page
   arrived, that chat is polled with `liveChatMessages.list` instead. Turning *Stream live chat* off always polls.
   History is not replayed: the first page, and streamed items published before the stream opened, only seed the
-  de-duplication set. Items are de-duplicated by id (polls by id + state, since YouTube re-sends them as votes change).
-  The stream's protobuf messages are converted to the REST JSON shape (enum names such as `TEXT_MESSAGE_EVENT`
+  de-duplication set. Items are de-duplicated by id. YouTube sends some again under the same id, so those also count what
+  changed: polls (status and votes), Jewels gifts (`comboCount`; Cuebot reports only the new Jewels) and deleted messages.
+- **Deleted messages** come as a `tombstone` with the message's own id. It names only the author's channel id, so Cuebot
+  adds the name and text when it saw the message; YouTube does not say who deleted it. The older `messageDeletedEvent`
+  is still read, and counts as the same deletion. A paid message that is removed gives no tombstone.
+- **Polls**: the votes also come in the page's `activePollItem`, which is read like any other item.
+- **Bad page token**: on `pageTokenInvalid` (over gRPC `INVALID_ARGUMENT`) Cuebot drops the token and starts from the
+  newest page; messages from before the last page it read count as history.
+- The stream's protobuf messages are converted to the REST JSON shape (enum names such as `TEXT_MESSAGE_EVENT`
   become `textMessageEvent`), so both paths publish the same events.
 - **Roles**: chat owner → broadcaster, moderator → moderator, member ("sponsor") → `isSubscriber`/`isMember`,
   verified → `isVerified`. The bot account's own messages carry `isBotAccount`.
@@ -81,12 +95,13 @@ exponentially (5 s up to 5 min). `rateLimitExceeded` (polling too fast) is treat
 
 ## Limitations
 
-- The stream's published protobuf definition (`Api/Grpc/stream_list.proto`, from Google's guide) has no
-  `messageDeletedEvent` type, so a streamed chat may not report *Message Deleted*; polling does.
 - gRPC errors cannot tell a disabled chat from an ended one; both stop that chat's reader as "unavailable", and the
   broadcast check notices when the broadcast itself ends.
-- YouTube returns ban ids only to whoever created the ban, so **Unban** works only for bans/timeouts Cuebot placed in
-  the current session; lift others in YouTube Studio.
+- YouTube returns ban ids only to whoever created the ban, so the **Unban** step works only for bans Cuebot placed in
+  the current session; the mod log keeps the ids for longer. Lift others in YouTube Studio.
+- YouTube cannot lift a timeout ("Temporary bans can't be removed with this method"), so Cuebot refuses without a call.
+  A timeout is at most 24 hours (86,400 seconds).
 - New Subscriber only sees subscribers whose subscriptions are public.
-- Jewels gifts (`giftEvent`) have little public documentation; the amount is read best-effort.
+- Google does not say whether `jewelsAmount` in a combo is one gift's value or the total. A value that stays the same
+  while the count grows is read as one gift's, a growing value as the total.
 - Messages longer than YouTube's 200-character limit are split into several messages (20 units each).

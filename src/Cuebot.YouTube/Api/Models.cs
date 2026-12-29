@@ -91,12 +91,14 @@ public sealed record YouTubeVideo(
     }
 }
 
-/// <summary>One page of liveChatMessages.list.</summary>
-internal sealed record ChatPage(IReadOnlyList<JsonElement> Items, string NextPageToken, TimeSpan PollingInterval, DateTimeOffset? OfflineAt)
+/// <summary>One page of liveChatMessages.list. <see cref="ActivePoll"/> is the running poll with its votes so far.</summary>
+internal sealed record ChatPage(IReadOnlyList<JsonElement> Items, string NextPageToken, TimeSpan PollingInterval, DateTimeOffset? OfflineAt,
+    JsonElement? ActivePoll = null)
 {
     internal static ChatPage Parse(JsonElement body) =>
         new(body.Items().Select(i => i.Clone()).ToArray(), body.Str("nextPageToken"),
-            TimeSpan.FromMilliseconds(Math.Max(0, body.Long("pollingIntervalMillis"))), body.Time("offlineAt"));
+            TimeSpan.FromMilliseconds(Math.Max(0, body.Long("pollingIntervalMillis"))), body.Time("offlineAt"),
+            body.Prop("activePollItem") is { ValueKind: JsonValueKind.Object } poll ? poll.Clone() : null);
 }
 
 /// <summary>A recent subscriber (subscriptions.list myRecentSubscribers).</summary>

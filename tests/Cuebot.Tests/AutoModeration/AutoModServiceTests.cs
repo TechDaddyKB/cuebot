@@ -366,6 +366,22 @@ public sealed class AutoModServiceTests
         Assert.Equal(1, h.Mod.GetStrikes("Twitch", "1"));
     }
 
+    [Fact]
+    public async Task Undo_takes_the_strike_away_where_a_timeout_cannot_be_ended_early()
+    {
+        using var h = new AutoModHarness(s => s.Words.Action = AutoModAction.Timeout);
+        h.Say("zorp", platform: "YouTube");
+        await h.Idle();
+
+        var told = await h.Mod.UndoAsync(h.Mod.Log()[0].Id);
+
+        Assert.Contains("It ends by itself.", told);
+        Assert.Contains("Took the strike away.", told);
+        Assert.DoesNotContain("Unban", h.YouTube.Did);
+        Assert.Equal(0, h.Mod.GetStrikes("YouTube", "1"));
+        Assert.True(h.Mod.Log()[0].Undone);
+    }
+
     // ---- who may chat ----
 
     [Fact]

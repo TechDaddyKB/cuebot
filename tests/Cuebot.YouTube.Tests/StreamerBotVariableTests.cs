@@ -58,7 +58,7 @@ public sealed class StreamerBotVariableTests
     {
         var e = Map(Item("p1", "pollEvent",
             """
-            "pollDetails":{"id":"poll1","metadata":{"questionText":"Best fruit?","status":"closed",
+            "pollDetails":{"id":"poll1","status":"closed","metadata":{"questionText":"Best fruit?",
                 "options":[{"optionText":"Apple","tally":"3"},{"optionText":"Pear","tally":"5"}]}}
             """, Author(Owner, "Owner", owner: true)));
 
