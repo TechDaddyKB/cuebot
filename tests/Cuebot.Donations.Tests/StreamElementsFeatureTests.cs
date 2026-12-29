@@ -308,6 +308,7 @@ public sealed class StreamElementsFeatureTests : IAsyncLifetime
         Assert.Equal("507f1f77bcf86cd799439011", Events(StreamElementsEventTypes.ContestWinner)[0].Args["winnerId"]);
         var entry = Events(StreamElementsEventTypes.GiveawayEntered)[0].Args;
         Assert.Equal(("cooluser", 10L, 150, true), (entry["user"], entry["tickets"], entry["totalUsers"], entry["isNew"]));
+        Assert.Equal(("12345", "Twitch"), (entry["userId"], entry["platform"]));   // sent as "twitch:12345"
         Assert.Equal("luckyuser", Events(StreamElementsEventTypes.GiveawayWinner)[0].Args["user"]);
         Assert.Equal(("close", "closed"), (Events(StreamElementsEventTypes.GiveawayState)[0].Args["event"], Events(StreamElementsEventTypes.GiveawayState)[0].Args["state"]));
         var songs = Events(StreamElementsEventTypes.SongRequest);

@@ -73,7 +73,20 @@
       if (data[key] == null) data[key] = empty[key];
       else if (/-latest$/.test(key) && !data[key].name) data[key] = Object.assign(empty[key], data[key]);   // none yet
     });
+    data["merch-latest"] = withItemList(data["merch-latest"]);
     return data;
+  }
+
+  /**
+   * Merch with its items as StreamElements' list ({name, quantity, ...}); Cuebot sends the text, and the list in itemList
+   * when it has one. The list still reads as the text, for widgets that show it as it is.
+   */
+  function withItemList(event) {
+    if (!event || typeof event.items !== "string" || !event.items) return event;
+    var text = event.items;
+    var list = Array.isArray(event.itemList) && event.itemList.length ? event.itemList.slice() : [{ name: text, quantity: 1 }];
+    Object.defineProperty(list, "toString", { value: function () { return text; } });
+    return Object.assign({}, event, { items: list });
   }
 
   function request(name, data) {
@@ -89,7 +102,7 @@
   }
 
   function deliver(message) {
-    dispatch("onEventReceived", { listener: message.listener, event: message.event });
+    dispatch("onEventReceived", { listener: message.listener, event: message.listener === "merch-latest" ? withItemList(message.event) : message.event });
   }
 
   function release() {

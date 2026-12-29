@@ -178,7 +178,9 @@ public sealed class StreamlabsTests : IAsyncLifetime
 
         await Run("slobs.flipSource", new() { ["scene"] = "Main", ["source"] = "Cam", ["axis"] = "Vertical" });
         await Run("slobs.rotateSource", new() { ["scene"] = "Main", ["source"] = "Cam", ["degrees"] = "-90" });
-        Assert.Equal(["""{"scale":{"x":1,"y":-2}}""", """{"rotation":270}"""], _server.Transforms);
+        await Run("slobs.rotateSource", new() { ["scene"] = "Main", ["source"] = "Cam", ["degrees"] = "270" });   // already there
+        // The app's own methods keep the source in its place; rotate adds to the current angle (90 in the fake).
+        Assert.Equal(["flipY[]", "rotate[180]"], _server.Transforms);
 
         var raw = await Run("slobs.raw", new() { ["resource"] = "ScenesService", ["method"] = "activeSceneId" });
         Assert.Equal("\"s2\"", raw["slobsResult"]);

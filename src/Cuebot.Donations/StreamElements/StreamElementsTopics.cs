@@ -133,7 +133,10 @@ internal static class StreamElementsTopicMapper
             if (u is not { ValueKind: JsonValueKind.Object } user) return;
             args["user"] = user.Str("username");
             args["userName"] = user.Str("username");
-            args["userId"] = user.Str("providerId");
+            // "<platform>:<user id>", like "twitch:12345".
+            var id = user.Str("providerId").Split(':', 2);
+            args["userId"] = id[^1];
+            if (id.Length == 2) args["platform"] = StreamElementsEventMapper.Platform(id[0]);
             args["tickets"] = (long)user.Number("tickets");
             args["isSubscriber"] = user.Child("subscriber") is { ValueKind: JsonValueKind.True };
             args["isNew"] = user.Child("new") is { ValueKind: JsonValueKind.True };

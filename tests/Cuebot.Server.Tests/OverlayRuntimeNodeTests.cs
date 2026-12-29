@@ -249,6 +249,51 @@ public sealed class OverlayRuntimeNodeTests
     }
 
     [NodeFact]
+    public async Task Streamlabs_goals_add_the_starting_amount()
+    {
+        var result = await WidgetNode.RunAsync(WidgetNode.Runtime("sl-widget.js"), """
+            H.load({ widgetSlType: "goal", goalType: "follower", goalStart: 50, goalTarget: 100 }, { session: { data: { "follower-session": { count: 10 } } } });
+            return FIRED[0].detail;
+            """, StreamlabsPage);
+        Assert.Equal((60, 50, 60), (result["amount"]!["current"]!.GetValue<int>(), result["amount"]!["start"]!.GetValue<int>(), result["percent"]!.GetValue<int>()));
+    }
+
+    [NodeFact]
+    public async Task Streamlabs_super_chats_come_in_millionths_with_a_display_string()
+    {
+        var result = await WidgetNode.RunAsync(WidgetNode.Runtime("sl-widget.js"), """
+            H.load({ widgetSlType: "generic" });
+            H.event("superchat-latest", { name: "Ann", amount: 25, currency: "USD", service: "youtube" });
+            return FIRED[1].detail;
+            """, StreamlabsPage);
+        Assert.Equal(25000000, result["amount"]!.GetValue<int>());
+        Assert.Contains("25", result["displayString"]!.GetValue<string>());
+        Assert.Equal(result["displayString"]!.GetValue<string>(), result["formattedAmount"]!.GetValue<string>());
+        Assert.Equal(25000000, result["payload"]!["amount"]!.GetValue<int>());
+    }
+
+    [NodeFact]
+    public async Task Imported_widgets_get_merch_items_as_a_list_that_still_reads_as_text()
+    {
+        var result = await WidgetNode.RunAsync(WidgetNode.Runtime("se-widget.js"), """
+            const post = (data) => H.raw("message", { source: window.parent, data });
+            const bought = { name: "Ann", items: "2x Hoodie, Mug", itemList: [{ _id: "a", name: "Hoodie", quantity: 2 }, { name: "Mug", quantity: 1 }] };
+            post({ type: "load", detail: { fieldData: {}, session: { data: { "merch-latest": bought } } } });
+            H.advance(0);
+            post({ type: "event", listener: "merch-latest", event: bought });
+            post({ type: "event", listener: "merch-latest", event: { name: "Bob", items: "Test Hoodie" } });
+            const [load, first, second] = FIRED.map((e) => e.detail);
+            return { session: load.session.data["merch-latest"].items, first: first.event.items, text: "bought " + first.event.items,
+              second: second.event.items, wire: bought.items };
+            """, StreamElementsPage);
+        const string list = """[{"_id":"a","name":"Hoodie","quantity":2},{"name":"Mug","quantity":1}]""";
+        Assert.Equal((list, list), (result["session"]!.ToJsonString(), result["first"]!.ToJsonString()));
+        Assert.Equal("bought 2x Hoodie, Mug", result["text"]!.GetValue<string>());
+        Assert.Equal("""[{"name":"Test Hoodie","quantity":1}]""", result["second"]!.ToJsonString());
+        Assert.Equal("2x Hoodie, Mug", result["wire"]!.GetValue<string>());
+    }
+
+    [NodeFact]
     public async Task Streamlabs_bit_goals_count_bits_not_cheers()
     {
         var result = await WidgetNode.RunAsync(WidgetNode.Runtime("sl-widget.js"), """

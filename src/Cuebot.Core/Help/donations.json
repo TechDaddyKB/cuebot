@@ -428,7 +428,7 @@
         "action": "Only run for these actions, like \"pause, skip\". Leave empty for any."
       },
       "variables": {
-        "action": "What was done: pause, unpause, mute, unmute, skip, playNext, emptyHypeCup or reload"
+        "action": "What was done: pause, unpause, mute, unmute, skip, playNext, emptyHypeCup, reload, resetBitBoss, resetRaidBitBoss, straightBitBucketCup, reloadBitBucketCup, kappagenEmotesplosion or overlayWidgetButton"
       }
     },
     "streamelements.overlayUpdated": {
@@ -2799,7 +2799,7 @@
       "description": "Controls Streamlabs media share: play, pause, skip, volume, and turning requests, autoplay, auto-show or moderation on or off. Needs your own Streamlabs app connected (Donations → Streamlabs → Connect with Streamlabs).",
       "fields": {
         "command": "What to do.",
-        "volume": "For the volume actions only: a level from 0 to 100. Leave empty to change by Streamlabs' own step."
+        "volume": "For the volume actions only: how much louder or quieter, 1 to 100. Leave empty for Streamlabs' own step of 1."
       },
       "variables": {}
     },
@@ -2807,7 +2807,7 @@
       "description": "Gets your latest Streamlabs donations, newest first. Handy for a \"last donation\" command or credits. Needs your own Streamlabs app connected (Donations → Streamlabs → Connect with Streamlabs).",
       "fields": {
         "count": "How many (1 to 100).",
-        "currency": "Only this currency, like USD. Leave empty for all."
+        "currency": "Amounts are converted to this currency, like USD. Leave empty to get each in its own currency."
       },
       "variables": {
         "slDonationCount": "How many came back",
@@ -2824,7 +2824,7 @@
       "description": "Adds up your last 100 Streamlabs donations per donor and lists the biggest givers. Needs your own Streamlabs app connected (Donations → Streamlabs → Connect with Streamlabs).",
       "fields": {
         "count": "How many donors.",
-        "currency": "Only donations in this currency are added up (amounts are not converted)."
+        "currency": "Amounts are converted to this currency and added up. Leave empty for a total per currency."
       },
       "variables": {
         "slTopDonorCount": "How many donors came back",
@@ -3132,7 +3132,7 @@
         "item": "The item's name as in your store, like \"Hydrate!\".",
         "state": "Keep leaves it as it is; On, Off or Toggle switches it.",
         "cost": "The new price in points. Leave empty to keep it.",
-        "stock": "How many are left. Leave empty to keep it."
+        "stock": "How many are left. Leave empty to keep it. A number also puts a limit on an item that had none."
       },
       "variables": {
         "seItemEnabled": "True when it can be bought now",

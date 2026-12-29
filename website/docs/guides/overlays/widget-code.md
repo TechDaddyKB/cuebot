@@ -396,7 +396,8 @@ These are the `listener` names that come with `onEventReceived`.
 ```
 
 Some kinds add more: subs have `tier` (`"1000"`, `"2000"`, `"3000"` or `"prime"`), `gifted`, `sender`, `bulkGifted`
-and `isCommunityGift`. Money has `currency`. Channel points have `redemption` (the reward's name). Merch has `items`.
+and `isCommunityGift`. Money has `currency`. Channel points have `redemption` (the reward's name). Merch has `items`,
+a list of `{ name, quantity, … }` as on StreamElements; put in a text, it reads like `2x Hoodie, Mug`.
 Ko-fi and Patreon memberships have `tierName` and `price` (per month); a Patreon upgrade has `upgrade: true`,
 `previousTier` and `previousAmount`; a free Patreon member (a follow) has `isGifted` and `isFreeTrial`. Kick Kicks and
 YouTube Jewels have `giftName`. Channel points have `rewardId`, and `message` is what the viewer typed. Charity

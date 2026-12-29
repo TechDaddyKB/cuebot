@@ -348,22 +348,21 @@ public sealed class StreamlabsDesktopService : IConnectable, IAsyncDisposable
             [new { message, type = type.ToString().ToUpperInvariant(), playSound, unread = true }], ct);
     }
 
-    /// <summary>Mirrors a source by negating its scale on one axis.</summary>
+    /// <summary>Mirrors a source where it is (setting its scale would turn it around its corner, so it would jump).</summary>
     public async Task FlipSourceAsync(string sceneName, string sourceName, FlipAxis axis, CancellationToken ct = default)
     {
         var item = await FindItemAsync(sceneName, sourceName, ct).ConfigureAwait(false);
-        var model = await CallAsync(item.ResourceId, "getModel", null, ct).ConfigureAwait(false);
-        var scale = model.TryGetProperty("transform", out var t) && t.TryGetProperty("scale", out var s) ? s : default;
-        var x = scale.GetDoubleOrNull("x") ?? 1;
-        var y = scale.GetDoubleOrNull("y") ?? 1;
-        var flipped = axis == FlipAxis.Horizontal ? new { x = -x, y } : new { x, y = -y };
-        await CallAsync(item.ResourceId, "setTransform", [new { scale = flipped }], ct).ConfigureAwait(false);
+        await CallAsync(item.ResourceId, axis == FlipAxis.Horizontal ? "flipX" : "flipY", null, ct).ConfigureAwait(false);
     }
 
+    /// <summary>Turns a source to an angle, where it is. The app's <c>rotate</c> adds to the current angle.</summary>
     public async Task RotateSourceAsync(string sceneName, string sourceName, double degrees, CancellationToken ct = default)
     {
         var item = await FindItemAsync(sceneName, sourceName, ct).ConfigureAwait(false);
-        await CallAsync(item.ResourceId, "setTransform", [new { rotation = ((degrees % 360) + 360) % 360 }], ct).ConfigureAwait(false);
+        var model = await CallAsync(item.ResourceId, "getModel", null, ct).ConfigureAwait(false);
+        var current = model.TryGetProperty("transform", out var t) ? t.GetDoubleOrNull("rotation") ?? 0 : 0;
+        var turn = ((degrees % 360) + 360) % 360 - current;
+        if (turn != 0) await CallAsync(item.ResourceId, "rotate", [turn], ct).ConfigureAwait(false);
     }
 
     public async ValueTask DisposeAsync()

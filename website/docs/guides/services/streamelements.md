@@ -50,8 +50,8 @@ document which events the Overlay Token may read.
 
 - YouTube events only arrive when **your** YouTube account and the **viewer's** are public, and YouTube can take a few
   hours to report some of them.
-- SE.Pay card tips only work while you are live. (PayPal tips are not limited this way.) SE.Pay Legacy ends on
-  31 December 2026; StreamElements moves card tips to Stripe.
+- StreamElements has ended SE.Pay. Card tips now go through Stripe, which you set up on StreamElements; PayPal tips stay
+  as they are. Money still in SE.Pay can be withdrawn until 31 December 2026.
 - Click **Replay last tip**: StreamElements sends your newest real tip again (not only Cuebot's local **Send test
   event**).
 - Leave **Use the legacy realtime socket** off.
@@ -212,7 +212,7 @@ Loyalty (points and the store) is not available on YouTube channels.
 | "StreamElements rejected the JWT token…" | Copy it again from StreamElements (it changes when you reset it), and click **Connect**. |
 | The **Channel:** line shows the wrong platform | Copy the token again while switched to the right account on StreamElements. |
 | No YouTube events | Your YouTube account and the viewer's must be public. YouTube can also be hours late. |
-| Card tips do not arrive while you are offline | SE.Pay tips only work while you are live. |
+| Card tips do not arrive | StreamElements has ended SE.Pay. Set up Stripe for your tips on StreamElements. |
 | Points, store or bot steps fail | They need the JWT; the Overlay Token is not enough. |
 | A tip runs late or with `%tipApproved%` = unknown | StreamElements did not say within 5 seconds whether the tip was allowed. |
 | Follows or subs run twice | Untick **Also publish relayed platform activities**. |

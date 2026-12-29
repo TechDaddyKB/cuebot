@@ -160,9 +160,11 @@ public sealed class StreamlabsApiTests
         await Assert.ThrowsAsync<StreamlabsApiException>(() => _api.SendTestAlertAsync(Access, "sponsor", "twitch", default));
         Assert.Equal(sent, _http.Requests.Count);
 
-        On("GET /api/v2.0/alert_profiles/get", """{"data":[{"id":"p1","name":"Default","active":true},{"id":"p2","name":"Just Chatting"}]}""");
-        var profiles = await _api.GetAlertProfilesAsync(Access, default);
-        Assert.Equal([new StreamlabsAlertProfile("p1", "Default", true), new StreamlabsAlertProfile("p2", "Just Chatting", false)], profiles);
+        On("GET /api/v2.0/alert_profiles/get", """{"profiles":[{"id":1,"name":"Default","active":0},{"id":2,"name":"Just Chatting","active":0}],"active_profile":1}""");
+        StreamlabsAlertProfile[] expected = [new("1", "Default", true), new("2", "Just Chatting", false)];
+        Assert.Equal(expected, await _api.GetAlertProfilesAsync(Access, default));
+        On("GET /api/v2.0/alert_profiles/get", """{"data":[{"id":1,"name":"Default","active":1},{"id":2,"name":"Just Chatting"}]}""");   // without active_profile
+        Assert.Equal(expected, await _api.GetAlertProfilesAsync(Access, default));
     }
 
     [Fact]

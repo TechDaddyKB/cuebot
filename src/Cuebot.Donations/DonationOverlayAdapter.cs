@@ -31,17 +31,31 @@ internal sealed class DonationOverlayAdapter : IOverlayEventAdapter
         _ => null,
     };
 
-    /// <summary>Merch as StreamElements' <c>merch-latest</c>: what was bought in <c>items</c> (and the image Streamlabs sends).</summary>
+    /// <summary>Merch as StreamElements' <c>merch-latest</c>: what was bought in <c>items</c> as text (and the image Streamlabs sends).
+    /// <c>itemList</c> has StreamElements' own list, which the widget runtime puts in <c>items</c> for custom widgets.</summary>
     internal static System.Text.Json.Nodes.JsonObject MerchEvent(BotEvent e) =>
         Event(e, "merch", Number(e.Args, "amount"), extra:
         [
             new("currency", Str(e.Args, "currency")),
             new("formattedAmount", Str(e.Args, "formattedAmount")),
             new("items", Items(e.Args)),
+            .. MerchItems(e.Args) is { } list ? [new("itemList", list)] : Array.Empty<KeyValuePair<string, System.Text.Json.Nodes.JsonNode?>>(),
             new("quantity", OverlayAlerts.ToNode(Math.Max(1, Number(e.Args, "merchQuantity")))),
             new("image", First(e.Args, "imageUrl", "merchImageUrl")),
             new("provider", Str(e.Args, "service")),
         ]);
+
+    private static System.Text.Json.Nodes.JsonArray? MerchItems(IReadOnlyDictionary<string, object?> args)
+    {
+        try
+        {
+            return Str(args, "data.items") is { Length: > 0 } json ? System.Text.Json.Nodes.JsonNode.Parse(json) as System.Text.Json.Nodes.JsonArray : null;
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return null;   // text, not a list
+        }
+    }
 
     private static System.Text.Json.Nodes.JsonObject Donation(BotEvent e, string type, string? message = null) =>
         Event(e, type, Number(e.Args, "amount"), message: message, extra:

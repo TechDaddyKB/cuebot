@@ -98,17 +98,15 @@ Charity, merch, loyalty store and Prime gift shapes, and the "Send test event" s
   (or after the open timeout if it never does), one command per 110 ms (Astro allows one per 100 ms, burst 100 per 10 s).
   Subscribe per topic:
   `{"type":"subscribe","nonce":"<id>","data":{"topic":"channel.activities","room":"<channel id>","token":"<jwt>","token_type":"jwt"}}`.
-- **`room`:** the docs contradict each other. The WebSockets page says `data.room` "defaults to `""` (global)"; the
-  topic pages (channel-session-update, chatbot-counters) say it "defaults to the authenticated channel"; every example
-  sends the channel id. Cuebot sends the channel id from `GET channels/me` when it is known (always for a JWT), and
+- **`room`:** "Omit it on a channel subscription to use the channel from the token." Cuebot sends the channel id from `GET channels/me` when it is known (always for a JWT), and
   leaves `room` out otherwise (Overlay Token, failed lookup). The response's `data.room` is "the canonical room ID
   returned by the authorization service, which may differ from the requested value"; Cuebot keeps it (shown on the
   Donations card) for any later unsubscribe.
 - Responses: `{"type":"response","nonce","data":{"message","topic","room"}}`, or with `"error"`
   (`err_unauthorized`, `err_bad_request`, `rate_limit_exceeded`, …). An unauthorized response for **every** topic ends
   the session as a refusal ("StreamElements rejected the JWT token"); a refused optional topic is only logged (the
-  status turns red only when `channel.activities` is refused). `err_deadline_exceeded` ("Retry the request") is
-  retried after the reconnect delay; `rate_limit_exceeded` (sent without a nonce, so every unanswered subscription is
+  status turns red only when `channel.activities` is refused). `err_deadline_exceeded` ("Retry the request")
+  and `err_internal_error` ("Server-side failure") are retried after the reconnect delay; `rate_limit_exceeded` (sent without a nonce, so every unanswered subscription is
   re-sent) waits 5 s, doubling per retry (FAQ example: 5 s), up to 5 retries per session.
 - Connection errors (docs: Connection): **502** while an edge drains → reconnect after 0.5 s without growing the
   backoff (another edge takes it); **429** with `Retry-After: 2` → wait `Retry-After` (at least 2 s). The status comes
@@ -135,7 +133,7 @@ Charity, merch, loyalty store and Prime gift shapes, and the "Send test event" s
 | `channel.tips` (tips:read), `channel.tips.moderation` (tips:moderation) | `streamelements.tipPending`, `.tipRejected`; gate `streamelements.tip` | `{donation:{user:{username,geo,email},message,amount,currency},_id,provider,approved,status,approvedBy}` |
 | `channel.stream.status` (stream-live:read) | `.streamOnline` / `.streamOffline` on change; global `seIsLive` | `{isLive}` |
 | `channel.session.update` / `.reset` (session:read) | `.sessionUpdated` / `.sessionReset`; globals `se.<key>.<field>` | `{key,name,data:{…},provider}` / `{"<key>":{…},…}` |
-| `channel.overlay.action` (overlays:read) | `.overlayAction` | `{action}`: pause, unpause, mute, unmute, skip, playNext, emptyHypeCup, reload |
+| `channel.overlay.action` (overlays:read) | `.overlayAction` | `{action}`: pause, unpause, mute, unmute, skip, playNext, emptyHypeCup, reload, resetBitBoss, resetRaidBitBoss, straightBitBucketCup, reloadBitBucketCup, kappagenEmotesplosion, overlayWidgetButton |
 | `channel.overlay.update` (overlays:read) | `.overlayUpdated` (+ re-import hint on the Overlays page) | full overlay `{_id,name,type,settings,widgets}` |
 | `channel.overlay.broadcast` (overlays:broadcast) | `.overlayBroadcast` (receive only: no publish path is documented) | `{target,event,data}` |
 | `channel.chatbot.counters` (none) | `.counterChanged` (reset and delete both send 0) | `{counter,value}` |
@@ -203,11 +201,11 @@ with the same id).
 | top tippers | `GET tips/{channel}/top` (no limit; sorted by `total` and cut) | `username`, `total` |
 | tip / cheer leaderboard by period | `GET activities/{channel}/top?type=tip|cheer&period=alltime|months|weeks|session&limit&offset` | `[{username,total}]` |
 | recent activities / replay | `GET activities/{channel}?after&before&limit&types…&origin=feed&min*=0`; `POST activities/{channel}/{id}/replay` | activity array; `{success}` |
-| chatbot | `GET bot/{channel}`; `POST bot/{channel}/say {message}`; `POST bot/{channel}/mute|unmute`; `GET bot/{channel}/counters/{counter}` | `bot.{joined,muted,mod,name}`; `value` |
+| chatbot | `GET bot/{channel}`; `POST bot/{channel}/say {message}`; `POST bot/{channel}/mute|unmute` (400 when it already is, taken as done); `GET bot/{channel}/counters/{counter}` | `bot.{joined,muted,mod,name}`; `value` |
 | timers / commands on-off | `GET bot/timers/{channel}`, `GET bot/commands/{channel}`, then `PUT …/{id}` with the listed document and `enabled` changed (server fields `_id`, `createdAt`, `updatedAt`, `__v` removed; the spec gives the body no schema) | — |
 | overlay control | `PUT overlays/{channel}/action/{reload|mute|unmute|pause|play}` | — |
 | session data | `GET sessions/{channel}`; set a value: GET, change `data.<key>.<field>`, `PUT sessions/{channel}` with the whole document (no body schema; sending everything cannot clear other keys); `PUT sessions/{channel}/reset` | `data` |
-| loyalty store | `GET store/{channel}/items?limit=100&offset=0`; `PUT store/{channel}/items/{id}` with the listed item changed (`enabled`, `cost`, `quantity.current`); `GET store/{channel}/redemptions?limit&offset&pending`; `PUT …/redemptions/{id} {completed:true}` (body undocumented); `DELETE …/redemptions/{id}` (refund) | LoyaltyItem; redemptions read leniently (`docs` or array; `item`, `redeemer`, `input`) |
+| loyalty store | `GET store/{channel}/items?limit=100&offset=0`; `PUT store/{channel}/items/{id}` with the listed item changed (`enabled`, `cost`, `quantity` `{total, current}`: total -1 = no limit, `current` optional); `GET store/{channel}/redemptions?limit&offset&pending`; `PUT …/redemptions/{id} {completed:true}` (body undocumented); `DELETE …/redemptions/{id}` (refund) | LoyaltyItem; redemptions read leniently (`docs` or array; `item`, `redeemer`, `input`) |
 | contests | `GET contests/{channel}` (`active` = the active contest's id or null, `contests`; Cuebot also accepts an object; a step without an id only acts on the active one); `POST contests/{channel}` `{title,minBet,maxBet,duration,options:[{title,command}]}` (no body schema: the Contest document's fields); `PUT …/{id}/start`; `PUT …/{id}/winner {winnerId}`; `DELETE …/{id}/close`, `…/refund` | Contest |
 | giveaways (v3) | `GET giveaways/{channel}` (`active` = id or null, as for contests); `PUT …/{id}/start|winner|complete|reopen`; `DELETE …/{id}/close|refund` (creating one is not offered: no body schema) | Giveaway |
 | song requests | `POST songrequest/{channel}/player/play|pause`; `GET …/playing`, `…/next`, `…/queue`; `POST …/queue {video}`; `DELETE …/queue/{song}` | Song |

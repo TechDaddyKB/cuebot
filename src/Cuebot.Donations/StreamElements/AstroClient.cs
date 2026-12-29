@@ -10,8 +10,8 @@ internal sealed record AstroSessionEnd(string Reason, bool Fatal = false, bool R
 /// <summary>
 /// Client for the StreamElements Astro websocket gateway (wss://astro.streamelements.com): subscribes to topics
 /// with the token once the server's <c>welcome</c> arrives (in the token's channel room when it is known), retries
-/// subscriptions Astro refuses only for now (<c>err_deadline_exceeded</c>, <c>rate_limit_exceeded</c>, the latter with a
-/// growing wait), raises topic messages, follows <c>reconnect</c> hand-offs with their reconnect token (the server
+/// subscriptions Astro refuses only for now (<c>err_deadline_exceeded</c>, <c>err_internal_error</c>, <c>rate_limit_exceeded</c>,
+/// the latter with a growing wait), raises topic messages, follows <c>reconnect</c> hand-offs with their reconnect token (the server
 /// restores subscriptions), and reconnects with backoff: at once when an edge is draining (HTTP 502), after
 /// <c>Retry-After</c> when connecting too fast (HTTP 429). Websocket PING frames are answered by the runtime.
 /// </summary>
@@ -174,9 +174,9 @@ internal sealed class AstroClient(Func<IWebSocketTransport> transports, Uri endp
                     var topic = pending.Remove(nonce, out var t) ? t : data.Str("topic");
                     if (message.Str("error") is { Length: > 0 } error)
                     {
-                        // "Retry the request" (err_deadline_exceeded) and the command rate limit (no nonce, so every
+                        // "Retry the request" (err_deadline_exceeded), a "server-side failure" (err_internal_error) and the command rate limit (no nonce, so every
                         // unanswered subscription is sent again) are temporary.
-                        if (error is "err_deadline_exceeded" or "rate_limit_exceeded" && retries < MaxRetries)
+                        if (error is "err_deadline_exceeded" or "err_internal_error" or "rate_limit_exceeded" && retries < MaxRetries)
                         {
                             retries++;
                             var again = error == "rate_limit_exceeded" && nonce.Length == 0

@@ -242,9 +242,10 @@ internal sealed class StreamlabsApi(HttpClient http, Uri? baseUri = null)
     {
         var json = await SendAsync(HttpMethod.Get, "alert_profiles/get", accessToken, null, ct).ConfigureAwait(false);
         var rows = json.ValueKind == JsonValueKind.Array ? json.EnumerateArray().ToArray() : Rows(json, "data", "profiles");
+        var active = json.Str("active_profile");
         return rows.Where(r => r.ValueKind == JsonValueKind.Object)
             .Select(r => new StreamlabsAlertProfile(r.First("id", "_id"), r.First("name", "title"),
-                r.Child("active") is { ValueKind: JsonValueKind.True } || r.Child("is_active") is { ValueKind: JsonValueKind.True }))
+                active.Length > 0 ? r.First("id", "_id") == active : r.First("active", "is_active").ToLowerInvariant() is "true" or "1"))
             .Where(p => p.Id.Length > 0)
             .ToArray();
     }

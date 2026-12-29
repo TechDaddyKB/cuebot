@@ -80,7 +80,11 @@
       detail.gifted = !!e.gifted;
       detail.sender = e.sender || "";
     }
-    if (type === "merch") detail.product = e.items || "";
+    if (type === "superchat") {
+      detail.amount = Math.round(amount * 1000000);   // as Streamlabs (and YouTube) send it
+      detail.displayString = formatted;
+    }
+    if (type === "merch") detail.product = String(e.items || "");
     detail.payload = Object.assign({}, detail);
     return detail;
   }
@@ -91,7 +95,7 @@
       case "subscription": return e.bulkGifted ? "Gifted " + (Number(e.amount) || 1) : "Sub" + (Number(e.amount) > 1 ? " x" + e.amount : "");
       case "bits": return (Number(e.amount) || 0) + " Bits";
       case "raid": case "host": return (Number(e.amount) || 0) + " Raiders";
-      case "merch": return e.items || "Merch";
+      case "merch": return String(e.items || "Merch");
       default: return formatted || type;
     }
   }
@@ -211,11 +215,12 @@
   }
 
   function showAlert(detail, e) {
-    var amount = isMoney(detail.type) ? detail.formattedAmount : String(detail.amount || "");
+    var count = Number(e.amount) || 0;
+    var amount = isMoney(detail.type) ? detail.formattedAmount : String(count || "");
     var tokens = {
       name: '<span class="sl-name">' + escapeHtml(detail.name) + "</span>",
       amount: '<span class="sl-amount">' + escapeHtml(amount) + "</span>",
-      count: escapeHtml(detail.amount),
+      count: escapeHtml(count),
       message: escapeHtml(detail.message),
       userMessage: escapeHtml(detail.message),
       product: escapeHtml(detail.product || ""),
@@ -234,7 +239,7 @@
     if (window.__slAlertJs) {
       var script = document.createElement("script");
       // In the JS a token is the plain value, safe inside a string literal.
-      var plain = { name: detail.name, amount: amount, count: detail.amount, message: detail.message, userMessage: detail.message,
+      var plain = { name: detail.name, amount: amount, count: count, message: detail.message, userMessage: detail.message,
         product: detail.product || "", img: e.avatar || fieldData.alertImage || "" };
       var jsTokens = {};
       Object.keys(plain).forEach(function (k) {
@@ -255,17 +260,17 @@
   function goalDetail() {
     var type = fieldData.goalType || "tip";
     var key = GOALS[type] || type;
-    // Progress is this stream's count (or money, or bits); Cuebot's "-goal" holds the goal's target, used when the widget sets none.
+    // The starting amount counts as reached already. Progress is this stream's count (or money, or bits); Cuebot's "-goal" holds the goal's target, used when the widget sets none.
     var progress = session[key + "-session"] || {};
     var moneyGoal = type === "tip" || type === "superchat";
-    var current = Number(moneyGoal || type === "bit" ? progress.amount : progress.count) || 0;
-    var target = Number(fieldData.goalTarget) || Number(session[key + "-goal"]?.amount) || 100;
     var start = Number(fieldData.goalStart) || 0;
+    var current = start + (Number(moneyGoal || type === "bit" ? progress.amount : progress.count) || 0);
+    var target = Number(fieldData.goalTarget) || Number(session[key + "-goal"]?.amount) || 100;
     var format = moneyGoal ? function (n) { return money(n); } : String;
     return {
       type: type,
       title: fieldData.goalTitle || "Goal",
-      percent: Math.round(Math.max(0, Math.min(100, (current - start) / Math.max(1, target - start) * 100))),
+      percent: Math.round(Math.max(0, Math.min(100, current / Math.max(1, target) * 100))),
       ends_at: fieldData.goalEnds || "",
       to_go: { value: 0, unit: "", formatted_value: "" },
       amount: {

@@ -50,9 +50,19 @@ internal sealed partial class StreamElementsApi
     public Task SayAsync(string jwt, string channel, string message, CancellationToken ct) =>
         SendAsync(HttpMethod.Post, $"bot/{Seg(channel)}/say", jwt, ct, new { message });
 
-    /// <summary><c>POST bot/{channel}/mute</c> or <c>/unmute</c> (400 when it already is).</summary>
-    public Task SetBotMutedAsync(string jwt, string channel, bool mute, CancellationToken ct) =>
-        SendAsync(HttpMethod.Post, $"bot/{Seg(channel)}/{(mute ? "mute" : "unmute")}", jwt, ct);
+    /// <summary><c>POST bot/{channel}/mute</c> or <c>/unmute</c> ; the 400 for a bot that already is, is fine.</summary>
+    public async Task SetBotMutedAsync(string jwt, string channel, bool mute, CancellationToken ct)
+    {
+        try
+        {
+            await SendAsync(HttpMethod.Post, $"bot/{Seg(channel)}/{(mute ? "mute" : "unmute")}", jwt, ct).ConfigureAwait(false);
+        }
+        catch (StreamElementsApiException ex) when (ex.Status == 400 &&
+            ex.Message.Contains(mute ? "already muted" : "not muted", StringComparison.OrdinalIgnoreCase))
+        {
+            // It is as asked.
+        }
+    }
 
     /// <summary><c>GET bot/{channel}/counters/{counter}</c> → <c>{counter, value}</c>.</summary>
     public async Task<long> GetBotCounterAsync(string jwt, string channel, string counter, CancellationToken ct)
@@ -186,10 +196,11 @@ internal sealed partial class StreamElementsApi
 
     internal static StreamElementsStoreItem StoreItem(JsonElement item)
     {
-        var quantity = item.Child("quantity") ?? default;
-        return new StreamElementsStoreItem(item.Str("_id"), item.Str("name"), Flag(item, "enabled"), item.Number("cost"),
-            quantity.ValueKind == JsonValueKind.Object ? (long)quantity.Number("current") : -1,
-            quantity.ValueKind == JsonValueKind.Object ? (long)quantity.Number("total") : -1, item.Str("type"));
+        // quantity {total, current}: a total of -1 is no limit, and current is optional.
+        var quantity = item.Child("quantity") is { ValueKind: JsonValueKind.Object } q ? q : default;
+        var total = quantity.Has("total") ? (long)quantity.Number("total") : -1;
+        var stock = quantity.Has("total") && total < 0 ? -1 : quantity.Has("current") ? (long)quantity.Number("current") : total;
+        return new StreamElementsStoreItem(item.Str("_id"), item.Str("name"), Flag(item, "enabled"), item.Number("cost"), stock, total, item.Str("type"));
     }
 
     /// <summary>
@@ -210,7 +221,8 @@ internal sealed partial class StreamElementsApi
         {
             var quantity = body["quantity"] as JsonObject ?? [];
             quantity["current"] = s;
-            if (quantity["total"] is JsonValue total && total.TryGetValue<double>(out var t) && t >= 0 && t < s) quantity["total"] = s;
+            // Also from -1 (no limit), which would leave the stock without meaning.
+            if (quantity["total"] is not JsonValue total || !total.TryGetValue<double>(out var t) || t < s) quantity["total"] = s;
             body["quantity"] = quantity;
         }
         var json = await SendAsync(HttpMethod.Put, $"store/{Seg(channel)}/items/{Seg(item.Str("_id"))}", jwt, ct, body).ConfigureAwait(false);

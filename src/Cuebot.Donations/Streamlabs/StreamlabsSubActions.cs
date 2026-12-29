@@ -116,7 +116,7 @@ internal static class StreamlabsSubActions
                         ["enable-autoshow"] = "Auto-show on", ["disable-autoshow"] = "Auto-show off",
                         ["enable-moderation"] = "Moderation on", ["disable-moderation"] = "Moderation off",
                     }),
-                    Text("volume", "Volume (0-100, volume actions only)", help: "Leave empty to change by Streamlabs' own step"),
+                    Text("volume", "Change by (volume actions only)", help: "How much louder or quieter, 1 to 100; empty for Streamlabs' own step of 1"),
                 ],
                 (_, p, ct) =>
                 {
@@ -126,7 +126,7 @@ internal static class StreamlabsSubActions
 
             // ---- donations ----
             new StreamlabsStep("streamlabs.getDonations", "Get latest Streamlabs donations",
-                [Number("count", "Donations", "5"), Text("currency", "Currency", help: "e.g. USD; empty for every currency")], async (ctx, p, ct) =>
+                [Number("count", "Donations", "5"), Text("currency", "Currency", help: "Amounts are converted to this currency, e.g. USD; empty: each in its own currency")], async (ctx, p, ct) =>
                 {
                     var rows = await sl.GetDonationsAsync(Math.Clamp(p.GetInt("count", 5), 1, 100), p["currency"], ct).ConfigureAwait(false);
                     ctx.Args["slDonationCount"] = rows.Count;
@@ -142,7 +142,7 @@ internal static class StreamlabsSubActions
                     }
                 }),
             new StreamlabsStep("streamlabs.getTopDonors", "Get top Streamlabs donors",
-                [Number("count", "Donors", "5"), Text("currency", "Currency", "USD", "Only donations in this currency are added up")],
+                [Number("count", "Donors", "5"), Text("currency", "Currency", "USD", "Amounts are converted to this currency and added up; empty: a total per currency")],
                 async (ctx, p, ct) =>
                 {
                     var rows = TopDonors(await sl.GetDonationsAsync(100, p["currency"], ct).ConfigureAwait(false), p.GetInt("count", 5));

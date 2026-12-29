@@ -212,7 +212,9 @@ public sealed class StreamElementsServiceTests : IAsyncLifetime
         var again = await NextSubscribeAsync(socket, "channel.activities");
         socket.Push($$$"""{"id":"e2","type":"response","nonce":"{{{again.GetProperty("nonce").GetString()}}}","error":"err_deadline_exceeded","data":{"message":"authorization timed out"}}""");
         var third = await NextSubscribeAsync(socket, "channel.activities");
-        socket.Push($$$"""{"id":"r1","type":"response","nonce":"{{{third.GetProperty("nonce").GetString()}}}","data":{"message":"successfully subscribed to topic","topic":"channel.activities","room":"5ad23dcc18fff500d78c5348"}}""");
+        socket.Push($$$"""{"id":"e3","type":"response","nonce":"{{{third.GetProperty("nonce").GetString()}}}","error":"err_internal_error","data":{"message":"internal error"}}""");
+        var fourth = await NextSubscribeAsync(socket, "channel.activities");
+        socket.Push($$$"""{"id":"r1","type":"response","nonce":"{{{fourth.GetProperty("nonce").GetString()}}}","data":{"message":"successfully subscribed to topic","topic":"channel.activities","room":"5ad23dcc18fff500d78c5348"}}""");
         await Wait.UntilAsync(() => _service.State == ConnectionState.Connected, "connected");
     }
 

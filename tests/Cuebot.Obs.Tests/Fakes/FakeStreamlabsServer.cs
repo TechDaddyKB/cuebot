@@ -73,6 +73,7 @@ internal sealed class FakeStreamlabsServer : IAsyncDisposable
     /// <summary>A message the session sends right after the current reply (a promise's EVENT).</summary>
     private string? _followUp;
     public List<string> Transforms { get; } = [];
+    public double Rotation { get; set; } = 90;
 
     public Task<WebSocket> WaitForSessionAsync() => _session.Task.WaitAsync(TimeSpan.FromSeconds(10));
 
@@ -195,9 +196,10 @@ internal sealed class FakeStreamlabsServer : IAsyncDisposable
                 Visible[resource.Split('"')[3]] = args[0].GetBoolean();
                 return null;
             case (_, "getModel") when resource.StartsWith("SceneItem[", StringComparison.Ordinal):
-                return new { transform = new { scale = new { x = 1.0, y = 2.0 }, rotation = 0.0 } };
-            case (_, "setTransform") when resource.StartsWith("SceneItem[", StringComparison.Ordinal):
-                Transforms.Add(args[0].GetRawText());
+                return new { transform = new { scale = new { x = 1.0, y = 2.0 }, rotation = Rotation } };
+            case (_, "flipX" or "flipY" or "rotate") when resource.StartsWith("SceneItem[", StringComparison.Ordinal):
+                if (method == "rotate") Rotation += args[0].GetDouble();
+                Transforms.Add(method + (args.ValueKind == JsonValueKind.Array ? args.GetRawText() : "[]"));
                 return null;
             case (_, "setMuted") when resource.StartsWith("AudioSource[", StringComparison.Ordinal):
                 Muted[resource.Split('"')[1]] = args[0].GetBoolean();

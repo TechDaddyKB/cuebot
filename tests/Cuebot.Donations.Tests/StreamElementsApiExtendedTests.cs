@@ -14,10 +14,13 @@ public sealed class StreamElementsApiExtendedTests
     private readonly FakeHttpHandler _http;
     private readonly StreamElementsApi _api;
     private readonly Dictionary<string, string> _responses = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> _bad = new(StringComparer.Ordinal);   // answered with 400 and this message
 
     public StreamElementsApiExtendedTests()
     {
-        _http = new FakeHttpHandler(r => _responses.TryGetValue($"{r.Method.Method} {r.Uri.PathAndQuery}", out var body)
+        _http = new FakeHttpHandler(r => _bad.TryGetValue($"{r.Method.Method} {r.Uri.PathAndQuery}", out var message)
+            ? FakeHttpHandler.Json(JsonSerializer.Serialize(new { statusCode = 400, error = "Bad Request", message }), HttpStatusCode.BadRequest)
+            : _responses.TryGetValue($"{r.Method.Method} {r.Uri.PathAndQuery}", out var body)
             ? body.StartsWith('{') || body.StartsWith('[') ? FakeHttpHandler.Json(body) : new HttpResponseMessage(HttpStatusCode.Created) { Content = new StringContent(body) }
             : FakeHttpHandler.Json("""{"statusCode":404,"error":"Not Found","message":"nope"}""", HttpStatusCode.NotFound));
         _api = new StreamElementsApi(new HttpClient(_http), new Uri("https://api.test/kappa/v2/"));
@@ -42,6 +45,13 @@ public sealed class StreamElementsApiExtendedTests
         Assert.EndsWith("/mute", Last.Uri.AbsolutePath, StringComparison.Ordinal);
         await _api.SetBotMutedAsync(Jwt, C, false, default);
         Assert.EndsWith("/unmute", Last.Uri.AbsolutePath, StringComparison.Ordinal);
+        // The documented 400s for a bot that already is as asked are no failure; another 400 is.
+        _bad[$"POST /kappa/v2/bot/{C}/mute"] = "The bot is already muted in your channel";
+        _bad[$"POST /kappa/v2/bot/{C}/unmute"] = "The bot is currently not muted";
+        await _api.SetBotMutedAsync(Jwt, C, true, default);
+        await _api.SetBotMutedAsync(Jwt, C, false, default);
+        _bad[$"POST /kappa/v2/bot/{C}/mute"] = "The bot is not in your channel";
+        await Assert.ThrowsAsync<StreamElementsApiException>(() => _api.SetBotMutedAsync(Jwt, C, true, default));
         Assert.Equal(new StreamElementsBot(true, true, false, true, "StreamElements"), await _api.GetBotAsync(Jwt, C, default));
         Assert.Equal(42, await _api.GetBotCounterAsync(Jwt, C, "deaths", default));
         Assert.All(_http.Requests, r => Assert.Equal("Bearer " + Jwt, r.Authorization));
@@ -108,6 +118,21 @@ public sealed class StreamElementsApiExtendedTests
         _responses[$"GET /kappa/v2/points/{C}/bob"] = """{"username":"bob","points":10,"pointsAlltime":20}""";
         _responses[$"GET /kappa/v2/points/{C}/bob/rank"] = """{"rank":12}""";
         Assert.Equal(new StreamElementsPoints("bob", 10, 20, 12), await _api.GetUserPointsAsync(Jwt, C, "bob", default));
+    }
+
+    [Fact]
+    public async Task Store_items_without_a_limit_have_no_stock_until_one_is_set()
+    {
+        static StreamElementsStoreItem Item(string quantity) =>
+            StreamElementsApi.StoreItem(JsonDocument.Parse("{\"_id\":\"i1\",\"name\":\"Song\",\"quantity\":" + quantity + "}").RootElement);
+        Assert.Equal((-1, -1), (Item("""{"total":-1}""").Stock, Item("""{"total":-1,"current":0}""").Stock));   // documented: -1 = no limit
+        Assert.Equal(10, Item("""{"total":10}""").Stock);   // current is optional
+        Assert.Equal(0, Item("""{"total":10,"current":0}""").Stock);
+
+        _responses[$"GET /kappa/v2/store/{C}/items?limit=100&offset=0"] = """[{"_id":"i1","name":"Song","description":"d","enabled":true,"cost":5,"quantity":{"total":-1}}]""";
+        _responses[$"PUT /kappa/v2/store/{C}/items/i1"] = "Created";
+        Assert.Equal(3, (await _api.UpdateStoreItemAsync(Jwt, C, "Song", null, false, null, 3, default)).Stock);
+        Assert.Equal("""{"total":3,"current":3}""", Body(Last).GetProperty("quantity").GetRawText());
     }
 
     [Fact]
