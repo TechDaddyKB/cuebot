@@ -19,7 +19,7 @@ public sealed class StreamerBotStreamAppsPart(JsonFile<StreamAppsSettings> file)
         List<string> notes = [];
         if (melds.Count > 1) notes.Add("Only the first Meld Studio connection comes over, because Cuebot has one.");
         List<string> toDo = [];
-        if (SbJson.Str(StreamerBotNames.Settings(source, "lumiaStream"), "socketToken") is { Length: > 0 } && file.Value.Lumia.Token.Length == 0)
+        if (StreamerBotNames.Settings(source, "lumiaStream") is { } lumia && IsOn(lumia) && SbJson.Str(lumia, "socketToken") is { Length: > 0 } && file.Value.Lumia.Token.Length == 0)
             toDo.Add($"Copy the token from Lumia Stream (Settings, API) into Cuebot {Where}. The import does not copy sign-ins.");
         return StreamerBotSettingsImport.Plan("Stream apps", file, () => Read(source, StreamerBotNames.DefaultOf(melds)), notes, toDo);
     }

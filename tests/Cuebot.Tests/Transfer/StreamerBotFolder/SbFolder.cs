@@ -34,6 +34,15 @@ internal sealed class SbFolder : IDisposable
         return path;
     }
 
+    /// <summary>Zips the whole folder, as a user would.</summary>
+    public string ZipAll(string name = "Streamer.bot")
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"cuebot-sbtest-{Guid.NewGuid():N}.zip");
+        using var zip = ZipFile.Open(path, ZipArchiveMode.Create);
+        foreach (var file in Directory.GetFiles(Root, "*", SearchOption.AllDirectories)) zip.CreateEntryFromFile(file, name + "/" + Path.GetRelativePath(Root, file).Replace('\\', '/'));
+        return path;
+    }
+
     public StreamerBotSource Open() => StreamerBotSource.Open(Root);
 
     /// <summary>What a part gets to write with, when no action matters.</summary>

@@ -6,6 +6,9 @@ namespace Cuebot.Core.Transfer.StreamerBot.Folder;
 /// </summary>
 public static class StreamerBotFiles
 {
+    /// <summary>Where copies of Streamer.bot's web folders are, in the folder every profile shares.</summary>
+    public const string WebFolder = "web-files";
+
     public const int MostFiles = 5000;
     public const long MostBytes = 1L << 30;
 
@@ -152,10 +155,16 @@ public static class StreamerBotFiles
         return Path.Combine(folder, name);
     }
 
+    /// <summary>A file of a zip, by its path below the Streamer.bot folder: one in a folder of the user, and nothing that <see cref="List"/> leaves out.</summary>
+    internal static bool MayUnpack(IReadOnlyList<string> parts) => parts.Count > 0 && !(parts.Count > 1 && Own.Contains(parts[0])) && !parts.Any(p => p.StartsWith('.')) && !IsPrivateName(parts[^1]);
+
     public static bool IsPrivateFile(string path) => IsPrivate(new FileInfo(path));
 
     private static bool IsPrivate(FileSystemInfo entry) =>
-        entry.Name.StartsWith('.') || IsLink(entry.FullName) || entry is FileInfo && (PrivateTypes.Contains(entry.Extension) || PrivateNames.Contains(Path.GetFileNameWithoutExtension(entry.Name)) && !IsMedia(entry.Name) && !IsPage(entry.Name));
+        entry.Name.StartsWith('.') || IsLink(entry.FullName) || entry is FileInfo && IsPrivateName(entry.Name);
+
+    private static bool IsPrivateName(string file) =>
+        PrivateTypes.Contains(Path.GetExtension(file)) || PrivateNames.Contains(Path.GetFileNameWithoutExtension(file)) && !IsMedia(file) && !IsPage(file);
 
     // "login.html" and "auth.js" are parts of a page.
     private static bool IsPage(string name) => Path.GetExtension(name).ToLowerInvariant() is ".html" or ".htm" or ".css" or ".js";

@@ -95,8 +95,15 @@ internal sealed class StreamerBotSignInsPart(ProfileService profile, Func<IEnume
         }
         toDo.AddRange(Webhooks.Where(w => kinds.Contains(w.Prefix)).Select(w => $"Set up {w.Service} in \"Webhooks\"."));
         if (SbJson.Bool(StreamerBotNames.Settings(source, "youTube"), "botAutoConnect") == true && !done.Contains("YouTube bot")) toDo.Add("Sign in to your YouTube bot account in \"YouTube\".");
+        // Most messages of Streamer.bot say "use the bot account", also when there is none: then Cuebot sends them with the own account too.
+        if (!done.Contains("Twitch bot") && UsesTwitchBot(source))
+            toDo.Add("If you had a bot account on Twitch, sign in to it in \"Twitch\", too. Without it, your own account writes the messages.");
         return toDo;
     }
+
+    private static bool UsesTwitchBot(StreamerBotSource source) => SbJson.Objects(SbJson.Arr(source.Json(StreamerBotSource.Actions), "actions")).Any(UsesTwitchBot);
+
+    private static bool UsesTwitchBot(JsonObject at) => SbJson.Int(at, "type") is 10 or 560 && SbJson.Bool(at, "useBot") == true || SbJson.Objects(SbJson.Arr(at, "subActions")).Any(UsesTwitchBot);
 
     // These need only an address, which came over with the step.
     private static bool IsWebhook(string type) => type.StartsWith("discord.", StringComparison.OrdinalIgnoreCase) && type.Contains("webhook", StringComparison.OrdinalIgnoreCase);

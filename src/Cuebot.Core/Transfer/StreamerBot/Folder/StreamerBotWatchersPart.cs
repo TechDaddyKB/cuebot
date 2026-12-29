@@ -99,7 +99,7 @@ internal sealed class StreamerBotWatchersPart(WatcherService watchers) : IStream
     {
         if (SbJson.Str(from, names)?.Trim() is not { Length: > 0 } text) return null;
         // A path of another computer still tells the user what to watch.
-        return StreamerBotFiles.Resolve(source.Root, text) ?? (text.Contains(':') || text.StartsWith(@"\\", StringComparison.Ordinal) ? text : null);
+        return StreamerBotFiles.Resolve(source.IsZip ? null : source.Root, text) ?? (text.Contains(':') || text.StartsWith(@"\\", StringComparison.Ordinal) ? text : null);
     }
 
     private List<StreamerBotSetting> Compare(List<Want> wanted) =>

@@ -174,6 +174,7 @@ public sealed class StreamerBotFolderViewModel : ObservableObject, IAsyncDisposa
     /// <summary>Shows the parts of <paramref name="plan"/>; null closes them.</summary>
     internal void Show(StreamerBotFolderPlan? plan)
     {
+        if (_plan is { } old && old != plan) old.Source.Dispose();   // what was taken out of a zip is not needed any more
         _plan = plan;
         Parts.Clear();
         foreach (var part in plan?.Parts ?? []) Parts.Add(new StreamerBotPartViewModel(part, RaiseParts));
@@ -232,7 +233,11 @@ public sealed class StreamerBotFolderViewModel : ObservableObject, IAsyncDisposa
     }
 
     /// <summary>Cuebot closes: an import that runs is put back or finished first.</summary>
-    public async ValueTask DisposeAsync() => await Work.CloseAsync().ConfigureAwait(false);
+    public async ValueTask DisposeAsync()
+    {
+        await Work.CloseAsync().ConfigureAwait(false);
+        _plan?.Source.Dispose();
+    }
 }
 
 /// <summary>One kind of data under "Also in this folder", with its tick.</summary>

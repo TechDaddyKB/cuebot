@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using Cuebot.Core.Transfer;
 using Cuebot.Core.Transfer.StreamerBot.Folder;
 using LiteDB;
@@ -40,7 +41,49 @@ public sealed class StreamerBotFolderImportTests : IDisposable
         Assert.Equal(new DateTimeOffset(2026, 3, 4, 5, 6, 7, TimeSpan.Zero), source.SavedAt);
         var row = Assert.Single(source.Table(StreamerBotSource.GlobalsDb, "globals"));
         Assert.Equal(("deaths", 12L), (row.Text("_id"), row.Number("value")));
-        Assert.Equal(kind.EndsWith("zip", StringComparison.Ordinal) ? null : _folder.Root, source.Root);
+        if (kind == "folder zip") Assert.Equal("My bot", Path.GetFileName(source.Root));
+        else Assert.Equal(kind == "backup zip" ? null : _folder.Root, source.Root);
+        Assert.Equal(kind.EndsWith("zip", StringComparison.Ordinal), source.IsZip);
+        source.Dispose();
+        Assert.True(File.Exists(Path.Combine(_folder.Data, "actions.json")));   // only a private copy goes
+    }
+
+    [Fact]
+    public void What_an_import_left_off_is_remembered_on_disk()
+    {
+        var paths = new Cuebot.Core.AppPaths(Path.Combine(_folder.Root, "cuebot"));
+        var (a, b) = (Guid.NewGuid(), Guid.NewGuid());
+        new ImportWaiting(paths, null).Add([new(TransferKind.Action, a, "A", true, "Runs code.", ["Step"]) { ImportedActions = [a, b] }, new(TransferKind.Command, b, "B", false, "", [])]);
+        var again = new ImportWaiting(paths, null);
+        var item = again.Items("p")[0];
+        Assert.Equal((TransferKind.Action, a, "A", true, "Runs code.", "p", 2), (item.Kind, item.Id, item.Name, item.WasOn, item.ReviewReason, item.ProfileId, item.ImportedActions.Count));
+        again.Remove([a, b]);
+        Assert.False(File.Exists(paths.File(ImportWaiting.FileName)));
+        File.WriteAllText(paths.File(ImportWaiting.FileName), "{ broken");
+        Assert.Empty(new ImportWaiting(paths, null).Items(null));
+    }
+
+    [Fact]
+    public void A_zip_of_the_whole_folder_brings_the_users_own_files_and_nothing_else()
+    {
+        _folder.Basics().File("auth.db", "x");
+        foreach (var file in new[] { "web/index.html", "web/token.json", "web/.env", "web/users.db", "sounds/a.mp3", "logs/log.txt", "dlls/x.txt", "Streamer.bot.exe" })
+        {
+            var path = Path.Combine(_folder.Root, file);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllText(path, "x");
+        }
+        var zip = _folder.ZipAll();
+        using (var more = ZipFile.Open(zip, ZipArchiveMode.Update))
+            foreach (var bad in new[] { "Streamer.bot/../../outside.html", "Streamer.bot/web/../../../outside.html", @"Streamer.bot\..\outside.html", "Streamer.bot/C:/outside.html" }) more.CreateEntry(bad);
+        string root;
+        using (var source = StreamerBotSource.Open(zip))
+        {
+            root = source.Root!;
+            Assert.Equal(["sounds/a.mp3", "web/index.html"], Directory.GetFiles(root, "*", SearchOption.AllDirectories).Select(f => Path.GetRelativePath(root, f).Replace('\\', '/')).Order(StringComparer.Ordinal));
+        }
+        Assert.False(Directory.Exists(root));
+        File.Delete(zip);
     }
 
     [Fact]

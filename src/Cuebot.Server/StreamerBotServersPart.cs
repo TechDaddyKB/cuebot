@@ -17,7 +17,7 @@ namespace Cuebot.Server;
 public sealed class StreamerBotServersPart(ServerManager servers, JsonFile<ServerSettings> file, AppPaths paths) : IStreamerBotPart
 {
     /// <summary>Copies of web folders that were inside the Streamer.bot folder. Shared by every profile, like the server settings.</summary>
-    internal const string WebFolder = "web-files";
+    internal const string WebFolder = StreamerBotFiles.WebFolder;
 
     private const string Page = "\"Servers\"";
 
@@ -176,7 +176,8 @@ public sealed class StreamerBotServersPart(ServerManager servers, JsonFile<Serve
 
     /// <param name="Folder">Where the files are now.</param>
     /// <param name="Copy">The files to copy; null when the folder is used where it is.</param>
-    private sealed record WebMapping(string Path, string Folder, IReadOnlyList<string>? Copy);
+    /// <param name="Name">What the copy is called: like the folder, because imported C# code finds its files by that name.</param>
+    private sealed record WebMapping(string Path, string Folder, string Name, IReadOnlyList<string>? Copy);
 
     private static List<WebMapping> WebFolders(StreamerBotSource source, JsonObject? http, List<string> notes, List<string> toDo)
     {
@@ -187,9 +188,11 @@ public sealed class StreamerBotServersPart(ServerManager servers, JsonFile<Serve
             if (SbJson.AsString(value)?.Trim() is not { Length: > 0 } text) continue;
             var path = NetworkPolicy.NormalizePath(key);
             if (StreamerBotFiles.Resolve(source.Root, text) is not { } folder) { if (source.Root is null) outside++; else missing++; }
+            // Only what is copied out of a zip stays after the import.
+            else if (source.IsZip && source.Root is not null && StreamerBotFiles.Below(source.Root, folder) is not null && !Directory.Exists(folder)) missing++;
             else if (StreamerBotFiles.IsOwn(source.Root, folder)) own++;
             else if (!Path.Exists(folder)) missing++;
-            else if (StreamerBotFiles.Below(source.Root, folder) is null || File.Exists(folder)) all.Add(new WebMapping(path, folder, null));
+            else if (StreamerBotFiles.Below(source.Root, folder) is null || File.Exists(folder)) all.Add(new WebMapping(path, folder, "", null));
             else if (StreamerBotFiles.HasLink(source.Root!, folder)) Stay();
             else
             {
@@ -197,7 +200,7 @@ public sealed class StreamerBotServersPart(ServerManager servers, JsonFile<Serve
                 {
                     var scan = StreamerBotFiles.List(folder);
                     if (scan.TooMuch) Stay();
-                    else all.Add(new WebMapping(path, folder, scan.Files));
+                    else all.Add(new WebMapping(path, folder, StreamerBotFiles.Below(source.Root, folder)!, scan.Files));
                     leftOut += scan.LeftOut;
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { missing++; }
@@ -206,11 +209,11 @@ public sealed class StreamerBotServersPart(ServerManager servers, JsonFile<Serve
             void Stay()
             {
                 big++;
-                all.Add(new WebMapping(path, folder!, null));
+                all.Add(new WebMapping(path, folder!, "", null));
             }
         }
         if (leftOut > 0) notes.Add($"Left out of your web folders: {Count(leftOut, "file or folder", "files and folders")}. Cuebot does not copy databases, logins, programs, logs, hidden files or links.");
-        if (outside > 0) toDo.Add($"Add {Count(outside, "web folder", "web folders")} of Streamer.bot's HTTP server yourself in {Page}: a backup zip does not have those files.");
+        if (outside > 0) toDo.Add($"Add {Count(outside, "web folder", "web folders")} of Streamer.bot's HTTP server yourself in {Page}: this zip does not have those files, or too many of them.");
         if (own > 0) toDo.Add($"{Count(own, "web address shows", "web addresses show")} Streamer.bot's own folder, with its data and logins. That is not brought over. Put the pages in a folder of their own and add it in {Page}.");
         if (missing > 0) toDo.Add($"{Count(missing, "web folder", "web folders")} of Streamer.bot's HTTP server cannot be found or read. Add what you still need in {Page}.");
         if (big > 0) toDo.Add($"{Count(big, "web folder is", "web folders are")} too big to copy or a link, so Cuebot uses the files in the Streamer.bot folder. Do not delete that folder.");
@@ -231,7 +234,7 @@ public sealed class StreamerBotServersPart(ServerManager servers, JsonFile<Serve
             var folder = web.Folder;
             if (web.Copy is { } copy)
             {
-                folder = StreamerBotFiles.FreeName(paths.GetSharedDirectory(WebFolder), web.Path);
+                folder = StreamerBotFiles.FreeName(paths.GetSharedDirectory(WebFolder), web.Name);
                 made.Add(folder);
                 Directory.CreateDirectory(folder);
                 StreamerBotFiles.Copy(web.Folder, folder, copy, CancellationToken.None);

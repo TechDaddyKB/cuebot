@@ -71,7 +71,7 @@ public sealed class StreamerBotServersPartTests : IAsyncDisposable
         var server = Assert.Single(s.CustomServers);
         Assert.Equal((Guid.Parse(ServerId), "Game", 9100, "/game", false), (server.Id, server.Name, server.Port, server.Endpoint, server.AutoStart));
         var mapping = Assert.Single(s.Http.Mappings);
-        Assert.Equal(("/donothon", Path.Combine(Web, "donothon")), (mapping.Path, mapping.Folder));
+        Assert.Equal(("/donothon", Path.Combine(Web, "web")), (mapping.Path, mapping.Folder));
         Assert.Equal(["index.html", "js/app.js"], Directory.GetFiles(mapping.Folder, "*", SearchOption.AllDirectories).Select(f => Path.GetRelativePath(mapping.Folder, f).Replace('\\', '/')).Order(StringComparer.Ordinal));
         Assert.DoesNotContain(_manager.Statuses, x => x.Running);
 
@@ -79,6 +79,19 @@ public sealed class StreamerBotServersPartTests : IAsyncDisposable
         Assert.DoesNotContain(Secret, says + Saved);
         Assert.DoesNotContain(_bot.Log.Recent(), e => e.Message.Contains(Secret, StringComparison.Ordinal));
         foreach (var wanted in new[] { "Close Streamer.bot first", "allow LAN", "file://", "same port as one of Cuebot's own", "3 files and folders", "no usable address" }) Assert.Contains(wanted, says);
+    }
+
+    [Fact]
+    public async Task A_web_folder_comes_out_of_a_zip_of_the_whole_folder_too()
+    {
+        var zip = _folder.ZipAll();
+        using (var source = StreamerBotSource.Open(zip)) await Part.Plan(source)!.Write(SbFolder.Write());
+        var folder = Assert.Single(_manager.Settings.Http.Mappings).Folder;
+        Assert.Equal(Path.Combine(Web, "web"), folder);
+        Assert.True(File.Exists(Path.Combine(folder, "js", "app.js")));   // the private copy of the zip is gone, this one stays
+
+        using (var again = StreamerBotSource.Open(zip)) Assert.Equal(0, Part.Plan(again)!.Clashes);
+        File.Delete(zip);
     }
 
     [Fact]
@@ -109,7 +122,7 @@ public sealed class StreamerBotServersPartTests : IAsyncDisposable
         await plan.Write(SbFolder.Write(replace));
         Assert.Equal(replace ? (8090, false) : (8099, true), (s.WebSocket.Port, s.WebSocket.Enabled));
         Assert.Equal(replace ? ("ws://10.0.0.5:9001/feed", false) : ("ws://127.0.0.1:1/", true), (Assert.Single(s.CustomClients).Url, s.CustomClients[0].AutoConnect));
-        Assert.Equal(replace ? Path.Combine(Web, "donothon") : _paths.Logs, Assert.Single(s.Http.Mappings).Folder);
+        Assert.Equal(replace ? Path.Combine(Web, "web") : _paths.Logs, Assert.Single(s.Http.Mappings).Folder);
         Assert.Equal(replace, Directory.Exists(Web));
     }
 
@@ -149,7 +162,7 @@ public sealed class StreamerBotServersPartTests : IAsyncDisposable
         Settings($$""" "logs":"{{_paths.Logs.Replace(@"\", @"\\", StringComparison.Ordinal)}}","donothon":"web" """);
         var done = await Part.Plan(StreamerBotSource.Open(_folder.Zip("")))!.Write(SbFolder.Write());
         Assert.Equal(("/logs", _paths.Logs), (Assert.Single(_manager.Settings.Http.Mappings).Path, _manager.Settings.Http.Mappings[0].Folder));
-        Assert.Contains(done.ToDo!, t => t.Contains("backup zip", StringComparison.Ordinal));
+        Assert.Contains(done.ToDo!, t => t.Contains("this zip does not have", StringComparison.Ordinal));
         Assert.False(Directory.Exists(Web));
     }
 
@@ -160,7 +173,7 @@ public sealed class StreamerBotServersPartTests : IAsyncDisposable
         Directory.CreateSymbolicLink(Path.Combine(_folder.Root, "web", "more"), _folder.Data);
         File.CreateSymbolicLink(Path.Combine(_folder.Root, "web", "settings.html"), Path.Combine(_folder.Data, "settings.json"));
         await Part.Plan(_folder.Open())!.Write(SbFolder.Write());
-        Assert.Equal(2, Directory.GetFiles(Path.Combine(Web, "donothon"), "*", SearchOption.AllDirectories).Length);
+        Assert.Equal(2, Directory.GetFiles(Path.Combine(Web, "web"), "*", SearchOption.AllDirectories).Length);
 
         // A mapping that is a link itself is used where it is.
         Directory.CreateSymbolicLink(Path.Combine(_folder.Root, "linked"), Path.Combine(_folder.Root, "web"));

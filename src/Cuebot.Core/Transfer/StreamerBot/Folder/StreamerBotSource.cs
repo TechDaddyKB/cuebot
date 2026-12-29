@@ -63,7 +63,7 @@ public sealed class SbRow
 /// are opened: never the sign-ins (auth.db), the browser data, logs or programs. The databases are read from private copies,
 /// so nothing in the folder changes. No part of it is ever run.
 /// </summary>
-public sealed class StreamerBotSource
+public sealed class StreamerBotSource : IDisposable
 {
     public const string Actions = "actions.json", Commands = "commands.json", Settings = "settings.json", Obs = "obs.json", Rewards = "twitch_rewards.json",
         Users = "users.dat", Quotes = "quotes.dat", Hotkeys = "hotkeys.json", Midi = "midi.json", MeldStudio = "meld_studio.json";
@@ -80,8 +80,16 @@ public sealed class StreamerBotSource
     private readonly Dictionary<string, JsonObject> _json = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<(string Db, string Table), IReadOnlyList<SbRow>> _tables = [];
 
-    /// <summary>The Streamer.bot folder itself (the parent of "data"), or null for a zip: files next to the data cannot be reached then.</summary>
+    /// <summary>
+    /// The Streamer.bot folder itself (the parent of "data"). For a zip of the whole folder: a private copy of the user's own files in
+    /// it, which is gone after <see cref="Dispose"/>. Null for a backup zip, which has no such files.
+    /// </summary>
     public string? Root { get; private init; }
+
+    /// <summary>Read from a zip, so nothing may go on using files below <see cref="Root"/>.</summary>
+    public bool IsZip { get; private init; }
+
+    private DirectoryInfo? _unpacked;
 
     /// <summary>When the data was last saved, as far as the files tell.</summary>
     public DateTimeOffset? SavedAt { get; private set; }
@@ -112,15 +120,18 @@ public sealed class StreamerBotSource
     public static StreamerBotSource Open(string path, CancellationToken cancel = default)
     {
         var temp = Directory.CreateTempSubdirectory("cuebot-sb-");   // only this user can open it
+        DirectoryInfo? own = null;
         try
         {
             string? root = null;
-            if (File.Exists(path) && Path.GetExtension(path).Equals(".zip", StringComparison.OrdinalIgnoreCase)) Unpack(path, temp.FullName, cancel);
+            var isZip = File.Exists(path) && Path.GetExtension(path).Equals(".zip", StringComparison.OrdinalIgnoreCase);
+            if (isZip) root = Unpack(path, temp.FullName, own = Directory.CreateTempSubdirectory("cuebot-sb-"), cancel);
             else root = CopyFolder(File.Exists(path) ? Path.GetDirectoryName(Path.GetFullPath(path))! : path, temp.FullName, cancel);
-            var source = new StreamerBotSource { Root = root };
+            var source = new StreamerBotSource { Root = root, IsZip = isZip };
             source.Load(temp.FullName, cancel);
             if (source.Json(Actions) is null && source.Json(Settings) is null)
                 throw new StreamerBotFolderException("This is not a Streamer.bot folder: it has no \"data\" folder with Streamer.bot's files. Choose the folder that has Streamer.bot.exe in it.");
+            if (root is not null) (source._unpacked, own) = (own, null);
             return source;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
@@ -129,9 +140,21 @@ public sealed class StreamerBotSource
         }
         finally
         {
-            try { temp.Delete(recursive: true); }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { /* the system clears its temp folder */ }
+            Delete(temp);
+            Delete(own);
         }
+    }
+
+    public void Dispose()
+    {
+        Delete(_unpacked);
+        _unpacked = null;
+    }
+
+    private static void Delete(DirectoryInfo? temp)
+    {
+        try { if (temp is { } folder && Directory.Exists(folder.FullName)) folder.Delete(recursive: true); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { /* the system clears its temp folder */ }
     }
 
     // LiteDB keeps changes that are not in the file yet next to it: "globals-log.db".
@@ -156,13 +179,13 @@ public sealed class StreamerBotSource
         return Path.GetFileName(Path.TrimEndingDirectorySeparator(data)).Equals("data", StringComparison.OrdinalIgnoreCase) ? Path.GetDirectoryName(Path.GetFullPath(data))! : Path.GetFullPath(folder);
     }
 
-    private static void Unpack(string path, string temp, CancellationToken cancel)
+    private static string? Unpack(string path, string temp, DirectoryInfo own, CancellationToken cancel)
     {
         using var zip = ZipFile.OpenRead(path);
         // Streamer.bot's backups have the files at the top; a zip of the folder has them in "…/data/". Names never become paths.
         var folders = zip.Entries.Where(e => e.Name is Actions or Settings).Select(e => e.FullName[..^e.Name.Length].Replace('\\', '/'))
             .Where(f => f.Length == 0 || f.EndsWith("data/", StringComparison.OrdinalIgnoreCase)).Distinct().OrderBy(f => f.Length).ToList();
-        if (folders.Count == 0) return;
+        if (folders.Count == 0) return null;
         foreach (var name in Wanted)
         {
             var entry = zip.Entries.FirstOrDefault(e => e.FullName.Replace('\\', '/').Equals(folders[0] + name, StringComparison.OrdinalIgnoreCase));
@@ -171,15 +194,45 @@ public sealed class StreamerBotSource
             using var to = File.Create(Path.Combine(temp, name));
             Copy(from, to, cancel);
         }
+        return folders[0].Length == 0 ? null : UnpackOwn(zip, folders[0][..^"data/".Length], own.FullName, cancel);
     }
 
-    private static void Copy(Stream from, Stream to, CancellationToken cancel)
+    // The user's own files next to "data" (web pages, sounds, pictures), by the same rules as for a folder. Null when they are too many.
+    private static string? UnpackOwn(ZipArchive zip, string prefix, string temp, CancellationToken cancel)
+    {
+        var name = prefix.TrimEnd('/').Split('/')[^1];
+        var root = Path.Combine(temp, IsPlainName(name) ? name : "Streamer.bot");
+        Directory.CreateDirectory(root);
+        var files = 0;
+        long bytes = 0;
+        foreach (var entry in zip.Entries)
+        {
+            cancel.ThrowIfCancellationRequested();
+            var full = entry.FullName.Replace('\\', '/');
+            if (full.EndsWith('/') || !full.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) continue;
+            var parts = full[prefix.Length..].Split('/');
+            if (!parts.All(IsPlainName) || !StreamerBotFiles.MayUnpack(parts)) continue;
+            if (++files > StreamerBotFiles.MostFiles || (bytes += entry.Length) > StreamerBotFiles.MostBytes) return null;
+            var target = Path.Combine([root, .. parts]);
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            if (File.Exists(target)) continue;
+            using (var from = entry.Open())
+            using (var to = File.Create(target)) Copy(from, to, cancel, entry.Length);
+            File.SetLastWriteTimeUtc(target, entry.LastWriteTime.UtcDateTime);   // a second import compares it
+        }
+        return root;
+    }
+
+    // Names come out of the zip, so none may lead somewhere else.
+    private static bool IsPlainName(string name) => name.Length > 0 && !name.EndsWith('.') && !name.EndsWith(' ') && name.IndexOfAny(['/', '\\', ':', '\0', '*', '?', '"', '<', '>', '|']) < 0;
+
+    private static void Copy(Stream from, Stream to, CancellationToken cancel, long most = MostBytes)
     {
         var buffer = new byte[1 << 17];
         for (long total = 0, read; (read = from.Read(buffer)) > 0;)
         {
             cancel.ThrowIfCancellationRequested();
-            if ((total += read) > MostBytes) throw new StreamerBotFolderException("A file in it is too big for Cuebot to read (more than 1 GB).");
+            if ((total += read) > most) throw new StreamerBotFolderException("A file in it is damaged, or too big for Cuebot to read (more than 1 GB).");
             to.Write(buffer, 0, (int)read);
         }
     }

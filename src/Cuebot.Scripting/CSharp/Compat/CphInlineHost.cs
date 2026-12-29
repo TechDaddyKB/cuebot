@@ -130,7 +130,7 @@ internal sealed partial class CphInlineHost : IDisposable
     {
         var parse = CSharpParseOptions.Default.WithLanguageVersion(LanguageVersion.Latest);
         var tree = CSharpSyntaxTree.ParseText(code, parse, CSharpScriptCompiler.ScriptFileName, Encoding.UTF8);
-        tree = tree.WithRootAndOptions(AddBaseClass((CompilationUnitSyntax)tree.GetRoot()), parse);
+        tree = tree.WithRootAndOptions(AddBaseClass(UseProgramFolder((CompilationUnitSyntax)tree.GetRoot())), parse);
         var usings = CSharpSyntaxTree.ParseText(GlobalUsings, parse, "usings.cs", Encoding.UTF8);
 
         var compilation = CSharpCompilation.Create(
@@ -153,6 +153,13 @@ internal sealed partial class CphInlineHost : IDisposable
                    ?? throw new ScriptException("C# compile error: no CPHInline class found");
         return new Compiled(type);
     }
+
+    private static readonly HashSet<string> BaseDirectories = ["AppDomain.CurrentDomain.BaseDirectory", "System.AppDomain.CurrentDomain.BaseDirectory", "AppContext.BaseDirectory", "System.AppContext.BaseDirectory"];
+
+    /// <summary>The folder of the program is <see cref="ProgramFolder.Path"/> for this code: that is where its files were.</summary>
+    private static CompilationUnitSyntax UseProgramFolder(CompilationUnitSyntax root) => root.ReplaceNodes(
+        root.DescendantNodes().OfType<MemberAccessExpressionSyntax>().Where(m => m.Name.Identifier.ValueText == "BaseDirectory" && BaseDirectories.Contains(string.Concat(m.DescendantTokens().Select(t => t.Text)))),
+        (old, _) => SyntaxFactory.ParseExpression("global::Cuebot.Scripting.Compat.ProgramFolder.Path").WithTriviaFrom(old));
 
     /// <summary>Makes every <c>CPHInline</c> class derive from <see cref="CPHInlineBase"/>, keeping line numbers.</summary>
     private static CompilationUnitSyntax AddBaseClass(CompilationUnitSyntax root)

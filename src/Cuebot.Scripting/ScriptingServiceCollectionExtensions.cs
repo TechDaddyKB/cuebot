@@ -23,6 +23,7 @@ public static class ScriptingServiceCollectionExtensions
         services.AddSingleton(sp =>
         {
             var settings = sp.GetRequiredService<JsonFile<ScriptingSettings>>();
+            if (sp.GetService<AppPaths>() is { } paths) ProgramFolder.Copies = Path.Combine(paths.Shared, Core.Transfer.StreamerBot.Folder.StreamerBotFiles.WebFolder);
             return new CSharpScriptEngine(sp.GetRequiredService<ScriptApi>(), sp.GetRequiredService<CphServices>(),
                 () => settings.Value.CSharpReferences.Where(r => !string.IsNullOrWhiteSpace(r)).ToArray());
         });
