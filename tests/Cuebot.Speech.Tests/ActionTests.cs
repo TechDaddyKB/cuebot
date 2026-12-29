@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Cuebot.Core;
 using Cuebot.Core.Actions;
+using Cuebot.Core.Events;
 using Cuebot.Core.Scripting;
 using Cuebot.Speech.Tests.Fakes;
 using Microsoft.Extensions.DependencyInjection;
@@ -235,6 +236,53 @@ public class ActionTests
         Assert.Equal("Main", h.Users.Find("Twitch", "b1", null)!.Alias);
         Assert.Equal(1, args["stoppedCount"]);
         Assert.Equal(0, h.Service.QueueLength);
+    }
+
+    [Fact]
+    public async Task Stop_user_finds_the_texts_of_the_speak_step()
+    {
+        await using var h = await SpeechHarness.StartAsync();
+        h.Service.Paused = true;
+        await RunAsync(h, "speech.speak", new() { ["text"] = "%user% says hi" });
+        Assert.Equal("Bob", Assert.Single(h.Service.Queue).User);
+
+        Assert.Equal(1, (await RunAsync(h, "speech.stopUser", new()))["stoppedCount"]);
+        Assert.Equal(0, h.Service.QueueLength);
+    }
+
+    [Theory]
+    [InlineData("twitch.userBanned")]
+    [InlineData("twitch.userTimedOut")]
+    [InlineData("twitch.messageDeleted")]
+    public async Task Moderation_stops_a_viewers_words_but_not_the_actions_own(string moderation)
+    {
+        await using var h = await SpeechHarness.StartAsync();
+        h.Service.Paused = true;
+        var args = new Dictionary<string, object?>
+        {
+            ["user"] = "Bob", ["userId"] = "b1", ["platform"] = "Twitch", ["rawInput"] = "rude words", ["messageId"] = "m1",
+        };
+        void Speak(string text, Dictionary<string, object?> from) =>
+            _ = h.Service.SpeakAsync(text, new SpeakOptions { Source = "action" }.For(from, text));
+        Speak("Bob says: Rude words", args);
+        Speak("Bob loses this round", args);
+        // The announcement of the ban itself, even with the viewer's words in it.
+        Speak("Gone: rude words", new(args) { ["eventType"] = moderation });
+
+        h.Bus.Publish(new BotEvent(moderation, new Dictionary<string, object?> { ["userId"] = "b1", ["messageId"] = "m1" }));
+
+        Assert.Equal(["Bob loses this round", "Gone: rude words"], h.Service.Queue.Select(q => q.Text));
+    }
+
+    [Fact]
+    public async Task An_actions_voice_is_not_remembered_as_the_viewers_last_voice()
+    {
+        await using var h = await SpeechHarness.StartAsync();
+        h.Users.Update("Twitch", "b1", "Bob", u => u.LastVoice = "Main|e|v");
+
+        await RunAsync(h, "speech.speak", new() { ["text"] = "Welcome %user%", ["wait"] = "true" });
+
+        Assert.Equal("Main|e|v", h.Users.Find("Twitch", "b1", null)!.LastVoice);
     }
 
     [Fact]

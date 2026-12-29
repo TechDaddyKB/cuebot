@@ -60,7 +60,7 @@ public sealed class VoiceLibraryEngine(VoiceLibrary library, VoiceEngine engine,
 
     /// <summary>Which backend speaks <paramref name="voice"/> here, or why none can.</summary>
     public (VoiceBackend Backend, string? Why) Choose(LibraryVoice voice) =>
-        ChooseBackend(voice, engine.IsInstalled, PiperProgram is not null);
+        ChooseBackend(voice, engine.IsInstalled, PiperProgram is not null, engine.IsInstalling);
 
     /// <summary>
     /// The voice engine when it is installed: in CI's Whisper checks it speaks every format on Windows, macOS and Linux
@@ -68,12 +68,13 @@ public sealed class VoiceLibraryEngine(VoiceLibrary library, VoiceEngine engine,
     /// voice loaded between lines, and is the only one for retrained Piper, sherpa-onnx and Kokoro voices. Without it,
     /// classic Piper voices fall back to the Piper program, if there is one.
     /// </summary>
-    internal static (VoiceBackend Backend, string? Why) ChooseBackend(LibraryVoice voice, bool engineInstalled, bool piperProgram)
+    internal static (VoiceBackend Backend, string? Why) ChooseBackend(LibraryVoice voice, bool engineInstalled, bool piperProgram, bool engineInstalling = false)
     {
         if (voice.Problem is not null) return (VoiceBackend.None, voice.Problem);
         if (engineInstalled) return (VoiceBackend.VoiceEngine, null);
         if (voice.Format == VoiceFormat.Piper && piperProgram) return (VoiceBackend.PiperProgram, null);
         if (!VoiceEngine.CanInstall) return (VoiceBackend.None, "Cuebot's voice engine has no build for this computer.");
+        if (engineInstalling) return (VoiceBackend.None, $"{voice.Id} can speak as soon as Cuebot's voice engine is installed. That is happening now.");
         return (VoiceBackend.None, $"{voice.Id} needs Cuebot's voice engine: press \"Get voice engine\" on its card on the Engines tab (about {VoiceEngine.DownloadMegabytes} MB, once).");
     }
 

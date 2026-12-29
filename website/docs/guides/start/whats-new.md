@@ -29,6 +29,7 @@ Cuebot is easier to find your way in. Everything you made keeps working, and not
 - **[Buy Me a Coffee](../services/buy-me-a-coffee.md)** joins Ko-fi and the other webhook services: donations, shop orders, commissions, wishlist payments and memberships can start your actions, alerts and timers.
 - **PolyPop starts with the plugin's own port,** `38031`, so there is nothing to change. A port you already saved stays. See [PolyPop](../apps/polypop.md).
 - **Recent deliveries say why.** The list on the webhooks' **Relay** tab now shows the reason when a message was refused or skipped. It no longer shows the Throne URL token. Patreon's own **Send test** now counts as a test, not as money.
+- **Fixed: text from a Speak step kept talking.** **Stop user's speech** now also stops texts from actions that viewer started. A ban, a timeout or a deleted message stops them too, when they repeat what the viewer wrote.
 - **Fixed: eSpeak NG left out the last character** of a text without a full stop at the end: "It costs 25" was read as "It costs two".
 - **Fixed: Now Playing** did not start on Windows.
 - **Fixed: the Stream Deck plugin lost a pasted API token** when you clicked another key right after pasting. It is now saved at once.

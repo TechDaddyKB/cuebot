@@ -209,7 +209,7 @@
       "variables": {}
     },
     "speech.stopUser": {
-      "description": "Removes one viewer's waiting messages from the speech line and stops theirs if it is being read right now. Good when someone spams.",
+      "description": "Removes one viewer's waiting texts from the speech line and stops theirs if it is being read right now. That includes texts from Speak steps in actions this viewer started. Good when someone spams.",
       "fields": {
         "platform": "The site the viewer is on, like twitch. The default %platform% means whoever started the action.",
         "user": "The viewer's chat name. The default %user% means whoever started the action.",

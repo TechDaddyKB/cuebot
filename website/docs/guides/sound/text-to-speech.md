@@ -339,7 +339,7 @@ The **Thank new followers** example action already uses **Speak**.
 | **Set event speech** | Turns reading events (follows, subs, raids...) on or off. |
 | **Set voice alias** | Changes which alias is used for chat, events, the default or highlighted messages. |
 | **Set user voice** | Gives one viewer their own alias (empty resets it). |
-| **Stop user's speech** | Throws away one viewer's waiting texts. |
+| **Stop user's speech** | Throws away one viewer's waiting texts and stops the one being read. **Speak** steps in actions that viewer started count too. |
 | **Activate VoiceGate profile** | Switches to another VoiceGate profile. |
 
 All of them, with their settings: [Speech sub-actions](../../reference/sub-actions/speech.md). The triggers **Speech

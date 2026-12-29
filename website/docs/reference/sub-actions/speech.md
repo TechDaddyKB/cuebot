@@ -127,7 +127,7 @@ Stops the text being read right now. The next text in line (if any) is read afte
 
 ## Stop user's speech
 
-Removes one viewer's waiting messages from the speech line and stops theirs if it is being read right now. Good when someone spams.
+Removes one viewer's waiting texts from the speech line and stops theirs if it is being read right now. That includes texts from Speak steps in actions this viewer started. Good when someone spams.
 
 | Setting | What to put in |
 | --- | --- |

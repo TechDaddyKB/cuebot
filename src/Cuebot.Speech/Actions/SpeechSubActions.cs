@@ -79,7 +79,7 @@ internal sealed class SpeakSubAction(SpeechService speech) : ISubActionHandler
             Pitch = Own(parameters, "pitch"),
             Volume = Own(parameters, "volume"),
             Source = "action",
-        };
+        }.For(context.Args, parameters["text"]);
         var wait = parameters.GetBool("wait");
         var result = await speech.SpeakAsync(parameters["text"], options, wait, ct).ConfigureAwait(false);
         context.Args["success"] = !result.Skipped;

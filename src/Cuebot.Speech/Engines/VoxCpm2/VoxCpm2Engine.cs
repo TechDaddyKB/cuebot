@@ -29,7 +29,7 @@ public sealed class VoxCpm2Engine(VoxCpm2Runtime runtime, VoxCpm2Voices voices, 
         get
         {
             if (VoxCpm2Pins.RuntimesForThisComputer().Count == 0) return "VoxCPM2 has no build for this computer.";
-            if (!Runtime.IsInstalled) return "Not installed yet. Install it in Audio > Text to Speech > Engines.";
+            if (!Runtime.IsInstalled) return "Not installed yet. Install it on its card in Audio > Text to Speech > Engines.";
             return Voices.All().Count == 0 ? "Installed. Make a voice below to use it." : null;
         }
     }
