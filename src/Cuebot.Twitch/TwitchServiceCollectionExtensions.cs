@@ -27,6 +27,8 @@ public static class TwitchServiceCollectionExtensions
         services.AddSingleton<Cuebot.Core.Chat.IStreamLiveStatus>(sp => sp.GetRequiredService<TwitchService>());
         services.AddSingleton<Cuebot.Core.Users.WatchTime.IViewerListSource>(sp => sp.GetRequiredService<TwitchService>());
         services.AddSingleton<Cuebot.Core.Transfer.Profile.Import.ISourceTextProvider, TwitchSourceText>();
+        services.AddSingleton<Cuebot.Core.Transfer.StreamerBot.Folder.IStreamerBotPart, Transfer.StreamerBotTwitchRewardsPart>();
+        services.AddSingleton<Cuebot.Core.Transfer.StreamerBot.Folder.IStreamerBotPart, Transfer.StreamerBotSubCounterPart>();
         services.AddSingleton<Cuebot.Core.Games.IStreamCategoryTarget>(sp => new TwitchCategoryTarget(sp.GetRequiredService<TwitchService>()));
         services.AddSingleton<Cuebot.Core.Rewards.IChannelRewards>(sp => new TwitchChannelRewards(sp.GetRequiredService<TwitchService>()));
         services.AddSingleton<ITriggerProvider>(sp =>

@@ -717,7 +717,7 @@ Settings conventions:
 | 35013 | Kick > Channel > Stream Offline | kick.streamOffline |  |
 | 35012 | Kick > Channel > Stream Online | kick.streamOnline |  |
 | 35023 | Kick > Channel > Viewer Count Update | kick.viewerCountUpdate | `min`, `max` reported |
-| 35024 | Kick > Channel Reward > Reward Redemption | kick.rewardRedemption | `rewardId` reported |
+| 35024 | Kick > Channel Reward > Reward Redemption | kick.rewardRedemption | `rewardId` → `reward` when a whole Streamer.bot folder is imported (it knows the title), else reported |
 | 35010 | Kick > Chat > Chat Message | kick.chatMessage |  |
 | 35008 | Kick > Chat > First Words | users.firstWords | `username` filter reported |
 | 35021 | Kick > Emotes > SevenTV Emote Added | kick.sevenTvEmoteAdded |  |

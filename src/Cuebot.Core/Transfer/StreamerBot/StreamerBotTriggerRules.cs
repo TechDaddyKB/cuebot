@@ -312,8 +312,8 @@ public sealed partial class StreamerBotMappingTable
         Plain("35021", "Kick SevenTV Emote Added", "kick.sevenTvEmoteAdded");
         Plain("35022", "Kick SevenTV Emote Removed", "kick.sevenTvEmoteRemoved");
         Plain("35023", "Kick Viewer Count Update", "kick.viewerCountUpdate", "min", "max");
-        // Kick rewards are saved by id only; Cuebot's filter needs the title.
-        Plain("35024", "Kick Reward Redemption", "kick.rewardRedemption", "rewardId");
+        // Kick rewards are saved by id only and Cuebot's filter needs the title, which a whole Streamer.bot folder has.
+        With("35024", "Kick Reward Redemption", "kick.rewardRedemption", (s, c, l) => NameOrId(s, c, l, "rewardName", "rewardId") is { Length: > 0 } name ? [("reward", name)] : []);
         With("35025", "Kick Kicks Gifted", "kick.kicksGifted", (s, c, l) => Range(s, c, l, "minKicks", null));
 
         // ---------------------------------------------------------------- broadcast software

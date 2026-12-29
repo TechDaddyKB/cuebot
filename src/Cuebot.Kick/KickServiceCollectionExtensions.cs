@@ -42,6 +42,7 @@ public static class KickServiceCollectionExtensions
         services.AddSingleton(sp => new Cuebot.Core.Transfer.ImportAccount("Kick bot", () => sp.GetRequiredService<KickService>().IsBotSignedIn));
         services.AddSingleton<Cuebot.Core.Chat.IStreamLiveStatus>(sp => sp.GetRequiredService<KickService>());
         services.AddSingleton<Cuebot.Core.Transfer.Profile.Import.ISourceTextProvider, KickSourceText>();
+        services.AddSingleton<Cuebot.Core.Transfer.StreamerBot.Folder.IStreamerBotPart, Transfer.StreamerBotKickRewardsPart>();
         services.AddSingleton<Cuebot.Core.Games.IStreamCategoryTarget>(sp => new KickCategoryTarget(sp.GetRequiredService<KickService>()));
         services.AddSingleton<Cuebot.Core.Rewards.IChannelRewards>(sp => new KickChannelRewards(sp.GetRequiredService<KickService>()));
         services.AddSingleton<IEmoteChannelSource>(sp => new KickEmoteChannelSource(sp.GetRequiredService<KickService>()));

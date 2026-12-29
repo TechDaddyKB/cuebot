@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Cuebot.Core.Chat;
 
 namespace Cuebot.Core.Spending;
@@ -87,7 +88,24 @@ public sealed class SpendRecord
 
     /// <summary>The stream's currency (<see cref="SpendingSession.Currency"/>).</summary>
     public string Currency { get; set; } = "";
+
+    /// <summary>
+    /// For a purchase another bot recorded (<see cref="SpendingLedger.AddPast"/>): marks its record there, so importing again does not
+    /// count it twice, also after its viewer was forgotten. It belongs to no stream of Cuebot's.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? ImportKey { get; set; }
 }
+
+/// <summary>A purchase from another bot's history.</summary>
+/// <param name="Key">The same each time the same record is read; not a viewer's id.</param>
+/// <param name="User">Empty when nobody knows who it was: it then counts in the totals only.</param>
+internal sealed record PastPurchase(string Key, string Platform, string User, FeedSpend Spend, DateTimeOffset Time);
+
+/// <param name="Added">How many were new.</param>
+/// <param name="Unpriced">Of those, how many wait for exchange rates.</param>
+/// <param name="Undo">Takes them out again, saved to disk.</param>
+internal sealed record PastPurchases(int Added, int Unpriced, Action Undo);
 
 /// <summary>spending.json.</summary>
 public sealed class SpendingFile

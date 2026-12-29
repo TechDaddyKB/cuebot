@@ -312,28 +312,7 @@ public sealed class SpendingLedger : IPeriodicService, Users.IViewerDataStore, I
             if (spend.IsCharity && !settings.IncludeCharity) return;
             var session = SessionFor(time);
             var before = Leaders(platform);
-            var record = new SpendRecord
-            {
-                Time = time,
-                SessionId = session.Id,
-                Platform = platform,
-                User = user,
-                Label = spend.Label,
-                Unit = spend.Unit,
-                Quantity = spend.Quantity,
-                Tier = spend.Tier,
-                Currency = session.Currency,
-            };
-            if (spend.Unit == SpendUnit.Money)
-            {
-                record.PaidCurrency = spend.Currency.Length > 0 ? spend.Currency : "USD";
-                record.PaidAmount = spend.Quantity;
-            }
-            else
-            {
-                record.PaidCurrency = "USD";
-                record.PaidAmount = Math.Round(spend.Quantity * UnitPriceUsd(settings, platform, spend), 4);
-            }
+            var record = NewRecord(platform, user, spend, time, session.Id, session.Currency, settings);
             record.Value = Convert(record, session);
             if (emulated)
             {
@@ -356,6 +335,128 @@ public sealed class SpendingLedger : IPeriodicService, Users.IViewerDataStore, I
         if (recorded is not null) _bus.Publish(new BotEvent(SpendingEvents.Recorded, recorded));
         foreach (var args in leaders) _bus.Publish(new BotEvent(SpendingEvents.TopSpenderChanged, args));
     }
+
+    private static SpendRecord NewRecord(string platform, string user, FeedSpend spend, DateTimeOffset time, string sessionId, string currency, SpendingSettings settings)
+    {
+        var record = new SpendRecord
+        {
+            Time = time,
+            SessionId = sessionId,
+            Platform = platform,
+            User = user,
+            Label = spend.Label,
+            Unit = spend.Unit,
+            Quantity = spend.Quantity,
+            Tier = spend.Tier,
+            Currency = currency,
+        };
+        if (spend.Unit == SpendUnit.Money)
+        {
+            record.PaidCurrency = spend.Currency.Length > 0 ? spend.Currency : "USD";
+            record.PaidAmount = spend.Quantity;
+        }
+        else
+        {
+            record.PaidCurrency = "USD";
+            record.PaidAmount = Math.Round(spend.Quantity * UnitPriceUsd(settings, platform, spend), 4);
+        }
+        return record;
+    }
+
+    // ---------------------------------------------------------------- another bot's history
+
+    /// <summary>Two bots that ran side by side saw the same purchase within this time.</summary>
+    private static readonly TimeSpan SamePurchase = TimeSpan.FromMinutes(5);
+
+    /// <summary>How many of them <see cref="AddPast"/> would add.</summary>
+    internal int CountNewPast(IReadOnlyList<PastPurchase> purchases)
+    {
+        lock (_gate) return NewPast(purchases).Count;
+    }
+
+    /// <summary>
+    /// Adds purchases another bot recorded, all of them or none, and saves once. What is here already (from an earlier import, or
+    /// because Cuebot saw it too) is left out. They belong to no stream, so this stream's list, leaders and events do not change:
+    /// only <see cref="Changed"/> is raised. The rates of their days are not known, so the newest ones Cuebot has are used; without any
+    /// they wait for the next stream's.
+    /// </summary>
+    /// <exception cref="IOException">They could not be saved; nothing was added.</exception>
+    internal PastPurchases AddPast(IReadOnlyList<PastPurchase> purchases)
+    {
+        List<SpendRecord> added;
+        lock (_gate)
+        {
+            var settings = Data.Settings;
+            var rates = Data.Sessions.LastOrDefault(s => Same(s.Currency, settings.Currency) && s.Rates.Count > 0)?.Rates;
+            added = NewPast(purchases).OrderBy(p => p.Time).Select(p =>
+            {
+                var record = NewRecord(p.Platform, p.User.Trim().TrimStart('@'), p.Spend, p.Time, "", settings.Currency, settings);
+                record.ImportKey = p.Key;
+                record.Value = PastValue(record, rates);
+                return record;
+            }).ToList();
+            if (added.Count == 0) return new PastPurchases(0, 0, () => { });
+            Data.Entries.InsertRange(0, added);   // before Cuebot's own: the newest entry of a viewer gives the name
+            if (TrySave() is { } error)
+            {
+                Data.Entries.RemoveRange(0, added.Count);
+                Save();
+                throw new IOException("Could not save the purchases.", error);
+            }
+        }
+        Changed?.Invoke();
+        return new PastPurchases(added.Count, added.Count(r => r.Value is null), Undo);
+
+        void Undo()
+        {
+            var mine = added.ToHashSet<SpendRecord>(ReferenceEqualityComparer.Instance);
+            lock (_gate)
+            {
+                Data.Entries.RemoveAll(mine.Contains);
+                if (TrySave() is { } error) throw new IOException("Could not take the purchases out again.", error);
+            }
+            Changed?.Invoke();
+        }
+    }
+
+    // Under the lock.
+    private List<PastPurchase> NewPast(IReadOnlyList<PastPurchase> purchases)
+    {
+        var keys = new HashSet<string>(StringComparer.Ordinal);
+        var own = new Dictionary<(string, SpendUnit, double, long), List<SpendRecord>>();
+        foreach (var e in Data.Entries)
+        {
+            if (e.ImportKey is { } key) keys.Add(key);
+            else if (own.TryGetValue(Slot(e.Platform, e.Unit, e.Quantity, e.Time, 0), out var list)) list.Add(e);
+            else own[Slot(e.Platform, e.Unit, e.Quantity, e.Time, 0)] = [e];
+        }
+        return purchases.Where(p => keys.Add(p.Key) && !SeenHere(p)).ToList();
+
+        // Each of Cuebot's purchases stands for one of the other bot's, so two equal cheers in a row stay two.
+        bool SeenHere(PastPurchase p)
+        {
+            var user = p.User.Trim().TrimStart('@');
+            for (var near = -1; near <= 1; near++)
+            {
+                if (!own.TryGetValue(Slot(p.Platform, p.Spend.Unit, p.Spend.Quantity, p.Time, near), out var list)) continue;
+                var at = list.FindIndex(e => (e.Time - p.Time).Duration() <= SamePurchase && (user.Length == 0 || e.User.Length == 0 || Same(e.User, user))
+                                             && (p.Spend.Unit != SpendUnit.Money || Same(e.PaidCurrency, p.Spend.Currency)));
+                if (at < 0) continue;
+                list.RemoveAt(at);
+                return true;
+            }
+            return false;
+        }
+
+        static (string, SpendUnit, double, long) Slot(string platform, SpendUnit unit, double quantity, DateTimeOffset time, int near) =>
+            (platform.ToLowerInvariant(), unit, quantity, time.UtcTicks / SamePurchase.Ticks + near);
+    }
+
+    // Unlike Convert it never counts an unknown currency as it is: 50,000 VND would lead the list as $50,000.
+    private static double? PastValue(SpendRecord record, Dictionary<string, double>? rates) =>
+        Same(record.PaidCurrency, record.Currency) ? Math.Round(record.PaidAmount, 2)
+        : rates is not null && rates.TryGetValue(record.PaidCurrency, out var rate) && rate > 0 ? Math.Round(record.PaidAmount / rate, 2)
+        : null;
 
     /// <summary>The stream a purchase belongs to: the open one, or a new one when the last has ended or gone quiet.</summary>
     private SpendingSession SessionFor(DateTimeOffset time)
@@ -608,6 +709,11 @@ public sealed class SpendingLedger : IPeriodicService, Users.IViewerDataStore, I
                 record.Value = Convert(record, session);
                 if (Announce(record, session) is { } args) announcements.Add(args);
             }
+            foreach (var record in Data.Entries.Where(e => e.ImportKey is not null && e.Value is null))
+            {
+                record.Currency = session.Currency;
+                record.Value = PastValue(record, session.Rates);
+            }
             foreach (var record in _emulatedPending.Where(e => e.SessionId == sessionId).ToList())
             {
                 record.Value = Convert(record, session);
@@ -656,6 +762,13 @@ public sealed class SpendingLedger : IPeriodicService, Users.IViewerDataStore, I
     }
 
     private void Save() => _file?.ScheduleSave();
+
+    /// <summary>Saves now; why it failed, or null.</summary>
+    private Exception? TrySave()
+    {
+        Save();
+        return _file?.TrySave();
+    }
 
     public void Flush() => _file?.Flush();
 

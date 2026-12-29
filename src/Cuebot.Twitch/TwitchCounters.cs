@@ -44,6 +44,16 @@ public sealed class TwitchCounters
         }
     }
 
+    /// <summary>Sets all of it, with the subs per round. Does not roll over. The caller saves.</summary>
+    internal void RestoreSubCounter(SubCounterState state)
+    {
+        lock (_gate)
+        {
+            var counter = _settings().SubCounter;
+            (counter.Count, counter.Rollover, counter.RolloverCount) = (state.Count, state.Rollover, state.RolloverCount);
+        }
+    }
+
     /// <summary>
     /// Counts a subscription event (resubs and gifted subs only when the counter is set to). Returns the counter and
     /// the "twitch.subCounterRollover" event when this sub completed a round.
@@ -218,6 +228,12 @@ public sealed class TwitchCounters
         lock (_gate)
             return _settings().Rewards.Where(r => r.Value.Group.Equals(group.Trim(), StringComparison.OrdinalIgnoreCase))
                 .Select(r => r.Key).ToArray();
+    }
+
+    /// <summary>Works on every reward's state at once. The caller saves.</summary>
+    internal void WithRewards(Action<Dictionary<string, TwitchRewardState>> use)
+    {
+        lock (_gate) use(_settings().Rewards);
     }
 
     private void Change(string rewardId, Action<TwitchRewardState> change)

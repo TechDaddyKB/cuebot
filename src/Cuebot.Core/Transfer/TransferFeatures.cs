@@ -38,6 +38,9 @@ public static class TransferFeatures
         services.AddStreamerBotCommunityParts();
         services.AddSingleton(sp => new StreamerBot.Folder.StreamerBotFolderImport(sp.GetRequiredService<TransferService>(),
             sp.GetServices<StreamerBot.Folder.IStreamerBotPart>, sp.GetRequiredService<AppLog>()));
+        services.AddSingleton<StreamerBot.Folder.IStreamerBotPart>(sp => new StreamerBot.Folder.StreamerBotSupportPart(sp.GetRequiredService<Spending.SpendingLedger>(),
+            sp.GetRequiredService<Users.UserRegistry>(), sp.GetRequiredService<Users.YouTube.YouTubeViewerKeeper>()));
+        services.AddSingleton<StreamerBot.Folder.IStreamerBotPart>(sp => new StreamerBot.Folder.StreamerBotHistoryPart(sp.GetRequiredService<Variables.UserVariables>()));
         services.AddSingleton<IImportDependencySource>(sp => new CoreDependencySource(sp.GetServices<ImportAccount>, sp.GetServices<IConnectionStatus>,
             sp.GetService<OverlayStore>, sp.GetService<ElementStore>));
         services.AddSingleton<IScriptFunctionProvider>(sp => new TransferScriptFunctions(sp.GetRequiredService<TransferService>(),

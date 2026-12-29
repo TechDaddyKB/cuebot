@@ -16,6 +16,8 @@
     <InternalsVisibleTo Include="Cuebot.Integrations.Tests" />
     <!-- The check that can keep a chat message back (EventBus.Allows). -->
     <InternalsVisibleTo Include="Cuebot.Twitch.Tests" />
+    <!-- A made-up Streamer.bot folder with Kick rewards (StreamerBotSource.Of). -->
+    <InternalsVisibleTo Include="Cuebot.Kick.Tests" />
     <!-- Brings speech steps of a made-up source profile over with the real voice aliases. -->
     <InternalsVisibleTo Include="Cuebot.Speech.Tests" />
   </ItemGroup>

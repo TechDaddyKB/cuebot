@@ -76,17 +76,8 @@ public sealed class TwitchSubCounter
     public bool CountGiftedSubs { get; set; } = true;
 }
 
-/// <summary>A reward's group and redemption counters (reset when the stream goes online unless persisted).</summary>
-public sealed class TwitchRewardState
-{
-    /// <summary>Reward group name for the group sub-actions; empty means "not configured".</summary>
-    public string Group { get; set; } = "";
-
-    public bool PersistCounter { get; set; }
-    public bool PersistUserCounter { get; set; }
-    public int Counter { get; set; }
-    public Dictionary<string, int> UserCounters { get; set; } = new(StringComparer.Ordinal);
-}
+/// <summary>A Twitch reward's group and redemption counters.</summary>
+public sealed class TwitchRewardState : Cuebot.Core.Rewards.RewardState;
 
 public sealed class TwitchLatestSubscriber
 {
