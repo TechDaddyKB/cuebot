@@ -441,6 +441,8 @@ public sealed class ShopifyTracker : ISessionDataSource, IPeriodicService, IDisp
 
     // ---- stock ----
 
+    private static readonly TimeSpan StockTimeout = TimeSpan.FromSeconds(3);
+
     /// <summary>
     /// Asks the API (when connected) for an item's stock at every location, once per item: a delivery only names the
     /// location that changed. Never throws; without an answer the item's total stays unknown.
@@ -454,7 +456,10 @@ public sealed class ShopifyTracker : ISessionDataSource, IPeriodicService, IDisp
         }
         try
         {
-            if (await Api.StockAsync(itemId, ct).ConfigureAwait(false) is not { Count: > 0 } levels) return;
+            // Shopify waits only 5 seconds for the answer to a delivery, so a slow lookup is given up (and tried next time).
+            using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            limit.CancelAfter(StockTimeout);
+            if (await Api.StockAsync(itemId, limit.Token).ConfigureAwait(false) is not { Count: > 0 } levels) return;
             lock (_gate)
             {
                 var prefix = itemId + ":";
