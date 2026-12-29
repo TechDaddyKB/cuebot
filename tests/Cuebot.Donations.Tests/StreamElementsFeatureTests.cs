@@ -10,6 +10,7 @@ using Cuebot.Donations.StreamElements;
 using Cuebot.Donations.Tests.Support;
 using Cuebot.Donations.Transport;
 using Cuebot.Donations.Triggers;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Cuebot.Donations.Tests;
 
@@ -536,6 +537,32 @@ public sealed class StreamElementsFeatureTests : IAsyncLifetime
         Assert.Equal("run", (await _service.ContestActionAsync("refund", "", "")).Id);
         _responses["GET " + contests] = """{"active":"gone","contests":[]}""";
         Assert.Equal("gone", (await _service.ContestActionAsync("refund", "", "")).Id);
+    }
+
+    [Fact]
+    public async Task Run_contest_starts_the_contest_the_same_action_just_created()
+    {
+        var contests = $"/kappa/v2/contests/{ChannelId}";
+        _responses["POST " + contests] = """{"_id":"new","title":"Win?","state":"created","options":[]}""";
+        _responses["GET " + contests] = """{"active":null,"contests":[{"_id":"old","state":"completed"},{"_id":"new","state":"created"}]}""";
+        _responses[$"PUT {contests}/new/start"] = _responses[$"PUT {contests}/old/start"] = _responses[$"DELETE {contests}/new/refund"] = "Created";
+        var services = new ServiceCollection().AddCuebotCore(new AppPaths(Path.Combine(_dataDir, "app"))).AddDonations();
+        services.AddSingleton(new HttpClient(_http));
+        await using var provider = services.BuildServiceProvider();
+        provider.GetRequiredService<StreamElementsService>().Settings.JwtToken = Jwt;
+        static SubActionDefinition Step(string type, params (string Key, string Value)[] parameters) =>
+            new() { Type = type, Parameters = parameters.ToDictionary(p => p.Key, p => p.Value) };
+
+        await provider.GetRequiredService<ActionEngine>().RunAsync(new ActionDefinition
+        {
+            Name = "Contest",
+            SubActions = [Step("streamelements.createContest", ("title", "Win?"), ("options", "Yes, No")), Step("streamelements.contestAction", ("action", "start")),
+                Step("streamelements.contestAction", ("action", "refund"))],
+        }, new Dictionary<string, object?>());
+
+        // Refund has no active contest here, and does not take the one from before.
+        Assert.Equal([$"POST {contests}", $"PUT {contests}/new/start"],
+            _http.Requests.Where(r => r.Method != HttpMethod.Get).Select(r => $"{r.Method.Method} {r.Uri.AbsolutePath}"));
     }
 
     [Fact]
