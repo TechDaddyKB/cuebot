@@ -37,7 +37,6 @@ public sealed class StreamerBotFolderImportTests : IDisposable
             _ => _folder.Zip("My bot/data/"),
         });
 
-        Assert.Equal("1.0.7", source.Version);
         Assert.Equal(new DateTimeOffset(2026, 3, 4, 5, 6, 7, TimeSpan.Zero), source.SavedAt);
         var row = Assert.Single(source.Table(StreamerBotSource.GlobalsDb, "globals"));
         Assert.Equal(("deaths", 12L), (row.Text("_id"), row.Number("value")));

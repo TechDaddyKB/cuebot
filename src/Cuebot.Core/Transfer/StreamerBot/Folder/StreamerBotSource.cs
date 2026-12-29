@@ -83,9 +83,6 @@ public sealed class StreamerBotSource
     /// <summary>The Streamer.bot folder itself (the parent of "data"), or null for a zip: files next to the data cannot be reached then.</summary>
     public string? Root { get; private init; }
 
-    /// <summary>The version that last used the folder ("1.0.7"), or "".</summary>
-    public string Version => SbJson.Str(Json(Settings), "lastVersion") ?? "";
-
     /// <summary>When the data was last saved, as far as the files tell.</summary>
     public DateTimeOffset? SavedAt { get; private set; }
 

@@ -43,6 +43,6 @@ internal sealed class SbFolder : IDisposable
         "triggers":[{"id":"33333333-3333-3333-3333-333333333333","type":112,"enabled":true,"rewardId":"44444444-4444-4444-4444-444444444444"}],"subActions":[]}]}
         """)
         .File("commands.json", $$"""{"version":7,"commands":[{"id":"{{CommandId}}","name":"Hi","enabled":true,"mode":0,"command":"!hi","sources":1,"globalCooldown":0,"userCooldown":0}]}""")
-        .File("settings.json", """{"version":34,"lastVersion":"1.0.7","timedActions":{"timers":[]}}""")
+        .File("settings.json", """{"version":34,"timedActions":{"timers":[]}}""")
         .File("twitch_rewards.json", """{"version":1,"rewards":[{"id":"44444444-4444-4444-4444-444444444444","name":"Hydrate"}]}""");
 }

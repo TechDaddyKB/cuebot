@@ -66,7 +66,7 @@ public sealed class StreamerBotFolderImport(TransferService transfer, Func<IEnum
         if (data.Count == 0) return null;
         NameRewards(data, source);
         var version = SbJson.Str(source.Json(StreamerBotSource.Actions), "version");
-        return new JsonObject { ["meta"] = new JsonObject { ["name"] = "Streamer.bot" }, ["version"] = version, ["exportedFrom"] = source.Version, ["data"] = data }.ToJsonString();
+        return new JsonObject { ["meta"] = new JsonObject { ["name"] = "Streamer.bot" }, ["version"] = version, ["data"] = data }.ToJsonString();
 
         void Add(string name, JsonObject? from, string list)
         {
