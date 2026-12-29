@@ -218,7 +218,8 @@ The shared relay drops what arrives while Cuebot is closed, and a webhook can fa
 Cuebot asks Shopify every **Catch up every** minutes for paid orders and runs **Order Paid** for those that never
 arrived, marked `%isReplay%`. Tick **Skip caught-up orders** on the trigger to keep a late alert off screen; the order
 still counts, and the alert box does not pop them up (see [Missed alerts](../overlays/alerts.md#missed-alerts-catch-up)).
-Catch-up only looks at orders after you first connected, and at most 24 hours back.
+Catch-up only looks at orders paid after you first connected, and at most 24 hours back. An order made earlier and paid
+late is found too.
 
 ## Products widget
 

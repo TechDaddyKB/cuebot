@@ -167,6 +167,9 @@ many 4xx answers. Calls:
 | `GET /api/oauth2/v2/posts/{id}?fields[post]=title,url,is_paid,is_public,tiers,published_at` | after `posts:publish` / `posts:update`: `isPaid`, `isPublic`, `tierIds`, `tierNames` |
 | `GET` / `POST` / `PATCH /api/oauth2/v2/webhooks` | create the webhook for the relay URL with every `members:*` / `members:pledge:*` / `posts:*` trigger and save its `secret`; read `paused`, `num_consecutive_times_failed`, `last_attempted_at`; resume with `paused: false`. Patreon lists only webhooks made by the same client, so a webhook made by hand in the portal cannot be checked |
 
+A 429 is retried once after `errors[0].retry_after_seconds` (10 s when missing); above 2 minutes the call fails with how
+long to wait.
+
 Kept in patreon.json: campaign (name, vanity, url, currency, patron count), tiers, members (status, amount, cadence,
 tiers, since, linked Twitch / YouTube / Discord ids), last sync, webhook health. Totals: global variables
 `patreonPatronCount` (Patreon's count, else active members known), `patreonPaidCount` (active, amount > 0, not a gift
@@ -184,7 +187,8 @@ shop's webhooks gets its own event id, so money also has a content key (`placed:
 nothing else is compared by content, because a collection hidden, shown and hidden again sends the same data three times
 for real. Test events have no key: every press of the test button counts. Delivery
 is at least once and in no set order across topics (an `ORDER_UPDATED` can arrive before its `ORDER_PLACED`).
-`apiVersion` is never checked: the webhook-model example says `V1`, the spec `V1_BETA`. Arguments use Streamer.bot's
+`apiVersion` is never checked (it is `V1`). Fourthwall wants an answer within 5 seconds and makes 4 attempts in all, only
+after a timeout or when it cannot connect: a 4xx or 5xx answer is not sent again, a test event is sent once. Arguments use Streamer.bot's
 `fw.*` names (`fw.statmessageus` is kept as documented, `fw.message` is the same text), each also without the `fw.`
 prefix (Streamer.bot 1.0.7's runs). User text may arrive HTML-escaped (`&#39;`): `user` and `message` (the feed and
 speech) are HTML-decoded, the `fw.*` arguments keep the raw text (low confidence that this is needed; harmless when the
@@ -284,7 +288,7 @@ Others are ignored. `shopify.goalReached` follows the Order Paid that reaches th
 **Headers** (https://shopify.dev/docs/apps/build/webhooks/delivery-structure): `apiVersion` (`X-Shopify-API-Version`),
 `shopDomain` (`X-Shopify-Shop-Domain`), `triggeredAt` (`X-Shopify-Triggered-At`). The last-delivery line shows the API
 version; a version in its last 3 months of the 12-month window, retired (Shopify then "falls forward" to the oldest
-supported one) or newer than this quarter's stable release gets advice to pick this quarter's version, also logged once
+supported one; a version works until the 16th of the month 12 months after its release, 15:00 UTC) or newer than this quarter's stable release gets advice to pick this quarter's version, also logged once
 per version (`ShopifyApiVersions`, computed from `YYYY-MM`, no network). A Rejected delivery names its
 `X-Shopify-Shop-Domain` (each store signs with its own key).
 
@@ -327,8 +331,9 @@ days without a verified delivery (time kept in shopify.json). The relay answers 
 from the client credentials grant (`POST https://{shop}/admin/oauth/access_token`, `grant_type=client_credentials`,
 24-hour token cached and renewed 5 minutes early or once after a 401), or a pasted `shpat_` token from an older custom
 app. Scopes `read_orders`, `read_products`, `read_inventory`. Calls: `shop`, `products(query:"status:active")`,
-`inventoryItem(id)` (names for stock events and the stock per location, cached), `orders(query:"financial_status:paid created_at:>'…'")` (catch-up
-every N minutes from the first connection, at most 24 h back, and sales totals). GraphQL orders are converted to the
+`inventoryItem(id)` (names for stock events and the stock per location, cached), `orders(query:"financial_status:paid updated_at:>'…'")` (catch-up
+every N minutes from the first connection, at most 24 h back; an order counts from its last successful `SALE` / `CAPTURE`
+transaction, so one paid late is found and one that only changed is not) and with `created_at` (sales totals). GraphQL orders are converted to the
 REST webhook shape and run through the same mapping. Without protected customer data access
 Shopify leaves `customer` null and adds an error for each: the order is kept with the buyer "Someone" and the card says
 which access to request. THROTTLED / 429 is retried after 2, 4, 8 s; 401/403 stops

@@ -161,6 +161,13 @@ public sealed class ShopifyFeatureTests : IDisposable
         Assert.Contains("choose 2026-10", ShopifyApiVersions.Check("2025-07", now).Advice, StringComparison.Ordinal);
         Assert.Equal("", ShopifyApiVersions.Check("2026-07", now).Advice);
         Assert.Equal("2027-01", ShopifyApiVersions.LatestStable(new DateTimeOffset(2027, 1, 1, 0, 0, 0, TimeSpan.Zero)));
+
+        // A version works until the 16th of the month, 15:00 UTC.
+        var last = new DateTimeOffset(2027, 1, 16, 14, 59, 0, TimeSpan.Zero);
+        Assert.Equal((ShopifyVersionState.RetiringSoon, "2026-01"), (ShopifyApiVersions.Check("2026-01", last).State, ShopifyApiVersions.OldestSupported(last)));
+        Assert.Contains("retired on 16 January 2027", ShopifyApiVersions.Check("2026-01", last).Advice, StringComparison.Ordinal);
+        var after = last.AddMinutes(1);
+        Assert.Equal((ShopifyVersionState.Retired, "2026-04"), (ShopifyApiVersions.Check("2026-01", after).State, ShopifyApiVersions.OldestSupported(after)));
     }
 
     [Fact]
@@ -555,6 +562,21 @@ public sealed class ShopifyFeatureTests : IDisposable
     }
 
     [Fact]
+    public async Task Catch_up_finds_an_older_order_that_was_paid_late_but_not_one_that_only_changed()
+    {
+        UseApi();
+        await _shop.Tracker.ConnectAsync();
+        _clock.Advance(TimeSpan.FromMinutes(30));
+        _api.OrdersCreatedAt = _clock.GetUtcNow() - TimeSpan.FromDays(3);
+        // Both changed just now: 1001 was paid, 1002 was paid three days ago and shipped now.
+        _api.PaidAt = new() { ["1001"] = _clock.GetUtcNow() - TimeSpan.FromMinutes(5), ["1002"] = _api.OrdersCreatedAt };
+        Assert.Equal("Ran Order Paid for 1 order(s) that never arrived.", await _shop.Tracker.CatchUpAsync());
+        var e = _h.Events(ShopifyEventTypes.OrderPaid).Single();
+        Assert.Equal(("1001", 300L), (e.Args["orderId"], e.Args["delaySeconds"]));
+        Assert.Contains("updated_at:", _api.Requests.Last().Body, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Orders_without_protected_customer_data_access_still_count_and_the_status_says_what_to_do()
     {
         UseApi();
@@ -682,6 +704,20 @@ public sealed class ShopifyFeatureTests : IDisposable
 
         public DateTimeOffset OrdersCreatedAt { get; set; } = DateTimeOffset.UtcNow;
 
+        /// <summary>When an order's payment went through, per order id (none: the order has no transactions).</summary>
+        public Dictionary<string, DateTimeOffset> PaidAt { get; set; } = [];
+
+        private string Listed(string id, string firstName)
+        {
+            var order = JsonNode.Parse(Order(id, firstName, "LISTED", OrdersCreatedAt))!;
+            order["transactions"] = PaidAt.TryGetValue(id, out var at)
+                ? new JsonArray(
+                    new JsonObject { ["kind"] = "SALE", ["status"] = "FAILURE", ["processedAt"] = OrdersCreatedAt.ToString("O") },
+                    new JsonObject { ["kind"] = "SALE", ["status"] = "SUCCESS", ["processedAt"] = at.ToString("O") })
+                : new JsonArray();
+            return order.ToJsonString();
+        }
+
         /// <summary>Available stock per location id, for every item.</summary>
         public Dictionary<string, int> Stock { get; set; } = new() { ["24826418"] = 20 };
 
@@ -774,7 +810,7 @@ public sealed class ShopifyFeatureTests : IDisposable
                     + """{"message":"This app is not approved to access the Customer object.","path":["orders","nodes",1,"customer"],"extensions":{"code":"ACCESS_DENIED"}}]}""");
             if (body.Contains("orders(", StringComparison.Ordinal))
                 return Json(HttpStatusCode.OK, """{"data":{"orders":{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":["""
-                    + Order("1002", "Ada", "LISTED", OrdersCreatedAt) + "," + Order("1001", "Grace", "LISTED", OrdersCreatedAt) + "]}}}");
+                    + Listed("1002", "Ada") + "," + Listed("1001", "Grace") + "]}}}");
             return Json(HttpStatusCode.OK, """{"errors":[{"message":"Unknown query"}]}""");
         }
 

@@ -491,7 +491,7 @@
       "maturity": "partly",
       "pages": ["Webhooks"],
       "types": ["fourthwall."],
-      "note": "The relay passes messages on, and Fourthwall's own test messages were checked. A real message from Fourthwall was not tried yet.",
+      "note": "The relay passes messages on, and Fourthwall's published example messages were checked. No message from Fourthwall itself was tried yet.",
       "capabilities": [
         {
           "id": "fourthwall.api",

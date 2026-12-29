@@ -136,18 +136,19 @@ public sealed class ShopifyApi(HttpClient http, Func<ShopifyOptions> options, Ti
 
     /// <summary>
     /// Orders matching a Shopify search <paramref name="search"/> (like <c>financial_status:paid updated_at:&gt;'2026-11-11T00:00:00Z'</c>),
-    /// newest first, at most <paramref name="max"/> (pages of 50, up to 250), each turned into the shape of the order
-    /// webhook's payload so it reads exactly like a delivery.
+    /// newest first (last changed first with <paramref name="byUpdate"/>, which also reads when each was paid), at most
+    /// <paramref name="max"/> (pages of 50, up to 250), each turned into the shape of the order webhook's payload so it
+    /// reads exactly like a delivery.
     /// </summary>
-    public async Task<IReadOnlyList<string>> OrdersAsync(string search, int max, CancellationToken ct)
+    public async Task<IReadOnlyList<(string Json, DateTimeOffset? PaidAt)>> OrdersAsync(string search, int max, CancellationToken ct, bool byUpdate = false)
     {
         const string query = """
-            query($first: Int!, $after: String, $query: String) {
-              orders(first: $first, after: $after, query: $query, sortKey: CREATED_AT, reverse: true) {
+            query($first: Int!, $after: String, $query: String, $sort: OrderSortKeys!, $paid: Boolean!) {
+              orders(first: $first, after: $after, query: $query, sortKey: $sort, reverse: true) {
                 pageInfo { hasNextPage endCursor }
                 nodes {
                   id legacyResourceId name createdAt processedAt updatedAt cancelledAt test note sourceName currencyCode presentmentCurrencyCode
-                  displayFinancialStatus discountCodes
+                  displayFinancialStatus discountCodes transactions(first: 10) @include(if: $paid) { kind status processedAt }
                   totalPriceSet { shopMoney { amount currencyCode } presentmentMoney { amount currencyCode } }
                   customAttributes { key value }
                   customer { firstName lastName }
@@ -155,20 +156,27 @@ public sealed class ShopifyApi(HttpClient http, Func<ShopifyOptions> options, Ti
                     originalUnitPriceSet { shopMoney { amount } } } }
                 } } }
             """;
-        var orders = new List<string>();
+        var orders = new List<(string, DateTimeOffset?)>();
         string? after = null;
         while (orders.Count < Math.Min(max, 250))
         {
-            var variables = new JsonObject { ["first"] = Math.Min(50, max - orders.Count), ["query"] = search };
+            var variables = new JsonObject
+            {
+                ["first"] = Math.Min(50, max - orders.Count), ["query"] = search, ["sort"] = byUpdate ? "UPDATED_AT" : "CREATED_AT", ["paid"] = byUpdate,
+            };
             if (after is not null) variables["after"] = after;
             var data = await QueryAsync(query, variables, ct).ConfigureAwait(false);
             var page = data.Path("orders");
-            foreach (var o in page.Items("nodes")) orders.Add(RestOrder(o));
+            foreach (var o in page.Items("nodes")) orders.Add((RestOrder(o), PaidAt(o)));
             if (!(page.Path("pageInfo.hasNextPage") is { ValueKind: JsonValueKind.True }) || page.PathStr("pageInfo.endCursor") is not { Length: > 0 } cursor) break;
             after = cursor;
         }
         return orders;
     }
+
+    /// <summary>When the order's last payment went through; null when not asked for or not known.</summary>
+    private static DateTimeOffset? PaidAt(JsonElement o) => o.Items("transactions")
+        .Where(t => t.Str("status") == "SUCCESS" && t.Str("kind") is "SALE" or "CAPTURE").Max(t => Time(t.Str("processedAt")));
 
     /// <summary>A GraphQL order in the REST / webhook shape Cuebot's order mapping reads.</summary>
     internal static string RestOrder(JsonElement o)

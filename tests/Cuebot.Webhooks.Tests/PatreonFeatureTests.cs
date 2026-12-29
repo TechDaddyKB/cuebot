@@ -483,6 +483,32 @@ public sealed class PatreonFeatureTests : IDisposable
     }
 
     [Fact]
+    public async Task Too_many_requests_waits_as_long_as_patreon_asks_and_tries_once_more()
+    {
+        _patreon.Options.AccessToken = "creator-access";
+        var waits = new List<TimeSpan>();
+        _patreon.Tracker.Api.Delay = (by, _) =>
+        {
+            waits.Add(by);
+            return Task.CompletedTask;
+        };
+        _api.TooManyRequests = 1;
+        _api.RetryAfterSeconds = 9;
+        Assert.Equal("123456", await _patreon.Tracker.Api.CampaignIdAsync(default));
+        Assert.Equal([TimeSpan.FromSeconds(9)], waits);
+
+        _api.TooManyRequests = 5;   // once more only
+        var ex = await Assert.ThrowsAsync<HttpRequestException>(() => _patreon.Tracker.Api.CampaignIdAsync(default));
+        Assert.Contains("asked too often", ex.Message, StringComparison.Ordinal);
+        Assert.Equal(3, _api.TooManyRequests);
+
+        _api.RetryAfterSeconds = 1800;   // half an hour is not waited for
+        ex = await Assert.ThrowsAsync<HttpRequestException>(() => _patreon.Tracker.Api.CampaignIdAsync(default));
+        Assert.Contains("30 minute(s)", ex.Message, StringComparison.Ordinal);
+        Assert.Equal((2, 2), (_api.TooManyRequests, waits.Count));
+    }
+
+    [Fact]
     public async Task Create_webhook_registers_the_relay_url_saves_its_secret_and_resume_unpauses_it()
     {
         _patreon.Settings.Secret = "";
@@ -569,6 +595,8 @@ public sealed class PatreonFeatureTests : IDisposable
         public string ValidToken { get; set; } = "creator-access";
         public bool RefreshRefused { get; set; }
         public bool Paused { get; set; }
+        public int TooManyRequests { get; set; }
+        public int RetryAfterSeconds { get; set; }
         public int PreviousCents { get; set; } = 300;
         public string PreviousCurrency { get; set; } = "USD";
         private bool _created;
@@ -593,6 +621,11 @@ public sealed class PatreonFeatureTests : IDisposable
                 return Json(HttpStatusCode.OK, $$"""{"access_token":"{{ValidToken}}","refresh_token":"refresh-2","expires_in":2678400,"token_type":"Bearer"}""");
             }
             if (request.Headers.Authorization?.Parameter != ValidToken) return Json(HttpStatusCode.Unauthorized, """{"errors":[{"status":"401"}]}""");
+            if (TooManyRequests > 0)
+            {
+                TooManyRequests--;
+                return Json((HttpStatusCode)429, $$"""{"errors":[{"code_name":"RequestThrottled","status":"429","title":"You have made too many attempts. Please try again later.","retry_after_seconds":{{RetryAfterSeconds}}}]}""");
+            }
             return (request.Method.Method, path) switch
             {
                 ("GET", "/api/oauth2/v2/identity") => Json(HttpStatusCode.OK,

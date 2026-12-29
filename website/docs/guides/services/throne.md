@@ -87,7 +87,8 @@ Cuebot again, or generate a new token.
 Every Throne trigger has `%user%`, `%item%`, `%amount%`, `%currency%`, `%formattedAmount%`, `%message%`,
 `%throne.itemThumbnailUrl%` (a picture of the item), `%isAnonymous%` and `%isTest%`. An anonymous gifter's name is
 "Anonymous". **Gift Purchased** also has `%throne.isSurpriseGift%`; **Contribution Purchased** does not. For **Gift
-Crowdfunded**, `%user%` is filled only when Throne names someone, and `%amount%` is the item's price. Full
+Crowdfunded** Throne usually names nobody: `%user%` is then "Anonymous" and `%isAnonymous%` is True. `%amount%` is the
+item's price. Full
 details: [Throne triggers](../../reference/triggers/throne.md).
 
 Gifts and contributions go into the activity feed as tips, so they reach the credits and spoken events. Cuebot's

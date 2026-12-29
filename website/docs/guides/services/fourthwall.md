@@ -49,7 +49,8 @@ You need a Fourthwall shop. Setting up the Open API needs the **SUPER ADMIN** ro
 4. **Send test notification** sends a test message (marked as a test).
 
 Fourthwall signs each message with that key (`X-Fourthwall-Hmac-SHA256`), and Cuebot checks it. Fourthwall wants an
-answer within 2 seconds and makes up to 5 attempts; the relay answers at once.
+answer within 5 seconds and tries 4 times in all when it gets none; an error answer is not sent again
+([retry policies](https://docs.fourthwall.com/webhooks/retry-policies)). The relay answers at once.
 
 **Open API user** (optional; [Fourthwall: authentication](https://docs.fourthwall.com/guides/authentication.md)):
 

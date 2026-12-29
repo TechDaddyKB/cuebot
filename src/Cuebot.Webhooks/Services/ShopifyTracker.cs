@@ -633,8 +633,9 @@ public sealed class ShopifyTracker : ISessionDataSource, IPeriodicService, IDisp
         ? "Shopify does not give this app the buyers' names, so orders Cuebot reads itself say \"Someone\". " + ShopifyApi.CustomerDataHint : "";
 
     /// <summary>
-    /// Asks Shopify for orders paid recently (newer than the first connection, at most 24 hours back) and runs Order Paid
-    /// for those no delivery brought (an order already handled is skipped by its id). Returns a line for the UI.
+    /// Asks Shopify for orders paid recently (since the first connection, at most 24 hours back) and runs Order Paid
+    /// for those no delivery brought (an order already handled is skipped by its id). An older order only counts when its
+    /// payment is known to be recent: it is also listed when it merely changed, like being shipped. Returns a line for the UI.
     /// </summary>
     public async Task<string> CatchUpAsync(CancellationToken ct = default)
     {
@@ -647,17 +648,18 @@ public sealed class ShopifyTracker : ISessionDataSource, IPeriodicService, IDisp
             Data.CatchUpSince ??= now;
             since = Data.CatchUpSince.Value > now - CatchUpWindow ? Data.CatchUpSince.Value : now - CatchUpWindow;
         }
-        var search = $"financial_status:paid created_at:>'{since.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture)}'";
-        var orders = await Api.OrdersAsync(search, 100, ct).ConfigureAwait(false);
+        var search = $"financial_status:paid updated_at:>'{since.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture)}'";
+        var orders = await Api.OrdersAsync(search, 250, ct, byUpdate: true).ConfigureAwait(false);
         if (Api.CustomerNamesHidden && !_namesWarned) _log.Warn("Shopify", NamesNote);
         _namesWarned = Api.CustomerNamesHidden;
         var replayed = 0;
-        foreach (var json in orders.Reverse())
+        foreach (var (json, paidAt) in orders.Reverse())
         {
             if (JsonReaders.TryParse(json) is not { } order || order.Bool("test") || order.Has("cancelled_at")) continue;
             var created = ShopifyApi.Time(order.Str("processed_at")) ?? ShopifyApi.Time(order.Str("created_at"));
-            if (created is { } at && at <= since) continue;
-            if (await Replay(json, created is { } c ? now - c : TimeSpan.Zero, ct).ConfigureAwait(false)) replayed++;
+            var paid = paidAt ?? created;
+            if (paid is { } at && at <= since) continue;
+            if (await Replay(json, paid is { } p ? now - p : TimeSpan.Zero, ct).ConfigureAwait(false)) replayed++;
         }
         lock (_gate)
         {
@@ -676,7 +678,7 @@ public sealed class ShopifyTracker : ISessionDataSource, IPeriodicService, IDisp
     {
         var search = $"financial_status:paid created_at:>'{since.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture)}'";
         var orders = (await Api.OrdersAsync(search, 250, ct).ConfigureAwait(false))
-            .Select(o => JsonReaders.TryParse(o)).OfType<JsonElement>().Where(o => !o.Bool("test") && !o.Has("cancelled_at")).ToArray();
+            .Select(o => JsonReaders.TryParse(o.Json)).OfType<JsonElement>().Where(o => !o.Bool("test") && !o.Has("cancelled_at")).ToArray();
         var currency = orders.Select(o => o.Str("currency")).FirstOrDefault(c => c.Length > 0) ?? Data.Currency;
         return new ShopifyTotals(Math.Round(orders.Sum(o => o.Number("total_price")), 2), orders.Length,
             orders.Sum(o => o.Items("line_items").Sum(i => Math.Max(1, (int)i.Number("quantity")))), currency, since);
