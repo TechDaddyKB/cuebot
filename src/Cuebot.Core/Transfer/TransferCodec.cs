@@ -82,6 +82,17 @@ public static class TransferCodec
         bundle.Queues ??= [];
         bundle.Commands ??= [];
         bundle.Timers ??= [];
+        if (bundle.TimerGroups is { } groups)
+            foreach (var group in groups) group.Members ??= [];
+        if (bundle.ChatGames is { } games)
+        {
+            foreach (var game in games)
+            {
+                if (game is null) throw new TransferFormatException("A chat game is empty.");
+                if (game.Problem() is { } error) throw new TransferFormatException(error);
+            }
+            if (games.DistinctBy(g => g.Id).Count() != games.Count) throw new TransferFormatException("Duplicate chat game IDs.");
+        }
         bundle.Globals ??= [];
         return bundle;
     }

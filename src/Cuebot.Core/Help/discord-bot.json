@@ -141,6 +141,25 @@
         "text": "What it says after that word, like \"my stream\".",
         "streamUrl": "Only for Streaming: your Twitch or YouTube channel link, so the status turns purple and links to it."
       }
+    },
+    "discord.sendFile": {
+      "description": "Posts a picture, sound, video or other file from this computer in a Discord channel, using your Discord bot. The bot needs the Attach Files permission there.",
+      "fields": {
+        "channel": "The channel to post in. Pick it from the list (it shows your bot's servers), or type its name like #announcements.",
+        "path": "Choose a file on this computer. Variables in the path stay as typed. Everyone in the channel can download it. Cuebot sends up to 25 MB. Discord may allow less.",
+        "text": "A message to send with the file. Can be left empty.",
+        "embedTitle": "The embed's title, like \"I'm live!\". Leave every embed box empty for a plain message.",
+        "embedDescription": "The text inside the embed. Can be long (up to 4096 characters).",
+        "embedUrl": "A web link: clicking the title opens it. Your stream link is a good choice.",
+        "embedColor": "The colour of the embed's edge, like #9146FF. Words work too: twitch, youtube, kick, red, green, blue, purple.",
+        "embedImage": "A web link to a picture shown big in the embed, like your stream thumbnail.",
+        "rememberAs": "A name like \"live post\". Cuebot saves where the message is under this name, so the edit or delete step can find it later, even after a restart."
+      },
+      "variables": {
+        "discordMessageLink": "A link to the message that was posted",
+        "discordMessageId": "The message's ID",
+        "discordChannelId": "The ID of the channel it was posted in"
+      }
     }
   }
 }

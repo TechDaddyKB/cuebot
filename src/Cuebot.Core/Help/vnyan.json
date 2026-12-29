@@ -17,7 +17,7 @@
     "vnyan.send": {
       "description": "Sends a message to VNyan that runs your node graph: every \"API Message\" node with the same name starts, for example to throw something at your model or change an expression.",
       "fields": {
-        "action": "The name you typed into the API Message node in VNyan, for example Wave. Capital letters matter.",
+        "action": "The name you typed into the API Message node in VNyan, for example Wave.",
         "payload": "Optional extra values the node can use, one name=value per line, for example user=%user%. Variables are filled in after the lines are read, so quotes or line breaks in a chat message stay inside their value.",
         "numbers": "As text sends every value as text, which is what VNyan's dictionaries hold. As numbers sends values written like 100 or 2.5 as real numbers, for graphs that read the node's json output; values like 007 or 1,5 stay text."
       },
@@ -32,7 +32,7 @@
       "variables": {}
     },
     "vnyan.setParameter": {
-      "description": "Puts a value straight into a VNyan parameter, for example the latest donor's name or a bit total, so graphs and text props can use it. No node is needed. Type VNyan's OSC port on the VNyan card first.",
+      "description": "Puts a value straight into a VNyan parameter, for example the latest donor's name or a bit total, so graphs and text props can use it. No node is needed. The OSC port on the VNyan card must be the one in VNyan (28569 unless you changed it).",
       "fields": {
         "name": "The parameter's name without brackets, for example donor.",
         "value": "The value. Numbers use a dot for decimals (2.5).",
@@ -41,7 +41,7 @@
       "variables": {}
     },
     "vnyan.setParameters": {
-      "description": "Sets several VNyan parameters at once (sent together as one OSC bundle). Type VNyan's OSC port on the VNyan card first.",
+      "description": "Sets several VNyan parameters at once (sent together as one OSC bundle). The OSC port on the VNyan card must be the one in VNyan (28569 unless you changed it).",
       "fields": {
         "values": "One name=value per line, for example donor=%user% and amount=%amount%.",
         "type": "Number when it is one sets [name] for values like 100 or 2.5 and <name> for everything else. Text sets <name> for every value."

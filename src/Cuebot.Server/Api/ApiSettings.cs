@@ -17,4 +17,7 @@ public sealed class ApiServerSettings
     /// <summary>Bearer token for the REST API and MCP. Generated when the server first starts; never logged.</summary>
     [Secret]
     public string Token { get; set; } = "";
+
+    /// <summary>Programs the streamer allowed to connect without that token (see <see cref="ApiPairing"/>).</summary>
+    public List<PairedApp> Paired { get; set; } = [];
 }

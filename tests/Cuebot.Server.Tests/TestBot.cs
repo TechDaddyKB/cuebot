@@ -36,7 +36,7 @@ internal sealed class TestBot : IAsyncDisposable
 
         Api = new ScriptApi([new CoreScriptFunctions(), new VariableScriptFunctions(UserVariables), Functions, .. options.Functions]);
         Scripts = new CSharpScriptEngine(Api, new CphServices(new LateProvider(this)));
-        Registry = new Registry([Capture, new CSharpCodeSubAction(Scripts), new LogSubAction(), new IfSubAction(), new DelaySubAction()],
+        Registry = new Registry([Capture, new CSharpCodeSubAction(Scripts), new LogSubAction(), new IfSubAction(), new DelaySubAction(), new RunActionSubAction(Profile)],
             [.. PlatformTriggers, .. options.Triggers], [new CodeTriggerProvider(CodeTriggers), new CommandTriggers(Commands), new CoreTriggers(Profile)]);
         Timers = new TimerService(Profile, Bus);
         Transfer = new Cuebot.Core.Transfer.TransferService(Profile, Commands, Globals, () => Registry);
@@ -51,9 +51,10 @@ internal sealed class TestBot : IAsyncDisposable
             Credits = Credits, Registry = Registry, Timers = Timers, Transfer = Transfer, Scripts = Api,
             Connections = [Twitch, new FakeConnection("YouTube", ConnectionState.Disconnected), new FakeConnection("Donations", ConnectionState.Disconnected, setUp: true), Obs],
             Pronouns = options.Pronouns, Emotes = options.Emotes?.Invoke(Bus, Log),
-            Overlays = Overlays, OverlayAssets = OverlayAssets, OverlayFeed = OverlayFeed, SessionData = SessionData, Spending = Spending,
+            Wheels = options.WheelPaths is { } paths ? new(paths, Log, Elements, Bus, OverlayFeed, () => Engine) : null,
+            Overlays = Overlays, OverlayLive = OverlayLive, OverlayAssets = OverlayAssets, OverlayFeed = OverlayFeed, SessionData = SessionData, Spending = Spending,
             Widgets = Widgets, WidgetCode = WidgetCode, WidgetStore = WidgetStore, OverlayBridge = OverlayBridge, Elements = Elements,
-            AlertQueue = AlertQueue, Polls = Polls, ChatPolls = ChatPolls, Giveaways = Giveaways, Store = Store, Media = Media,
+            AlertQueue = AlertQueue, Polls = Polls, ChatPolls = ChatPolls, Giveaways = Giveaways, Store = Store, Media = Media, ViewerQueue = ViewerQueue,
             Quotes = Quotes, Points = Points, Groups = Groups, Packages = Packages, Gallery = Gallery, StreamElementsOverlays = StreamElements,
             Speech = Speech, Hotkeys = Hotkeys, Decks = Decks, Subathon = Subathon, Approvals = Approvals, Moderation = Moderation,
             Profiles = Profiles, FeatureRequests = FeatureRequests, MediaEditor = MediaEditor,
@@ -78,6 +79,8 @@ internal sealed class TestBot : IAsyncDisposable
 
     public AppLog Log { get; } = new();
     public Cuebot.Core.Overlays.OverlayStore Overlays { get; } = new(null, new AppLog());
+    private Cuebot.Core.Overlays.OverlayLive? _live;
+    public Cuebot.Core.Overlays.OverlayLive OverlayLive => _live ??= new(Overlays, Widgets, Bus);
     public Cuebot.Core.Overlays.AssetStore OverlayAssets { get; } = new(null);
     public Cuebot.Core.Overlays.ElementStore Elements { get; } = new(null, new AppLog());
     public Cuebot.Core.Overlays.Widgets.WidgetCodeStore WidgetCode { get; } = new(null);
@@ -129,11 +132,14 @@ internal sealed class TestBot : IAsyncDisposable
     private Cuebot.Core.Points.PointsService? _points;
     public Cuebot.Core.Giveaways.Giveaways Giveaways => _giveaways ??= new(null, Log, Bus, OverlayFeed, Points);
     private Cuebot.Core.Giveaways.Giveaways? _giveaways;
-    public Cuebot.Core.Store.PointsStore Store => _store ??= new(null, Log, Bus, Points, OverlayFeed);
+    public Cuebot.Core.Store.PointsStore Store => _store ??= new(null, Log, Bus, Points, OverlayFeed, profile: Profile);
 
     /// <summary>Media requests; video ids starting with "ok" exist (titled "Video " + id), any other is refused.</summary>
     public Cuebot.Core.Media.MediaRequests Media => _media ??= new(null, Log, Bus, OverlayFeed, new FakeMediaLookup(), Points);
     private Cuebot.Core.Media.MediaRequests? _media;
+
+    public Cuebot.Core.ViewerQueues.ViewerQueue ViewerQueue => _viewerQueue ??= new(null, Log, Bus, OverlayFeed);
+    private Cuebot.Core.ViewerQueues.ViewerQueue? _viewerQueue;
     private Cuebot.Core.Store.PointsStore? _store;
     private Cuebot.Core.Overlays.OverlayAlertQueue? _alertQueue;
     public Cuebot.Core.Overlays.OverlayFeed OverlayFeed => _overlayFeed ??= new Cuebot.Core.Overlays.OverlayFeed(Log);
@@ -257,6 +263,8 @@ internal sealed class TestBot : IAsyncDisposable
         await Manager.DisposeAsync();
         Emotes?.Dispose();
         _subathon?.Dispose();
+        _live?.Dispose();
+        Services.Wheels?.Dispose();
         Overlays.Dispose();
         OverlayAssets.Dispose();
         Elements.Dispose();
@@ -306,6 +314,7 @@ internal sealed class TestBot : IAsyncDisposable
 /// <summary>Optional extras: more script functions and trigger types, pronoun and emote services.</summary>
 internal sealed class TestBotOptions
 {
+    public AppPaths? WheelPaths { get; init; }
     public IReadOnlyList<IScriptFunctionProvider> Functions { get; init; } = [];
     public IReadOnlyList<ITriggerType> Triggers { get; init; } = [];
     public Cuebot.Core.Chat.Pronouns.PronounService? Pronouns { get; init; }

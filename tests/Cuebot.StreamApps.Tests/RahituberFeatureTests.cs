@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Net;
 using System.Text;
 using System.Text.Json;
+using Cuebot.Core.Actions;
 using Cuebot.Core;
 using Cuebot.Core.Transfer;
 using Cuebot.StreamApps.Rahituber;
@@ -190,6 +191,7 @@ public sealed class RahituberFeatureTests : IDisposable
             Content = new StringContent("<html>Directory listing</html>", Encoding.UTF8, "text/html"),
         })));
         var ex = await Assert.ThrowsAsync<StreamAppRequestException>(() => other.SetStateAsync("Hat", true));
+        Assert.Null(ex.Miss());
         Assert.Contains("Something else answers at 127.0.0.1:8000", ex.Message);
         Assert.Equal(ConnectionState.Error, other.State);
         var json = Create(new FakeRahituber(_ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)

@@ -57,7 +57,7 @@
       },
       "variables": {
         "user": "Name of the sender",
-        "jewels": "How many Jewels",
+        "jewels": "How many Jewels. When a gift is sent again in a combo, only the new Jewels",
         "giftName": "Name of the gift",
         "comboCount": "How many times in a row (a combo)",
         "message": "The text that came with it"
@@ -132,7 +132,7 @@
         "messageId": "ID of the deleted message",
         "targetUser": "Name of the person who wrote it, if Cuebot saw it",
         "targetMessage": "What it said, if Cuebot saw it",
-        "moderator": "Who deleted it"
+        "moderator": "Always empty: YouTube does not say who deleted it"
       }
     },
     "youtube.userBanned": {
@@ -322,7 +322,7 @@
       "description": "Gives someone a timeout in your YouTube live chat. They cannot write for a while. Needs a live stream.",
       "fields": {
         "user": "Who to pick: their YouTube channel ID (starts with \"UC\"), their @handle, or the name of someone who chatted recently. The default is the person who started this action.",
-        "duration": "How long, in seconds. Example: 300 for 5 minutes.",
+        "duration": "How long, in seconds. Example: 300 for 5 minutes. YouTube allows up to 86400 (24 hours); a longer time becomes 24 hours.",
         "broadcastId": "Leave empty to use your latest live (or about to be live) broadcast. Or type the broadcast's ID to pick another one."
       },
       "variables": {
@@ -332,7 +332,7 @@
       }
     },
     "youtube.unbanUser": {
-      "description": "Lifts a ban or timeout. It only works for bans and timeouts Cuebot gave during this session. For others, use YouTube Studio.",
+      "description": "Lifts a ban. It only works for bans Cuebot gave during this session. For others, use YouTube Studio. YouTube cannot end a timeout early: it ends by itself.",
       "fields": {
         "user": "Who to pick: their YouTube channel ID (starts with \"UC\"), their @handle, or the name of someone who chatted recently. The default is the person who started this action."
       },
@@ -452,8 +452,8 @@
     "youtube.createPoll": {
       "description": "Starts a poll in your YouTube live chat. Viewers vote right in the chat. Needs a live stream.",
       "fields": {
-        "question": "The poll question, like \"Which game next?\".",
-        "options": "The answers, one per line. You need 2 to 4.",
+        "question": "The poll question, like \"Which game next?\". Up to 100 characters.",
+        "options": "The answers, one per line. You need 2 to 4, each up to 35 characters.",
         "broadcastId": "Leave empty to use your latest live (or about to be live) broadcast. Or type the broadcast's ID to pick another one."
       },
       "variables": {

@@ -5,6 +5,8 @@ using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
+using Cuebot.Core.Users.WatchTime;
+using Cuebot.Core.Variables;
 
 namespace Cuebot.Core.Storage;
 
@@ -25,9 +27,82 @@ public static class SecretJson
     /// </summary>
     private static readonly ConditionalWeakTable<object, ConcurrentDictionary<(string Path, string Name), Origin>> Origins = new();
 
+    // Match JsonNode.Parse on read. Dictionary keys such as YouTube channel ids can differ only in case.
+    private static readonly JsonSerializerOptions WriteOptions = new(Json.Options) { PropertyNameCaseInsensitive = false };
+
+    // Only a private, normalized viewer snapshot may skip the JSON tree. A new property that
+    // could contain secrets, or even a single non-scalar value, needs the usual traversal.
+    private static readonly bool PlainViewers =
+        MembersOf(typeof(UserVariablesDocument)).All(m => !m.IsSecret && (IsLeaf(m.Property.PropertyType) || m.Property.Name == nameof(UserVariablesDocument.Users) ||
+            m.Property.PropertyType == typeof(List<OpenStake>) || m.Property.PropertyType == typeof(Dictionary<string, DateTimeOffset>))) &&
+        MembersOf(typeof(OpenStake)).All(m => !m.IsSecret && IsLeaf(m.Property.PropertyType)) &&
+        MembersOf(typeof(UserVariablesRecord)).All(m => !m.IsSecret && (IsLeaf(m.Property.PropertyType) || m.Property.Name == nameof(UserVariablesRecord.Variables)));
+
+    private static readonly bool PlainMinutes =
+        MembersOf(typeof(WatchTimeFile)).All(m => !m.IsSecret && (IsLeaf(m.Property.PropertyType) || m.Property.Name == nameof(WatchTimeFile.Viewers))) &&
+        MembersOf(typeof(WatchTimeEntry)).All(m => !m.IsSecret && IsLeaf(m.Property.PropertyType));
+
+    // The old JsonNode pass wrote timestamps as strings, escaping the plus in the offset.
+    private sealed class Timestamp : JsonConverter<DateTimeOffset>
+    {
+        public override DateTimeOffset Read(ref Utf8JsonReader reader, Type type, JsonSerializerOptions options) => reader.GetDateTimeOffset();
+
+        public override void Write(Utf8JsonWriter writer, DateTimeOffset value, JsonSerializerOptions options)
+        {
+            Span<char> text = stackalloc char[40];
+            value.TryFormat(text, out var length, "yyyy-MM-dd'T'HH:mm:ss.FFFFFFFzzz", System.Globalization.CultureInfo.InvariantCulture);
+            writer.WriteStringValue(text[..length]);
+        }
+    }
+
+    private static readonly JsonSerializerOptions ReadOptions = new(Json.Options) { ReadCommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
+    internal static readonly JsonSerializerOptions SnapshotOptions = new(WriteOptions) { Converters = { new Timestamp() } };
+
+    internal static bool CanStream<T>(T snapshot, string path)
+    {
+        if (PlainViewers && snapshot is UserVariablesDocument document)
+        {
+            foreach (var user in document.Users)
+                foreach (var value in user.Variables.Values)
+                    if (value is not (null or string or long or decimal or double or bool)) return false;
+        }
+        else if (!PlainMinutes || snapshot is not WatchTimeFile) return false;
+        if (HasStore(path)) Store(path).Update(Path.GetFileName(path), []);
+        return true;
+    }
+
+    // A normal viewer file has only scalar values. Hand-edited files with references
+    // still go through Resolve, including references written with JSON escapes.
+    internal static T? ReadViewers<T>(string path) where T : class
+    {
+        if (PlainMinutes && typeof(T) == typeof(WatchTimeFile))
+        {
+            using var file = File.OpenRead(path);
+            var minutes = JsonSerializer.Deserialize<WatchTimeFile>(file, ReadOptions);
+            if (minutes?.Viewers is null || minutes.Viewers.Any(e => e is null || Reference(e.UserName) || Reference(e.Platform) || Reference(e.UserId))) return null;
+            return minutes as T;
+        }
+        if (!PlainViewers || typeof(T) != typeof(UserVariablesDocument)) return null;
+        using var stream = File.OpenRead(path);
+        var document = JsonSerializer.Deserialize<UserVariablesDocument>(stream, ReadOptions);
+        if (document?.Users is null) return null;
+        foreach (var bet in document.OpenBets ?? [])
+            if (bet is null || Reference(bet.Platform) || Reference(bet.Id) || Reference(bet.Variable)) return null;
+        foreach (var user in document.Users)
+        {
+            if (user?.Variables is null || Reference(user.UserName) || Reference(user.Platform) || Reference(user.UserId)) return null;
+            foreach (var value in user.Variables.Values)
+                if (value is JsonElement element && (element.ValueKind is JsonValueKind.Object or JsonValueKind.Array ||
+                    element.ValueKind == JsonValueKind.String && Reference(element.GetString()))) return null;
+        }
+        return document as T;
+
+        static bool Reference(string? text) => text?.StartsWith(Prefix, StringComparison.Ordinal) == true;
+    }
+
     public static string Serialize<T>(T value, string path)
     {
-        var node = JsonSerializer.SerializeToNode(value, Json.Options);
+        var node = JsonSerializer.SerializeToNode(value, WriteOptions);
         var found = new List<Found>();
         Collect(value, node, "", true, found);
         if (found.Exists(f => f.Value.Length > 0) || HasStore(path))

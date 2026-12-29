@@ -35,7 +35,7 @@
 
   function socketUrl() {
     var scheme = location.protocol === "https:" ? "wss:" : "ws:";
-    return scheme + "//" + location.host + base() + "/ws?" + token();
+    return scheme + "//" + location.host + base() + "/ws?" + token() + (config.live ? "&live=1" : "") + (config.preview ? "&preview=1" : "");
   }
 
   function send(message) {
@@ -57,7 +57,14 @@
     Object.keys(layers).forEach(function (id) { postToLayer(layers[id], message); });
   }
 
+  // Account for the time spent fetching and starting a late widget frame.
+  function wheelDetail(entry) {
+    const view = (latest?.wheels || hello?.wheels)?.[entry.layer.id];
+    return view && { ...view, remaining: view.remaining - (performance.now() - (latest?.received || hello.received)) };
+  }
+
   function loadDetail(entry) {
+    const wheel = wheelDetail(entry);
     return {
       channel: { username: "", apiToken: "", id: "", providerId: "", avatar: "" },
       currency: hello?.currency || CURRENCY,   // the streamer's currency (Cuebot's Spending settings)
@@ -68,6 +75,8 @@
       polls: (hello && hello.polls) || [],   // Cuebot: the latest poll and prediction per source
       giveaway: (hello && hello.giveaway) || null,   // Cuebot: the current giveaway
       media: (hello && hello.media) || null,         // Cuebot: media requests
+      queue: (hello && hello.queue) || null,         // Cuebot: the viewer queue
+      ...(wheel ? { wheel } : {}),
       emulated: false
     };
   }
@@ -81,7 +90,10 @@
   /** Only http(s) addresses and Cuebot's own assets are used for media. */
   function safeUrl(url) {
     url = String(url || "").trim();
-    return /^https?:\/\//i.test(url) || url.indexOf("/assets/") === 0 ? url : "";
+    // The start is written out here, so an address can never bring its own scheme such as javascript:.
+    if (/^https:\/\//i.test(url)) return "https://" + url.slice(8);
+    if (/^http:\/\//i.test(url)) return "http://" + url.slice(7);
+    return url.indexOf("/assets/") === 0 ? "/assets/" + url.slice(8) : "";
   }
 
   /**
@@ -116,7 +128,7 @@
   }
 
   function media(tag, url, s) {
-    var el = document.createElement(tag);
+    var el = tag === "video" ? document.createElement("video") : document.createElement("img");
     el.className = "cuebot-media";
     el.style.objectFit = ["contain", "cover", "fill"].indexOf(s.fit) !== -1 ? s.fit : "contain";
     if (url) el.src = url;
@@ -170,7 +182,7 @@
           return el;
         });
         if (slides.length > 1) {
-          setInterval(function () {
+          box.slides = setInterval(function () {
             slides[index].classList.remove("shown");
             index = (index + 1) % slides.length;
             slides[index].classList.add("shown");
@@ -180,10 +192,64 @@
     }
   }
 
-  function buildLayers(stage) {
-    (config.layers || []).forEach(function (layer) {
-      if (!layer.visible) return;
+  var stage, latest;
+  var mounted = new Map();
+
+  function removeLayer(id) {
+    var old = mounted.get(id);
+    if (!old) return;
+    clearInterval(old.box.slides);
+    clearTimeout(old.leaving);
+    old.box.querySelectorAll("video").forEach(function (video) { video.pause(); });
+    old.box.remove();
+    mounted.delete(id);
+    delete layers[id];
+  }
+
+  /** Starts a shown layer's exit animation; returns its length in seconds, 0 without one. */
+  function leave(layer, box) {
+    var exit = layer.exit || {};
+    if (!/^[A-Za-z]+$/.test(exit.name || "") || exit.name === "none") return 0;
+    var seconds = Math.min(10, Number(exit.duration) || 1);
+    box.style.animation = "cuebot-" + exit.name + " " + seconds + "s both";
+    return seconds;
+  }
+
+  function hideLayer(layer) {
+    var old = mounted.get(layer.id);
+    if (!old || old.leaving) return;
+    var seconds = leave(layer, old.box);
+    if (seconds) old.leaving = setTimeout(function () { removeLayer(layer.id); }, seconds * 1000);
+    else removeLayer(layer.id);
+  }
+
+  function render(state) {
+    if (state.wheels) state.received ??= performance.now();
+    latest = state;
+    if (!stage) return;
+    if (state.version && state.version !== config.version) { reloadWithExits(); return; }
+    var changes = new Map(state.layers.map(function (layer) { return [layer.id, layer]; }));
+    (config.layers || []).forEach(function (saved, index) {
+      var layer = changes.get(saved.id) || saved;
+      if (layer.needsApproval) { removeLayer(layer.id); return; }
+      if (!layer.visible) {
+        const previous = layers[layer.id];
+        if (previous?.wheel) postToLayer(previous, { type: "event", listener: "alertService:toggleSound", event: { muted: true } });
+        hideLayer(layer);
+        return;
+      }
+      var old = mounted.get(layer.id);
+      if (old && !old.leaving && JSON.stringify(old.layer.settings) === JSON.stringify(layer.settings)) {
+        old.box.style.left = layer.x + "px";
+        old.box.style.top = layer.y + "px";
+        old.box.style.width = layer.width + "px";
+        old.box.style.height = layer.height + "px";
+        return;
+      }
+      removeLayer(layer.id);
       var box = layerBox(layer);
+      box.style.zIndex = index;
+      mounted.set(layer.id, { box: box, layer: layer });
       stage.appendChild(box);
       if (layer.type !== "custom") {
         staticLayer(box, layer);
@@ -203,6 +269,8 @@
       fetch(base() + "/l/" + encodeURIComponent(layer.id) + "?" + token(), { cache: "no-store" })
         .then(function (r) { return r.json(); })
         .then(function (doc) {
+          if (doc.needsApproval || !doc.src) return;
+          if (layers[layer.id] !== entry) return;
           entry.doc = doc;
           frame.addEventListener("load", function () {
             entry.frameReady = true;
@@ -210,8 +278,16 @@
           }, { once: true });
           frame.src = location.protocol + "//" + location.hostname + ":" + config.widgetPort + doc.src;
         })
-        .catch(function (e) { console.error("[Cuebot] could not load layer " + layer.name, e); });
+        .catch(function (e) { console.error("[Cuebot] could not load layer", layer.name, e); });
     });
+    if (state.wheels) Object.values(layers).forEach(entry => {
+      const view = wheelDetail(entry);
+      if (view) {
+        entry.wheel = true;
+        postToLayer(entry, { type: "event", listener: "cuebot-wheel", event: view });
+      }
+    });
+    if (config.live) window.cuebotItems(stage, state.items, state.audio, send);
   }
 
   // Requests from widgets (SE_API) go to Cuebot, tagged with the layer that asked.
@@ -227,8 +303,12 @@
 
   function onMessage(message) {
     switch (message.type) {
+      case "render":
+        render(message);
+        return;
       case "hello":
         hello = message;
+        if (hello.wheels) hello.received = performance.now();
         if (message.alerts) {
           setMuted(!!message.alerts.muted);
           setPaused(!!message.alerts.paused);
@@ -244,6 +324,7 @@
         }
         if (message.listener === "cuebot-giveaway" && hello) hello.giveaway = message.event;
         if (message.listener === "cuebot-media" && hello) hello.media = message.event;
+        if (message.listener === "cuebot-queue" && hello) hello.queue = message.event;
         broadcast({ type: "event", listener: message.listener, event: message.event });
         break;
       case "session":
@@ -287,13 +368,9 @@
         next.forEach(function (l) { if (l && l.visible) shown[l.id] = true; });
         var wait = 0;
         (config.layers || []).forEach(function (layer) {
-          var exit = layer.exit || {};
-          if (!layer.visible || shown[layer.id] || !/^[A-Za-z]+$/.test(exit.name || "") || exit.name === "none") return;
+          if (!layer.visible || shown[layer.id]) return;
           var box = document.querySelector('.cuebot-layer[data-layer="' + layer.id + '"]');
-          if (!box) return;
-          var seconds = Math.min(10, Number(exit.duration) || 1);
-          box.style.animation = "cuebot-" + exit.name + " " + seconds + "s both";
-          wait = Math.max(wait, seconds);
+          if (box) wait = Math.max(wait, leave(layer, box));
         });
         setTimeout(function () { location.reload(); }, wait * 1000);
       });
@@ -327,6 +404,15 @@
     socket.onclose = function () {
       clearInterval(pingTimer);
       socket = null;
+      if (config.live) {
+        // Without Cuebot nothing can stop a temporary item. The design stays on stream, as it was last shown.
+        if (latest?.wheels) Object.values(layers).forEach(entry => {
+          const view = wheelDetail(entry);
+          if (view) postToLayer(entry, { type: "event", listener: "cuebot-wheel", event: { ...view, audio: false } });
+        });
+        window.cuebotItems(stage, [], false, send);
+        if (!latest) render({ layers: [], items: [], audio: false });
+      }
       setTimeout(connect, retryMs);
       retryMs = Math.min(retryMs * 2, 30000);
     };
@@ -347,11 +433,12 @@
   };
 
   document.addEventListener("DOMContentLoaded", function () {
-    var stage = document.getElementById("cuebot-stage");
+    stage = document.getElementById("cuebot-stage");
     if (!stage) return;
     stage.style.width = config.width + "px";
     stage.style.height = config.height + "px";
-    buildLayers(stage);
+    if (!config.live) render({ layers: [] });
+    else if (latest) render(latest);
   });
 
   connect();

@@ -108,12 +108,12 @@ You need your own Streamlabs app connected for these.
 | Control Streamlabs alerts | Skip the alert on screen, pause or resume the queue, mute or unmute alert sounds, show or hide the media share video |
 | Get Streamlabs alert queue status | Sets `%slAlertsPaused%` |
 | Show a custom Streamlabs alert | Your own text, image, sound and duration in the alert box, styled like a donation, follow, subscription or host alert |
-| Send Streamlabs test alert | Streamlabs' own test alert, shown on stream |
+| Send Streamlabs test alert | Streamlabs' own test alert, shown on stream. Twitch: follow, subscription, donation, host, bits, raid. YouTube: new subscriber (**Follow**), subscription, membership, Super Chat, donation |
 | Switch Streamlabs alert profile | By profile name, e.g. a calmer set while Just Chatting |
 | Spin the Streamlabs wheel / Empty the Streamlabs tip jar / Roll the Streamlabs credits | One click each. Credits only roll while you are live |
-| Control Streamlabs media share | Play, pause, skip, volume, and requests, autoplay, auto-show or moderation on/off |
-| Get latest Streamlabs donations | Up to 100. Sets `%slDonationCount%` and, numbered from 0, `%slDonation0User%`, `%slDonation0Amount%`, `%slDonation0FormattedAmount%`, `%slDonation0Message%` … |
-| Get top Streamlabs donors | Adds up the last 100 donations in one currency (default USD). Sets `%slTopDonorCount%`, `%slTopDonor0User%`, `%slTopDonor0Total%`, `%slTopDonor0FormattedTotal%` … |
+| Control Streamlabs media share | Play, pause, skip, volume up or down (**Change by**, 1 when empty), and requests, autoplay, auto-show or moderation on/off |
+| Get latest Streamlabs donations | Up to 100. With a **Currency** the amounts are converted to it. Sets `%slDonationCount%` and, numbered from 0, `%slDonation0User%`, `%slDonation0Amount%`, `%slDonation0FormattedAmount%`, `%slDonation0Message%` … |
+| Get top Streamlabs donors | Adds up the last 100 donations, converted to one currency (default USD). Sets `%slTopDonorCount%`, `%slTopDonor0User%`, `%slTopDonor0Total%`, `%slTopDonor0FormattedTotal%` … |
 | Add a donation to Streamlabs | Records cash or another offline donation so goals count it |
 | Get / Add / Set Streamlabs points, Give everyone Streamlabs points, Reset everyone's Streamlabs points | Cloudbot loyalty points; uses the **Points channel** |
 | Get Streamlabs points leaderboard | Sets `%slPointsLeaderCount%`, `%slPointsLeader0User%`, `%slPointsLeader0Total%` … |

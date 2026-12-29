@@ -1,3 +1,4 @@
+using Cuebot.Core.Actions;
 using Cuebot.Core.Logging;
 
 namespace Cuebot.Speech;
@@ -84,7 +85,7 @@ public sealed class AudioService(IAudioPlayer player, AppLog? log = null)
     /// <exception cref="NotSupportedException">The file is not a supported audio format.</exception>
     public async Task<SoundPlayback> StartFileAsync(string path, PlaybackOptions options, string? tag, CancellationToken ct)
     {
-        if (!File.Exists(path)) throw new FileNotFoundException($"Sound file not found: {path}", path);
+        if (!File.Exists(path)) throw new FileNotFoundException($"Sound file not found: {path}", path).AsMiss(StepMiss.InputFileMissing);
         var bytes = await File.ReadAllBytesAsync(path, ct).ConfigureAwait(false);
         Func<CancellationToken, Task> play;
         TimeSpan duration;

@@ -28,6 +28,7 @@
         "state": "The state now showing",
         "stateId": "That state's id (the same as its name in new versions)",
         "previousState": "The state that was showing before",
+        "previousStateId": "The internal id of that state",
         "nodeName": "The node that changed (avatar state in veadotube mini)",
         "nodeId": "That node's id"
       }
@@ -68,11 +69,11 @@
     "veadotube.changeState": {
       "description": "Changes which avatar state veadotube shows, for example a surprised face when someone raids.",
       "fields": {
-        "mode": "Switch to this state, show it on top (and remember the one before), take it off, toggle it, pick a random state, or go back to the first state.",
-        "state": "The state's name exactly as in veadotube. Not needed for \"Back to the first state\". For Random, type several names separated by commas, or leave it empty to pick from all states.",
+        "mode": "Switch to this state, show it on top (and remember the one before), take it off, show it or take it off when it is already on (also when another state is on top of it), pick a random state, or forget the states below the one showing. In full veadotube, forgetting can also leave no state at all.",
+        "state": "The state's name exactly as in veadotube. Not needed for \"Forget the states below\". For Random, type several names separated by commas, or leave it empty to pick from all states.",
         "node": "Leave empty. Only full veadotube users with several State Events nodes type a node name here.",
         "seconds": "Seconds until the state goes back: a state shown on top is taken off, a switched or random state goes back to the one before. Leave empty to keep it.",
-        "instance": "Leave empty for the connected veadotube. To control another open veadotube at the same time (for example veadotube and veadotube mini, or two minis), type its name or address."
+        "instance": "Leave empty for the connected veadotube. To control another open veadotube at the same time (for example veadotube and veadotube mini, or two minis), type its name or address. If two have the same name, use the address: Which are open? on the veadotube card shows it."
       },
       "variables": {
         "veadotube.state": "The state that was asked for"

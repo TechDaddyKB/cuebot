@@ -24,6 +24,7 @@
     <None Include="..\Cuebot.Tests\TestData\streamerbot-1.0.7-trigger-defaults.json" Link="TestData\streamerbot-1.0.7-trigger-defaults.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Cuebot.Tests\TestData\streamerbot-1.0.7-subaction-defaults.json" Link="TestData\streamerbot-1.0.7-subaction-defaults.json" CopyToOutputDirectory="PreserveNewest" />
     <None Update="TestData\streamerbot-exported-setup.sb" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="TestData\step-approval.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <!-- The platform fakes of the module test projects, for the end-to-end Streamer.bot setup test. -->
   <ItemGroup>
@@ -33,8 +34,15 @@
     <Compile Include="..\Cuebot.Twitch.Tests\Support\FakeTimeProvider.cs" Link="Fakes\Twitch\FakeTimeProvider.cs" />
     <Compile Include="..\Cuebot.Obs.Tests\Fakes\FakeObsServer.cs" Link="Fakes\Obs\FakeObsServer.cs" />
     <Compile Include="..\Cuebot.Scripting.Tests\TestPython.cs" Link="Fakes\Scripting\TestPython.cs" />
+    <Compile Include="..\Cuebot.Tests\Transfer\Profile\SourceFixture.cs" Link="Fakes\Transfer\SourceFixture.cs" />
+    <Compile Include="..\Cuebot.Tests\Transfer\Profile\Import\ServiceStepTable.cs" Link="Fakes\Transfer\ServiceStepTable.cs" />
+    <Compile Include="..\Cuebot.Tests\Transfer\Profile\SourceProfile*.cs" Exclude="..\Cuebot.Tests\Transfer\Profile\*Tests.cs" Link="Fakes\Transfer\%(Filename)%(Extension)" />
     <Compile Include="..\Cuebot.Discord.Tests\Support\Fakes.cs" Link="Fakes\Discord\Fakes.cs" />
     <Compile Include="..\Cuebot.Obs.Tests\Fakes\FakeObsState.cs" Link="Fakes\Obs\FakeObsState.cs" />
     <Compile Include="..\Cuebot.Obs.Tests\Fakes\FakeStreamlabsServer.cs" Link="Fakes\Obs\FakeStreamlabsServer.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Builds a made-up Streamer.bot folder. -->
+    <Compile Include="..\Cuebot.Tests\Transfer\StreamerBotFolder\SbFolder.cs" Link="Fakes\SbFolder.cs" />
   </ItemGroup>
 </Project>

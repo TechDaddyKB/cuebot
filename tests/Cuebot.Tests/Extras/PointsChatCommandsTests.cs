@@ -59,6 +59,14 @@ public sealed class PointsChatCommandsTests : IDisposable
     }
 
     [Fact]
+    public void Points_answers_in_a_reply()
+    {
+        _points.Add("Twitch", "1", "alice", 1250);
+        _bus.Publish(Chat.Reply("!points"));
+        Assert.Equal("alice has 1,250 points (rank #1)", Assert.Single(_said).Text);
+    }
+
+    [Fact]
     public void Linking_needs_both_sides_and_then_shares_one_wallet()
     {
         _points.Add("Twitch", "1", "alice", 1000);

@@ -100,7 +100,8 @@ what changed, like `Hat (Toggle)`; it is empty when no sprite uses that key.
 ## Throwing
 
 **Throw things at avatar** throws the images you added as throwables in PNGTuber Remix. Throwables must be turned on
-there; otherwise the step says "throwing is not set up".
+there; otherwise the step says "throwing is not set up". If they are on but you added no image, PNGTuber Remix still
+answers that it worked, so the step says nothing and nothing flies.
 
 - **How many** can be `%bits%`, but each item is a physics object and thousands of them freeze PNGTuber Remix. Cuebot
   lowers any amount to the card's **Most per throw** (50 unless you change it). For big cheers, divide first, for

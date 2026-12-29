@@ -136,6 +136,39 @@ public sealed class TwitchPageTests : IAsyncDisposable
         Assert.Contains("winning outcome", vm.Polls.Error);
     }
 
+    /// <summary>Twitch answers "OK" to an empty prompt and keeps the old one: the tab shows that instead of just "saved".</summary>
+    [AvaloniaFact]
+    public async Task Saving_a_reward_with_an_emptied_prompt_says_Twitch_kept_it()
+    {
+        var log = new Cuebot.Core.Logging.AppLog();
+        using var settings = new Cuebot.Core.Storage.JsonFile<TwitchSettings>(Path.Combine(_dataDir, "twitch-reward.json"), log);
+        settings.Value.ClientId = "client";
+        settings.Value.AccessToken = "token";
+        settings.Value.UserId = "1337";
+        settings.Value.Scopes = [.. TwitchScopes.All];
+        using var http = new HttpClient(new RewardApi());
+        await using var service = new TwitchService(settings, http, new Cuebot.Core.Events.EventBus(log), log);
+        var item = new TwitchRewardItem(new TwitchReward("r1", "Hydrate", "Drink", 500, "#00E5CB", true, false, true, false, false, 0, 0, 0, true)) { Prompt = "" };
+        var tab = new TwitchRewardsViewModel(service);
+        tab.Rewards.Add(item);
+        tab.Selected = item;
+
+        await tab.SaveCommand.ExecuteAsync(null);
+
+        Assert.Equal("", tab.Error);
+        Assert.Equal("Drink", item.Prompt);
+        Assert.Contains("prompt is still there", tab.Info);
+    }
+
+    private sealed class RewardApi : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) =>
+            Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+            {
+                Content = new StringContent("""{"data":[{"id":"r1","title":"Hydrate","prompt":"Drink","cost":500}]}"""),
+            });
+    }
+
     [AvaloniaFact]
     public void Reward_items_turn_into_reward_updates()
     {

@@ -13,7 +13,7 @@ namespace Cuebot.Webhooks.Services;
 /// HMAC-SHA256 of the raw body keyed with the shop's webhook secret (platform apps use
 /// <c>X-Fourthwall-Hmac-Apps-SHA256</c>, also accepted). Every event is an envelope
 /// <c>{ testMode, id, webhookId, shopId, type, apiVersion, createdAt, data }</c>; dedupe on <c>id</c>. <c>apiVersion</c>
-/// is never checked (examples say V1, the spec V1_BETA). Arguments use Streamer.bot's <c>fw.*</c> names.
+/// is never checked (it is V1). Arguments use Streamer.bot's <c>fw.*</c> names.
 /// <para>
 /// Money only counts when it arrived: a <c>DONATION</c> that is not <c>COMPLETED</c> has amount 0 (the trigger can still
 /// run for it), and an order that is not a purchase (a creator's samples order, a stream gift or giveaway link being
@@ -70,6 +70,7 @@ public sealed class FourthwallWebhookHandler(JsonFile<WebhooksSettings> settings
 
     private protected override IReadOnlyList<BotEvent> BeforePublish(WebhookEvent e)
     {
+        if (e.Type == FourthwallEventTypes.GiftPurchase) MarkRepeatGift(e);
         Tracker.Record(e.Type, e.Args);
         return [];
     }
@@ -133,21 +134,37 @@ public sealed class FourthwallWebhookHandler(JsonFile<WebhooksSettings> settings
             // The spec's PRODUCT_UPDATED is a page of products ({product:{results:[...]}}); one event per product.
             var products = page.Items("results").Where(p => p.ValueKind == JsonValueKind.Object).ToArray();
             return products.Length == 1
-                ? [One(envelope, products[0], kind, type, isTest, options, [id, ContentKey(kind, products[0])])]
-                : [.. products.Select(p => One(envelope, p, kind, type, isTest, options, [$"{id}:{p.Str("id")}", ContentKey(kind, p)]))];
+                ? [One(envelope, products[0], kind, type, isTest, options, isTest ? [] : [id])]
+                : [.. products.Select(p => One(envelope, p, kind, type, isTest, options, isTest ? [] : [$"{id}:{p.Str("id")}"]))];
         }
-        return [One(envelope, data, kind, type, isTest, options, [id, ContentKey(kind, data)])];
+        return [One(envelope, data, kind, type, isTest, options, isTest ? [] : [id, PaidKey(type, data)])];
     }
 
     /// <summary>
-    /// A second duplicate key from the event's content (type + SHA-256 of the data, whitespace normalised). Catch-up reads
-    /// events from Fourthwall's event list, whose ids are not documented to equal the delivery envelope's id; the same
-    /// event delivered and listed has the same data, so it still counts once.
+    /// An order or donation id, so the same money never counts twice when two of the shop's webhooks send it to Cuebot
+    /// (each webhook gets its own event id). Nothing else is compared by content: a collection hidden, shown and hidden
+    /// again sends the same data under a new event id, and all three are real. Test notifications have no key at all
+    /// (Fourthwall sends each one once), so every press counts; a replay by the relay is caught by the delivery id.
     /// </summary>
-    internal static string ContentKey(string kind, JsonElement data)
+    private static string PaidKey(string type, JsonElement data) => data.Str("id") is not { Length: > 0 } id ? "" : type switch
     {
-        var canonical = System.Text.Json.Nodes.JsonNode.Parse(data.GetRawText())?.ToJsonString() ?? "";
-        return $"{kind}:{Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(canonical)))}";
+        FourthwallEventTypes.OrderPlaced => $"placed:{id}",
+        FourthwallEventTypes.Donation => $"donation:{id}:{data.Str("status")}",
+        _ => "",
+    };
+
+    /// <summary>
+    /// Fourthwall sends GIFT_PURCHASE again when a draw is redone: the same giveaway id, but nobody paid again. The second
+    /// one has amount 0 and <c>fw.isRepeatGift</c> true (<c>fw.total</c> keeps Fourthwall's number).
+    /// </summary>
+    private void MarkRepeatGift(WebhookEvent e)
+    {
+        var giveaway = WebhookFilters.Text(e.Args, "fw.id");
+        var repeat = e.Args["isTest"] is not true && giveaway.Length > 0 && !Seen.AddAll([$"{Service}:gift:{giveaway}"]);
+        e.Args["fw.isRepeatGift"] = repeat;
+        if (!repeat) return;
+        e.Args["amount"] = 0m;
+        e.Args["formattedAmount"] = Money.Format(0, WebhookFilters.Text(e.Args, "currency"));
     }
 
     private static WebhookEvent One(JsonElement envelope, JsonElement data, string kind, string type, bool isTest, FourthwallOptions options,
@@ -583,8 +600,8 @@ public sealed class FourthwallWebhookHandler(JsonFile<WebhooksSettings> settings
         ["giftDrawStarted"] = Event("GIFT_DRAW_STARTED", "sampledrawstart",
             Draw("""[{"id":"gft_1","status":"AVAILABLE"},{"id":"gft_2","status":"AVAILABLE"}]""")),
         ["giftDrawEnded"] = Event("GIFT_DRAW_ENDED", "sampledrawend", Draw("""
-            [{"id":"gft_1","status":"AVAILABLE","winner":{"username":"LuckyViewer","selectedAt":"2026-10-27T15:06:10.000+00:00","redeemUri":"https://shop.example.com/gifts/gft_1"}},
-             {"id":"gft_2","status":"AVAILABLE","winner":{"username":"","selectedAt":"2026-10-27T15:06:10.000+00:00","redeemUri":"https://shop.example.com/gifts/gft_2"}}]
+            [{"id":"gft_1","status":"AVAILABLE","winner":{"username":"LuckyViewer","selectedAt":"2026-10-27T15:06:10.000+00:00","redeemUri":"https://shop.example.com/redeem"}},
+             {"id":"gft_2","status":"AVAILABLE","winner":{"username":"","selectedAt":"2026-10-27T15:06:10.000+00:00","redeemUri":"https://shop.example.com/redeem"}}]
             """)),
         ["thankYouSent"] = Event("THANK_YOU_SENT", "samplethanks", """
             {"id":"thx_1","mediaUrl":"https://cdn.fourthwall.com/sample/thanks.mp4",

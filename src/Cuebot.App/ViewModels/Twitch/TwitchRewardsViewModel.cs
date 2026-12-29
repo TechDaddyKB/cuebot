@@ -204,14 +204,21 @@ public sealed partial class TwitchRewardsViewModel(TwitchService twitch) : Twitc
     }
 
     [RelayCommand]
-    private Task Save() => Run(async () =>
+    private async Task Save()
     {
-        if (Selected is not { } item) return;
-        if (!item.IsManageable) throw new InvalidOperationException("Twitch only lets an app change rewards it created.");
-        var saved = item.IsNew ? await Api.CreateRewardAsync(item.ToUpdate()) : await Api.UpdateRewardAsync(item.Id, item.ToUpdate());
-        item.Saved(saved);
-        Count();
-    }, "Reward saved.");
+        var promptKept = false;
+        await Run(async () =>
+        {
+            if (Selected is not { } item) return;
+            if (!item.IsManageable) throw new InvalidOperationException("Twitch only lets an app change rewards it created.");
+            var saved = item.IsNew ? await Api.CreateRewardAsync(item.ToUpdate()) : await Api.UpdateRewardAsync(item.Id, item.ToUpdate());
+            item.Saved(saved);
+            Count();
+            promptKept = item.Prompt.Trim().Length == 0 && saved.Prompt.Length > 0;
+            if (promptKept) item.Prompt = saved.Prompt;
+        }, "Reward saved.");
+        if (promptKept) Info = "Reward saved, but the prompt is still there: Twitch does not let apps empty it. Write a new text instead.";
+    }
 
     [RelayCommand]
     private Task Delete() => Run(async () =>

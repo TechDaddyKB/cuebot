@@ -1,3 +1,4 @@
+using Cuebot.Core.ChatGames;
 using Cuebot.Core.Games;
 using Cuebot.Core.Actions;
 using Cuebot.Core.BuiltIn;
@@ -14,6 +15,7 @@ using Cuebot.Core.Polls;
 using Cuebot.Core.Storage;
 using Cuebot.Core.Transfer;
 using Cuebot.Core.Variables;
+using Cuebot.Core.ViewerQueues;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Cuebot.Core;
@@ -50,6 +52,8 @@ public static class CoreServiceCollectionExtensions
             .AddDeckFeatures()
             .AddOverlayFeatures()
             .AddPollFeatures()
+            .AddChatGames()
+            .AddViewerQueue()
             .AddGiveawayAndStoreFeatures()
             .AddMediaFeatures()
             .AddGameFeatures();

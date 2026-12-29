@@ -30,9 +30,17 @@ internal sealed class WindowsSpeechEngine : ITtsEngine
     /// </summary>
     public PitchSupport PitchSupport => PitchSupport.Cuebot;
 
+    /// <summary>The name of the voice Windows speaks with when none is chosen.</summary>
+    [SupportedOSPlatform("windows")]
+    internal static string DefaultVoiceName()
+    {
+        using var synthesizer = new SpeechSynthesizer();
+        return synthesizer.Voice?.Name ?? "";
+    }
+
     [SupportedOSPlatform("windows")]
     private static Task<SynthesizedAudio> SynthesizeInBackground(SynthesisRequest request, CancellationToken ct) =>
-        Task.Run(() => SynthesizedAudio.Wav(Synthesize(request, ct)), ct);
+        Task.Run(() => SynthesizeAsyncCore(request, ct), ct);
 
     [SupportedOSPlatform("windows")]
     private static IReadOnlyList<VoiceInfo> ListVoices()
@@ -54,18 +62,35 @@ internal sealed class WindowsSpeechEngine : ITtsEngine
     }
 
     [SupportedOSPlatform("windows")]
-    private static byte[] Synthesize(SynthesisRequest request, CancellationToken ct)
+    private static async Task<SynthesizedAudio> SynthesizeAsyncCore(SynthesisRequest request, CancellationToken ct)
+    {
+        using var stream = new MemoryStream();
+        await SpeakToAsync(stream, request, ct).ConfigureAwait(false);
+        return SynthesizedAudio.Wav(stream.ToArray());
+    }
+
+    [SupportedOSPlatform("windows")]
+    internal static async Task SpeakToAsync(Stream stream, SynthesisRequest request, CancellationToken ct)
     {
         using var synthesizer = new SpeechSynthesizer();
         if (!string.IsNullOrWhiteSpace(request.VoiceId)) synthesizer.SelectVoice(request.VoiceId);
         synthesizer.Rate = Math.Clamp(request.Rate, -10, 10);
         synthesizer.Volume = Math.Clamp(request.Volume, 0, 100);
-        using var stream = new MemoryStream();
         synthesizer.SetOutputToWaveStream(stream);
-        ct.ThrowIfCancellationRequested(); // rendering to memory is fast, so it is not interrupted midway
-        synthesizer.Speak(request.Text);   // pitch: SpeechService shifts the WAV (see PitchSupport)
+        var completed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        synthesizer.SpeakCompleted += (_, result) =>
+        {
+            if (result.Cancelled) completed.TrySetCanceled(ct);
+            else if (result.Error is { } error) completed.TrySetException(error);
+            else completed.TrySetResult();
+        };
+
+        ct.ThrowIfCancellationRequested();
+        var prompt = synthesizer.SpeakAsync(request.Text); // pitch: SpeechService shifts the WAV (see PitchSupport)
+        using (ct.Register(() => synthesizer.SpeakAsyncCancel(prompt)))
+            await completed.Task.ConfigureAwait(false);
+
         synthesizer.SetOutputToNull(); // finalizes the WAV header
         ct.ThrowIfCancellationRequested();
-        return stream.ToArray();
     }
 }

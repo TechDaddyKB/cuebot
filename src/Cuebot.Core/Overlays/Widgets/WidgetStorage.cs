@@ -55,14 +55,30 @@ public sealed class WidgetLibrary(OverlayStore overlays, ElementStore elements, 
 {
     public const string CustomType = "custom";
 
+    /// <summary>Whether a layer's code may run, and its approval.</summary>
+    public LayerCodeReview Review { get; } = new(elements, code);
+
+    public event Action<Guid> CodeChanged
+    {
+        add => code.Changed += value;
+        remove => code.Changed -= value;
+    }
+
+    /// <summary>
+    /// Whether this layer's code may run (true for layers without code). Showing a layer does not change this: a layer that
+    /// is visible and may not run stays empty on the overlay.
+    /// </summary>
+    public bool MayRun(OverlayLayer layer) => Review.MayRun(layer);
+
     /// <summary>
     /// Creates a custom widget element named <paramref name="name"/> with <paramref name="widget"/>'s code and places it on
     /// the overlay, covering the whole canvas. Returns the new layer, or null when the overlay does not exist.
+    /// With <paramref name="needsApproval"/> the code waits until the streamer approves it.
     /// </summary>
-    public OverlayLayer? AddCustomWidget(Guid overlayId, string name, WidgetCode widget, JsonObject? settings = null)
+    public OverlayLayer? AddCustomWidget(Guid overlayId, string name, WidgetCode widget, JsonObject? settings = null, bool needsApproval = false)
     {
         if (overlays.Get(overlayId) is not { } overlay) return null;
-        var element = elements.Add(new OverlayElement { Name = name, Type = CustomType, Settings = settings ?? [] });
+        var element = elements.Add(new OverlayElement { Name = name, Type = CustomType, Settings = settings ?? [], Review = needsApproval ? new CodeReview() : null });
         code.Write(element.Id, widget);
         var layer = new OverlayLayer
         {
@@ -71,6 +87,7 @@ public sealed class WidgetLibrary(OverlayStore overlays, ElementStore elements, 
             ElementId = element.Id,
             Width = overlay.Width,
             Height = overlay.Height,
+            CodeNeedsApproval = needsApproval,
         };
         overlays.Update(overlayId, o => o.Layers.Add(layer));
         return layer;
@@ -110,7 +127,7 @@ public sealed class WidgetLibrary(OverlayStore overlays, ElementStore elements, 
 
     /// <summary>
     /// Adds a built-in widget (<see cref="BuiltInWidgets.Kinds"/>: label, goal, event list, credits, top spenders, countdown, subathon timer, goal ladder, emote
-    /// rain, hype cup, hype boss, poll, giveaway, media request player, charity campaign, product showcase, seasonal
+    /// rain, hype cup, hype boss, poll, giveaway, viewer queue, media request player, charity campaign, product showcase, seasonal
     /// effects) in a sensible spot for its kind, scaled to the canvas, with <paramref name="data"/> as its saved settings
     /// when given. Returns the layer, or null for an unknown kind or overlay.
     /// </summary>
@@ -133,8 +150,10 @@ public sealed class WidgetLibrary(OverlayStore overlays, ElementStore elements, 
             "goalladder" => (40 * s, h - 320 * s, 620 * s, 280 * s),
             "hypecup" => (w - 360 * s, h - 540 * s, 320 * s, 500 * s),
             "hypeboss" => ((w - 640 * s) / 2, 40 * s, 640 * s, 140 * s),
+            "wheel" => ((w - 720 * s) / 2, (h - 720 * s) / 2, 720 * s, 720 * s),
             "poll" => (40 * s, (h - 380 * s) / 2, 560 * s, 380 * s),
             "giveaway" => ((w - 600 * s) / 2, h - 320 * s, 600 * s, 280 * s),
+            "viewerqueue" => (w - 420 * s, 500 * s, 380 * s, 300 * s),
             "media" => (w - 680 * s, h - 460 * s, 640 * s, 420 * s),
             "charity" => ((w - 700 * s) / 2, 40 * s, 700 * s, 150 * s),
             "products" => (40 * s, h - 220 * s, 560 * s, 180 * s),
@@ -212,7 +231,7 @@ public sealed class WidgetLibrary(OverlayStore overlays, ElementStore elements, 
         OverlayLayer layer;
         if (element.Type == CustomType)
         {
-            layer = new OverlayLayer { Name = element.Name, Type = CustomType, ElementId = element.Id, Width = overlay.Width, Height = overlay.Height };
+            layer = new OverlayLayer { Name = element.Name, Type = CustomType, ElementId = element.Id, Width = overlay.Width, Height = overlay.Height, CodeNeedsApproval = element.Review is not null };
         }
         else if (OverlayLayerTypes.Static.Contains(element.Type))
         {
@@ -232,11 +251,11 @@ public sealed class WidgetLibrary(OverlayStore overlays, ElementStore elements, 
         return layer;
     }
 
-    /// <summary>A copy of an element under a new name ("… copy"), with its own copy of the code for widgets.</summary>
+    /// <summary>A copy of an element under a new name ("… copy"), with its own copy of the code for widgets. A copy of imported code needs its own approval.</summary>
     public OverlayElement? Duplicate(Guid elementId)
     {
         if (elements.Get(elementId) is not { } element) return null;
-        var copy = elements.Add(new OverlayElement { Name = element.Name + " copy", Type = element.Type, Settings = element.Settings });
+        var copy = elements.Add(new OverlayElement { Name = element.Name + " copy", Type = element.Type, Settings = element.Settings, Review = element.Review is null ? null : new CodeReview() });
         if (element.Type == CustomType) code.Write(copy.Id, code.Read(element.Id));
         return copy;
     }
@@ -268,6 +287,6 @@ public sealed class WidgetLibrary(OverlayStore overlays, ElementStore elements, 
 
     private static double Number(JsonNode? node, double fallback) => Events.OverlayAlerts.NumberOf(node, fallback);
 
-    /// <summary>The code a layer runs: its element's, or empty for layers without one.</summary>
-    public WidgetCode CodeFor(OverlayLayer layer) => layer.ElementId is { } id ? code.Read(id) : WidgetCode.Empty;
+    /// <summary>The code a layer may run: its element's, empty for layers without one, or null while it waits for approval.</summary>
+    public WidgetCode? CodeToRun(OverlayLayer layer) => Review.CodeToRun(layer);
 }

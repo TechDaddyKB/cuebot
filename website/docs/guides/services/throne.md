@@ -38,13 +38,10 @@ the **Last events** card.
 
 Throne's help: [How do I set up webhook integration?](https://help.throne.com/en/articles/15935990-how-do-i-set-up-webhook-integration)
 
-1. Sign in on throne.com and find the **Webhook** integration in your creator settings. Throne's help only says to
-   "enable the Webhook integration and configure a subscriber URL"; it gives no menu path. Cuebot's card says
-   **Settings › Integrations › Webhooks**, which guides from other people describe too, but that path could not be
-   confirmed on a real account.
+1. Sign in on throne.com and open **Settings › Integrations › Webhooks**.
 2. Enable the integration and paste the Cuebot address as the subscriber URL (with your token, if you made one).
-3. Throne documents no test button. If you see one, a test from Throne carries no test mark, so it runs your actions
-   like a real gift. Otherwise use Cuebot's **Send test event**.
+3. **Test Webhook** on that page sends a pretend gift. It carries no test mark, so Cuebot takes it for a real gift: it
+   runs your actions and counts in your totals. To try things without that, use Cuebot's **Send test event**.
 
 Throne wants an answer within 10 seconds and documents no retries. The relay answers at once, but a gift that the
 shared relay drops (because Cuebot is closed) is gone.
@@ -90,7 +87,8 @@ Cuebot again, or generate a new token.
 Every Throne trigger has `%user%`, `%item%`, `%amount%`, `%currency%`, `%formattedAmount%`, `%message%`,
 `%throne.itemThumbnailUrl%` (a picture of the item), `%isAnonymous%` and `%isTest%`. An anonymous gifter's name is
 "Anonymous". **Gift Purchased** also has `%throne.isSurpriseGift%`; **Contribution Purchased** does not. For **Gift
-Crowdfunded**, `%user%` is filled only when Throne names someone, and `%amount%` is the item's price. Full
+Crowdfunded** Throne usually names nobody: `%user%` is then "Anonymous" and `%isAnonymous%` is True. `%amount%` is the
+item's price. Full
 details: [Throne triggers](../../reference/triggers/throne.md).
 
 Gifts and contributions go into the activity feed as tips, so they reach the credits and spoken events. Cuebot's
@@ -134,8 +132,8 @@ Look at the **Last delivery** line on the Throne card, or **Recent deliveries** 
 | Gifts made while Cuebot was closed are missing | The shared relay drops messages while Cuebot is closed, and Throne does not send them again. [Your own relay](webhooks.md#or-your-own-relay) keeps them for 24 hours. |
 
 !!! warning "Partly checked"
-    The relay was tried for real, and Cuebot checks Throne's documented message format and signature. But no real
-    message from Throne has come in yet. See [What's experimental](../help/experimental.md).
+    Throne's own test button was tried for real, through the shared relay, and reached Cuebot. No real gift has come in
+    yet. See [What's experimental](../help/experimental.md).
 
 ## How it works (for the curious)
 

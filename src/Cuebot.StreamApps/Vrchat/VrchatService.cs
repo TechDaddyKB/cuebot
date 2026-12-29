@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Globalization;
+using System.Net;
 using Cuebot.Core;
 using Cuebot.Core.Events;
 using Cuebot.Core.Logging;
@@ -85,6 +86,15 @@ public sealed class VrchatService : IConnectable, IAsyncDisposable
 
     /// <summary>Parameter values VRChat reported since connecting (or since the last avatar change).</summary>
     public IReadOnlyDictionary<string, object?> Parameters => _parameters;
+
+    /// <summary>
+    /// What to do on the other PC when <see cref="VrchatSettings.Host"/> is not this one: VRChat only sends to its own
+    /// PC unless it is started with another address. Empty when VRChat runs here.
+    /// </summary>
+    public string OtherPcHint => Host.Equals("localhost", StringComparison.OrdinalIgnoreCase)
+        || (IPAddress.TryParse(Host.Trim('[', ']'), out var ip) && IPAddress.IsLoopback(ip))
+            ? ""
+            : $"VRChat runs on another PC, so start it there with the launch option --osc={SendPort}:<address of this PC>:{ListenPort}. Without it, VRChat only talks to its own PC.";
 
     private string Host => Settings.Host.Trim().Length > 0 ? Settings.Host.Trim() : "127.0.0.1";
     private int SendPort => Settings.SendPort is > 0 and < 65536 ? Settings.SendPort : 9000;

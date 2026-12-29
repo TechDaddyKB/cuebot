@@ -46,7 +46,7 @@ theme:
 extra:
   # The newest release, while the guides describe the version after it: every page then says so at its top. Empty it when that
   # version is released.
-  guides_ahead_of_release: "1.1.1"
+  guides_ahead_of_release: ""
 
 extra_css:
   - stylesheets/extra.css
@@ -129,6 +129,7 @@ nav:
           - Every page in Cuebot: guides/start/every-page.md
           - Words you will see: guides/start/glossary.md
           - Moving from Streamer.bot: guides/start/moving-from-streamer-bot.md
+          - Moving from Mix It Up: guides/start/moving-from-mix-it-up.md
       - Home:
           - Dashboard: guides/start/dashboard.md
           - Assistant:
@@ -157,6 +158,8 @@ nav:
           - Mod portal: guides/mods/mod-portal.md
           - Points: guides/chat/points.md
           - Games and commands: guides/chat/games-and-commands.md
+          - Chat games: guides/chat/chat-games.md
+          - Viewer queue: guides/chat/viewer-queue.md
           - Giveaways: guides/chat/giveaways.md
           - The store: guides/chat/store.md
           - Quotes: guides/chat/quotes.md
@@ -167,6 +170,7 @@ nav:
           - Goals: guides/services/goals.md
           - Polls and predictions: guides/chat/polls-and-predictions.md
           - Moderating your chat: guides/chat/moderation.md
+          - Auto-moderation: guides/chat/auto-moderation.md
           - Linked accounts and linked bans: guides/chat/identity-links.md
       - Audio:
           - guides/sound/index.md
@@ -213,6 +217,7 @@ nav:
               - Hype boss: guides/overlays/widgets/hype-boss.md
               - Poll and prediction: guides/overlays/widgets/poll.md
               - Giveaway: guides/overlays/widgets/giveaway.md
+              - Viewer queue: guides/overlays/widgets/viewer-queue.md
               - Media request player: guides/overlays/widgets/media-player.md
               - Charity campaign: guides/overlays/widgets/charity.md
               - Product showcase: guides/overlays/widgets/product-showcase.md
@@ -272,6 +277,7 @@ nav:
               - Fourthwall: guides/services/fourthwall.md
               - Shopify: guides/services/shopify.md
               - Throne: guides/services/throne.md
+              - Buy Me a Coffee: guides/services/buy-me-a-coffee.md
               - Custom webhooks: guides/services/custom-webhooks.md
               - IFTTT: guides/services/ifttt.md
           - Servers:

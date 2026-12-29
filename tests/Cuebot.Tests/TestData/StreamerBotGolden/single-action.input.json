@@ -1,0 +1,16 @@
+{
+ "id": "00000000-0000-4000-8000-000000000070",
+ "name": "Copied action",
+ "enabled": true,
+ "triggers": [
+  {
+   "type": 101
+  }
+ ],
+ "subActions": [
+  {
+   "type": 1020,
+   "message": "copied"
+  }
+ ]
+}

@@ -271,7 +271,7 @@ public sealed class McpCatalog(ApiOperations ops, ServerServices services)
 
         An overlay is a page OBS shows as a browser source (get_overlay_link gives the link and size). It holds layers:
         Cuebot's widgets (alert box, chat box, label, goal, event list, credits, countdown, emote rain, hype cup, hype boss,
-        poll, giveaway, media player, charity, products, seasonal), custom widgets (HTML/CSS/JS), and text, image, video
+        poll, giveaway, viewer queue, media player, charity, products, seasonal), custom widgets (HTML/CSS/JS), and text, image, video
         and slideshow layers. list_widget_kinds lists them with the animations.
 
         ## Building
@@ -288,11 +288,14 @@ public sealed class McpCatalog(ApiOperations ops, ServerServices services)
           design fields are merged; variations (when given) replace the list. A variation is
           {name, param (amount, tier, platform, name, gifted, bulk, currency, message), op (atLeast, exact, between, is, contains),
           value, value2, chance, design (only the fields that differ)}; the first match wins (randomPick picks among matches).
+        - Use overlays.layer for a layer (overlay GUID/layer GUID/exact layer name), overlays.showOnce for temporary
+          text or media and overlays.stopOnce to stop it. Use the overlay GUID, never the browser source token.
+          Live changes reset 15 minutes after the last platform goes offline, or when Cuebot restarts. Saving changes the design.
         - The custom type is used by actions with the "Show alert" sub-action (overlays.showAlert) for any trigger.
         - emulate_event {platform: twitch, kind: raid} shows a sample on the overlays without running actions. Besides
           twitch, kick, rumble and youtube there are donations (tip, merch, charity), kofi (tip, membership, resub, shop,
-          commission), patreon (follow = free member, membership = new pledge, upgrade), fourthwall (tip, order, gifts) and
-          shopify (order); list_emulated_events has each one's event and arguments.
+          commission), patreon (follow = free member, membership = new pledge, upgrade), fourthwall (tip, order, gifts),
+          shopify (order) and buymeacoffee (tip, membership, shop); list_emulated_events has each one's event and arguments.
         - Catch-up alerts (isCatchUp: Streamlabs/StreamElements donations fetched after a reconnect, Ko-fi deliveries that
           arrived late, Fourthwall/Shopify catch-up finds, Patreon's stale backlog) do not pop up unless the box has
           showCatchUp (update_alert_designs {"showCatchUp": true}); event lists, goals and session totals count them anyway.

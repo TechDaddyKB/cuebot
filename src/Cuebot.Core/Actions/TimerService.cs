@@ -2,6 +2,7 @@ using Cuebot.Core.Chat;
 using Cuebot.Core.Commands;
 using Cuebot.Core.Events;
 using Cuebot.Core.Logging;
+using Cuebot.Core.Storage;
 
 namespace Cuebot.Core.Actions;
 
@@ -21,7 +22,7 @@ public sealed record TimerState(Guid Id, string Name, bool Enabled, int Interval
 /// overrides (not saved to actions.json) and are dropped when the timer is edited in the profile.
 /// Also ticks registered <see cref="IPeriodicService"/>s.
 /// </summary>
-public sealed class TimerService : IDisposable
+public sealed partial class TimerService : IDisposable
 {
     public const string EventType = "core.timer";
 
@@ -40,7 +41,8 @@ public sealed class TimerService : IDisposable
     private bool _disposed;
 
     public TimerService(ProfileService profile, EventBus bus, TimeProvider? time = null,
-        IEnumerable<IPeriodicService>? periodic = null, AppLog? log = null, Random? random = null, StreamLiveState? live = null)
+        IEnumerable<IPeriodicService>? periodic = null, AppLog? log = null, Random? random = null, StreamLiveState? live = null,
+        Func<ActionEngine>? engine = null, Func<ChatHub>? chat = null, AppPaths? paths = null)
     {
         _profile = profile;
         _bus = bus;
@@ -49,6 +51,10 @@ public sealed class TimerService : IDisposable
         _log = log;
         _random = random ?? new Random();
         _live = live ?? new StreamLiveState();
+        _groupEngine = engine;
+        _groupChat = chat;
+        _groupProgress = paths is not null && log is not null ? new(paths.File("timer-group-progress.json"), log) : null;
+        _stop = _cts.Token;
         _subscription = bus.Subscribe(OnEvent);
     }
 
@@ -60,6 +66,7 @@ public sealed class TimerService : IDisposable
     /// <summary>Fires due timers and ticks periodic services. Separate from the loop so it can be tested deterministically.</summary>
     public void Tick()
     {
+        if (_bus.IsHeld) return;   // an import is writing: what is due now fires at the first tick after it
         var now = _time.GetUtcNow();
         var due = new List<BotEvent>();
         var fired = new List<Guid>();
@@ -76,6 +83,8 @@ public sealed class TimerService : IDisposable
         }
         foreach (var e in due) _bus.Publish(e);
         foreach (var id in fired) StateChanged?.Invoke(id);
+
+        _ = TickGroupsAsync();
 
         foreach (var service in _periodic)
         {
@@ -101,7 +110,7 @@ public sealed class TimerService : IDisposable
         {
             var rt = RuntimeFor(timer);
             return new TimerState(timer.Id, timer.Name, rt.EnabledOverride ?? timer.Enabled,
-                rt.IntervalOverride ?? timer.IntervalSeconds, timer.Repeat, rt.Done ? null : rt.Due, rt.Lines);
+                rt.IntervalOverride ?? timer.IntervalSeconds, timer.Repeat, rt.Done ? null : rt.Due, CountedLines(timer, rt));
         }
     }
 
@@ -157,14 +166,14 @@ public sealed class TimerService : IDisposable
         }
         if (now < rt.Due) return null;
 
-        var lines = rt.Lines;
+        var lines = CountedLines(timer, rt);
         if ((timer.MinChatLines > 0 && lines < timer.MinChatLines) || !_live.Allows(timer.OnlyWhileLive, timer.LivePlatforms))
         {
             Arm(timer, rt, now, resetLines: false); // skip this cycle; keep counting
             return null;
         }
 
-        rt.Lines = 0;
+        rt.ResetLines();
         if (timer.Repeat)
         {
             Arm(timer, rt, now);
@@ -188,9 +197,16 @@ public sealed class TimerService : IDisposable
 
     private void Arm(TimerDefinition timer, Runtime rt, DateTimeOffset now, bool resetLines = true)
     {
-        if (resetLines) rt.Lines = 0;
+        if (resetLines) rt.ResetLines();
         rt.Due = NextDue(timer, rt, now);
     }
+
+    /// <summary>
+    /// The chat lines since the last time. Cuebot's own posts come back as chat, so a timer that waits for chat needs a line
+    /// from someone else too: otherwise a reminder would answer itself in an empty chat.
+    /// </summary>
+    private static int CountedLines(TimerDefinition timer, Runtime rt) =>
+        timer.MinChatLines > 0 && !rt.SomeoneWrote ? 0 : rt.Lines;
 
     private DateTimeOffset? NextDue(TimerDefinition timer, Runtime rt, DateTimeOffset now)
     {
@@ -223,8 +239,7 @@ public sealed class TimerService : IDisposable
     {
         var signature = Signature(timer);
         if (_state.TryGetValue(timer.Id, out var rt) && rt.Signature == signature) return rt;
-        var lines = rt?.Lines ?? 0;
-        rt = new Runtime { Signature = signature, Lines = lines };
+        rt = new Runtime { Signature = signature, Lines = rt?.Lines ?? 0, SomeoneWrote = rt?.SomeoneWrote ?? false };
         _state[timer.Id] = rt;
         return rt;
     }
@@ -238,9 +253,17 @@ public sealed class TimerService : IDisposable
         if (e.Type != ChatHub.MessageEvent) return;
         lock (_gate)
         {
-            foreach (var rt in _state.Values) rt.Lines++;
+            foreach (var rt in _state.Values)
+            {
+                rt.Lines++;
+                rt.SomeoneWrote |= !IsOwnPost(e);
+            }
         }
+        CountGroupChat(e);
     }
+
+    /// <summary>Whether Cuebot or the bot account posted this chat message.</summary>
+    private static bool IsOwnPost(BotEvent e) => e.Args.GetBool("isInternal") || e.Args.GetBool("isBotAccount");
 
     private async Task LoopAsync()
     {
@@ -263,6 +286,7 @@ public sealed class TimerService : IDisposable
         _subscription.Dispose();
         _cts.Cancel();
         _cts.Dispose();
+        lock (_groupGate) _groupProgress?.Dispose();
     }
 
     private sealed class Runtime
@@ -270,10 +294,17 @@ public sealed class TimerService : IDisposable
         public string Signature = "";
         public DateTimeOffset? Due;
         public int Lines;
+        public bool SomeoneWrote;
         public bool Done;
         public bool? EnabledOverride;
         public int? IntervalOverride;
         public CronExpression? Cron;
         public bool CronErrorLogged;
+
+        public void ResetLines()
+        {
+            Lines = 0;
+            SomeoneWrote = false;
+        }
     }
 }

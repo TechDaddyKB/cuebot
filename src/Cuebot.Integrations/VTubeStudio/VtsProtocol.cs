@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using Cuebot.Core.Actions;
 using Cuebot.Integrations.Common;
 
 namespace Cuebot.Integrations.VTubeStudio;
@@ -34,6 +35,9 @@ internal static partial class VtsProtocol
     public const int ErrorHotkeyQueueFull = 200;
     public const int ErrorHotkeyCooldown = 203;
 
+    /// <summary>errorID when a restricted visual effect is set while the user does not allow those effects.</summary>
+    public const int ErrorRestrictedEffect = 1206;
+
     /// <summary>The UDP port VTube Studio broadcasts its API state on (every 2 seconds, even with the API off).</summary>
     public const int DiscoveryPort = 47779;
 
@@ -42,6 +46,13 @@ internal static partial class VtsProtocol
     {
         "AuthenticationTokenRequest", "PermissionRequest", "ArtMeshSelectionRequest",
     };
+
+    /// <summary>
+    /// Whether a request only answers once the user clicked something: one of <see cref="PopupRequests"/>, or a raw
+    /// ItemLoadRequest that asks first (Cuebot's own item loading passes the longer time itself).
+    /// </summary>
+    public static bool WaitsForClick(string messageType, object? data) => PopupRequests.Contains(messageType)
+        || (messageType == "ItemLoadRequest" && data is JsonElement json && json.Bool("customDataAskUserFirst") == true);
 
     /// <summary>Permissions a plugin can ask for with PermissionRequest.</summary>
     public const string PermissionCustomImages = "LoadCustomImagesAsItems";
@@ -92,8 +103,10 @@ internal static partial class VtsProtocol
         var id = (int)(message.Data.Num("errorID") ?? 0);
         var text = message.Data.Str("message");
         var hint = Hint(id);
-        return new IntegrationRequestException(
+        var error = new IntegrationRequestException(
             $"VTube Studio error {id}: {(text.Length > 0 ? text : "request failed")}{(hint is null ? "" : " " + hint)}", id);
+        // No model is loaded, or the model has no such hotkey.
+        return id is 201 or 202 or 250 or 300 ? error.AsMiss(StepMiss.TargetNotFound) : error;
     }
 
     /// <summary>
@@ -120,7 +133,7 @@ internal static partial class VtsProtocol
         751 => "No item file with that name; check VTube Studio's item list (names are case-sensitive).",
         754 => "The scene is full; unload some items first.",
         758 => "The image must be a PNG, JPG or GIF between 64 and 2048 pixels and under 5 MB.",
-        760 => "The request to load the image was declined in VTube Studio.",
+        760 => "The request to load the image was declined in VTube Studio, or nobody answered it in time.",
         1200 => "Close the visual effects window in VTube Studio, then try again.",
         1203 => "No visual effects preset with that name (names are the file names in VTube Studio's Effects folder).",
         1204 or 1205 => "Check the effect setting names and values.",

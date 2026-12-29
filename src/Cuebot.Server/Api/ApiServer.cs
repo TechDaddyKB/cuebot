@@ -26,6 +26,7 @@ public sealed class ApiServer : IAsyncDisposable
 
     private readonly Func<ServerSettings> _settings;
     private readonly ServerServices _services;
+    private readonly ApiPairing _pairing;
     private readonly CancellationTokenSource _stopping = new();
     // Taken once: a request still being answered may ask for it after _stopping is disposed.
     private readonly CancellationToken _stoppingToken;
@@ -33,13 +34,14 @@ public sealed class ApiServer : IAsyncDisposable
     private KestrelListener? _listener;
     private int _eventStreams;
 
-    public ApiServer(Func<ServerSettings> settings, ServerServices services, ApiOperations operations, McpServer mcp)
+    public ApiServer(Func<ServerSettings> settings, ServerServices services, ApiOperations operations, McpServer mcp, ApiPairing pairing)
     {
         _stoppingToken = _stopping.Token;
         _settings = settings;
         _services = services;
         Operations = operations;
         Mcp = mcp;
+        _pairing = pairing;
     }
 
     public ApiOperations Operations { get; }
@@ -98,11 +100,21 @@ public sealed class ApiServer : IAsyncDisposable
             return;
         }
 
+        var route = isApi ? path[Prefix.Length..].Trim('/') : "";
+        if (route.ToLowerInvariant() is "pair" or "pair/answer")
+        {
+            await PairAsync(context, route.Length > "pair".Length).ConfigureAwait(false);
+            return;
+        }
+
         var token = ApiToken.FromAuthorizationHeader(request.Headers.Authorization.ToString());
         // An Assistant conversation's own token works on /mcp only.
         var assistant = isMcp ? Mcp.AssistantFor(token) : null;
+        // A program the streamer allowed gets the WebSocket routes made for it and nothing else.
+        var paired = context.WebSockets.IsWebSocketRequest && FindWebSocketRoute(route) is { AcceptsPairing: true } && IsLoopback(context.Connection.RemoteIpAddress)
+            ? _pairing.Connect(token) : null;
         if (assistant is not null) context.Items[McpServer.ConfirmItem] = assistant;
-        else if (!ApiToken.Matches(settings.Api.Token, token))
+        else if (paired is null && !ApiToken.Matches(settings.Api.Token, token))
         {
             context.Response.Headers.WWWAuthenticate = "Bearer realm=\"Cuebot\"";
             await WriteJsonAsync(context, 401, new JsonObject
@@ -112,7 +124,7 @@ public sealed class ApiServer : IAsyncDisposable
             return;
         }
 
-        using var cts = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted, _stoppingToken);
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted, _stoppingToken, paired ?? CancellationToken.None);
         if (isMcp)
         {
             await Mcp.HandleHttpAsync(context, cts.Token).ConfigureAwait(false);
@@ -121,13 +133,13 @@ public sealed class ApiServer : IAsyncDisposable
 
         if (context.WebSockets.IsWebSocketRequest)
         {
-            await HandleWebSocketAsync(context, path[Prefix.Length..].Trim('/'), cts.Token).ConfigureAwait(false);
+            await HandleWebSocketAsync(context, route, cts.Token).ConfigureAwait(false);
             return;
         }
 
         try
         {
-            await RouteAsync(context, path[Prefix.Length..].Trim('/'), cts.Token).ConfigureAwait(false);
+            await RouteAsync(context, route, cts.Token).ConfigureAwait(false);
         }
         catch (ApiException ex)
         {
@@ -144,6 +156,50 @@ public sealed class ApiServer : IAsyncDisposable
             if (!context.Response.HasStarted)
                 await WriteJsonAsync(context, 500, new JsonObject { ["error"] = "Internal error: " + ex.Message }).ConfigureAwait(false);
         }
+    }
+
+    /// <summary>
+    /// The two requests of <see cref="ApiPairing"/>, the only ones without a token. For programs on this computer: no
+    /// request from another one, none from a web page (they send an Origin with a POST, also a local or allowed page) and
+    /// none for a name that a website could point at this computer.
+    /// </summary>
+    private async Task PairAsync(HttpContext context, bool answer)
+    {
+        var request = context.Request;
+        try
+        {
+            if (!HttpMethods.IsPost(request.Method)) throw MethodNotAllowed();
+            if (!IsProgramHere(context)) throw new ApiException(403, "Only a program on the same computer can connect this way. Use the API token instead.");
+            if (!NetworkPolicy.IsJson(request.ContentType)) throw new ApiException(415, "Content-Type: application/json required");
+            JsonObject result;
+            if (answer) result = _pairing.Collect((await BodyAsync(context).ConfigureAwait(false) as JsonObject)?["request"] is JsonValue v && v.TryGetValue<string>(out var secret) ? secret : null);
+            else
+            {
+                var (asked, own) = _pairing.Start("Stream Deck plugin");
+                result = new JsonObject { ["request"] = own, ["number"] = asked.Number, ["expiresInSeconds"] = (int)ApiPairing.Lifetime.TotalSeconds };
+            }
+            await WriteJsonAsync(context, 200, result).ConfigureAwait(false);
+        }
+        catch (ApiException ex)
+        {
+            await WriteJsonAsync(context, ex.Status, ex.ToJson()).ConfigureAwait(false);
+        }
+    }
+
+    private static readonly string[] ForwardingHeaders = ["Forwarded", "X-Real-IP", "Via", "CF-Connecting-IP", "True-Client-IP"];
+
+    private static bool IsLoopback(IPAddress? address) =>
+        address is not null && IPAddress.IsLoopback(address.IsIPv4MappedToIPv6 ? address.MapToIPv4() : address);
+
+    private static bool IsProgramHere(HttpContext context)
+    {
+        var headers = context.Request.Headers;
+        if (headers.Origin.Count > 0 || headers.ContainsKey("Sec-Fetch-Site") || headers.ContainsKey("Referer")) return false;
+        // A tunnel or proxy on this computer passes on requests from outside.
+        if (ForwardingHeaders.Any(headers.ContainsKey) || headers.Keys.Any(k => k.StartsWith("X-Forwarded-", StringComparison.OrdinalIgnoreCase))) return false;
+        if (!IsLoopback(context.Connection.RemoteIpAddress)) return false;
+        var host = context.Request.Host.Host.Trim('[', ']');
+        return host.Equals("localhost", StringComparison.OrdinalIgnoreCase) || (IPAddress.TryParse(host, out var ip) && IPAddress.IsLoopback(ip));
     }
 
     private async Task RouteAsync(HttpContext context, string route, CancellationToken ct)

@@ -18,10 +18,22 @@ public sealed record UserVariableInfo(
 public sealed record UserVariableChange(
     string Platform, string UserId, string UserName, string Name, VariableChangeKind Kind, object? OldValue, object? NewValue, bool Persisted);
 
+/// <summary>A value with everything that belongs to it, to put back exactly.</summary>
+internal sealed record StoredVariable(object? Value, bool Persisted, DateTimeOffset LastWrite);
+
+/// <summary>One value to put in place of another; null is no value.</summary>
+internal sealed record VariableExchange(string Platform, string UserId, string UserName, string Name, StoredVariable? Before, StoredVariable? After);
+
 /// <summary>On-disk shape of user-variables.json.</summary>
 public sealed class UserVariablesDocument
 {
     public int Version { get; set; } = 1;
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<OpenStake>? OpenBets { get; set; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Dictionary<string, DateTimeOffset>? RecentGameMessages { get; set; }
+
     public List<UserVariablesRecord> Users { get; set; } = [];
 }
 
@@ -44,24 +56,30 @@ public sealed class UserVariablesRecord
 /// display and lookups. Persisted values go to user-variables.json; temporary ones last until restart or
 /// <see cref="ClearTemporary"/>. Saves are debounced and done off the calling thread.
 /// </summary>
-public sealed class UserVariables : IViewerDataStore, IDisposable
+public sealed partial class UserVariables : IViewerDataStore, IDisposable
 {
     public const string FileName = "user-variables.json";
     private static readonly TimeSpan SaveDelay = TimeSpan.FromMilliseconds(500);
 
+    /// <summary>The longest a change waits when others keep coming, so a crash on a busy stream loses seconds, not hours.</summary>
+    private static readonly TimeSpan MaxSaveDelay = TimeSpan.FromSeconds(5);
+
     private readonly object _gate = new();
+    private readonly object _saveGate = new();   // one save at a time, in order; taken before _gate
     private readonly Dictionary<string, UserEntry> _users = new(StringComparer.Ordinal);
     private readonly JsonFile<UserVariablesDocument>? _file;
-    private readonly Timer? _saveTimer;
+    private readonly ITimer? _saveTimer;
     private readonly TimeProvider _clock;
     private bool _dirty;
+    private long _dirtySince;
 
     public UserVariables(AppPaths? paths, AppLog log, TimeProvider? clock = null)
     {
         _clock = clock ?? TimeProvider.System;
         if (paths is null) return;
         _file = new JsonFile<UserVariablesDocument>(paths.File(FileName), log);
-        _saveTimer = new Timer(_ => Save());
+        _saveTimer = _clock.CreateTimer(_ => Save(), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+        var recovered = ReturnBets(_file.Value);
         foreach (var record in _file.Value.Users)
         {
             if (string.IsNullOrWhiteSpace(record.Platform) || string.IsNullOrEmpty(record.UserId)) continue;
@@ -71,9 +89,130 @@ public sealed class UserVariables : IViewerDataStore, IDisposable
                 user.Vars[name] = new Entry(name, VariableValues.Normalize(value), true, record.LastWrite);
             }
         }
+        // Written from its own copy: a failed write is tried again later, when the list below is empty.
+        if (recovered) _file.SaveSnapshot(new() { RecentGameMessages = _file.Value.RecentGameMessages, Users = _file.Value.Users });
+        _file.Value.Users = [];   // the live entries now hold the values
     }
 
     public event Action<UserVariableChange>? Changed;
+
+    /// <summary>Goes up with every change, so a list made from the values knows when it is out of date.</summary>
+    internal long Version => Interlocked.Read(ref _version);
+    private long _version;
+
+    /// <summary>Raised once after <see cref="SetMany"/>, which raises no <see cref="Changed"/> per value.</summary>
+    public event Action? BulkChanged;
+
+    /// <summary>
+    /// Stores one variable for many users in a single operation and save. It does not raise <see cref="Changed"/> (so no
+    /// "variable changed" trigger runs hundreds of times); <see cref="BulkChanged"/> is raised once.
+    /// </summary>
+    public void SetMany(string name, IReadOnlyList<(string Platform, string UserId, string? UserName, object? Value)> values, bool persist)
+    {
+        if (values.Count == 0) return;
+        foreach (var v in values) Validate(v.Platform, v.UserId, name);
+        lock (_gate)
+        {
+            foreach (var v in values) Store(GetOrAddUser(v.Platform, v.UserId, v.UserName), name, VariableValues.Normalize(v.Value), persist);
+        }
+        Interlocked.Increment(ref _version);
+        BulkChanged?.Invoke();
+    }
+
+    /// <summary>One variable of every user, in no order. Unlike <see cref="Snapshot"/> it holds the lock only briefly with many viewers.</summary>
+    internal IReadOnlyList<(string Platform, string UserId, string UserName, object? Value)> ValuesOf(string name)
+    {
+        var found = new List<(string, string, string, object?)>();
+        lock (_gate)
+            foreach (var u in _users.Values)
+                if (u.Vars.TryGetValue(name, out var e)) found.Add((u.Platform, u.UserId, u.UserName, e.Value));
+        return found;
+    }
+
+    /// <summary>One variable of every user, by <see cref="ViewerMove.Key"/>, to compare and put back.</summary>
+    internal Dictionary<string, StoredVariable> ExactValues(string name)
+    {
+        var found = new Dictionary<string, StoredVariable>(StringComparer.Ordinal);
+        lock (_gate)
+            foreach (var u in _users.Values)
+                if (u.Vars.TryGetValue(name, out var e)) found[ViewerMove.Key(u.Platform, u.UserId)] = new(e.Value, e.Persisted, e.LastWrite);
+        return found;
+    }
+
+    /// <summary>What these variables hold now, in the same order; null for one that is not there.</summary>
+    internal IReadOnlyList<StoredVariable?> Stored(IEnumerable<(string Platform, string UserId, string Name)> keys)
+    {
+        lock (_gate)
+            return [.. keys.Select(k => _users.TryGetValue(Key(k.Platform, k.UserId), out var user) && user.Vars.TryGetValue(k.Name, out var e)
+                ? new StoredVariable(e.Value, e.Persisted, e.LastWrite) : null)];
+    }
+
+    /// <summary>
+    /// Puts values in place of others: all of them, or none and false when one is not what it was. Names of known users
+    /// stay. No <see cref="Changed"/>, and <see cref="BulkChanged"/> once.
+    /// </summary>
+    internal bool Exchange(IReadOnlyList<VariableExchange> values)
+    {
+        if (values.Count == 0) return true;
+        lock (_gate)
+        {
+            foreach (var v in values)
+            {
+                var now = _users.TryGetValue(Key(v.Platform, v.UserId), out var user) && user.Vars.TryGetValue(v.Name, out var e) ? new StoredVariable(e.Value, e.Persisted, e.LastWrite) : null;
+                if (now != v.Before) return false;
+            }
+            foreach (var v in values)
+            {
+                if (v.After is { } after)
+                {
+                    var known = _users.ContainsKey(Key(v.Platform, v.UserId));
+                    GetOrAddUser(v.Platform, v.UserId, known ? null : v.UserName).Vars[v.Name] = new Entry(v.Name, after.Value, after.Persisted, after.LastWrite);
+                }
+                else if (_users.TryGetValue(Key(v.Platform, v.UserId), out var user))
+                {
+                    user.Vars.Remove(v.Name);
+                    RemoveIfEmpty(user);
+                }
+            }
+            if (values.Any(v => v.Before?.Persisted == true || v.After?.Persisted == true)) MarkDirty();
+        }
+        Interlocked.Increment(ref _version);
+        BulkChanged?.Invoke();
+        return true;
+    }
+
+    // The backup runs without holding either store lock. Compare immutable entry identities under Locked
+    // before deleting anything, including balances first created while the backup was running.
+    internal (bool Any, Func<bool> Unchanged) BeforeReset(string name)
+    {
+        lock (_gate)
+        {
+            var entries = Entries().ToArray();
+            if (entries.Any(e => !e.Persisted)) throw new IOException("Temporary balances cannot be backed up.");
+            return (entries.Length > 0, () => entries.SequenceEqual(Entries(), ReferenceEqualityComparer.Instance));
+        }
+
+        IEnumerable<Entry> Entries() => _users.Values.Select(u => u.Vars.GetValueOrDefault(name)).OfType<Entry>();
+    }
+
+    /// <summary>Deletes one variable of every user like <see cref="SetMany"/>: <see cref="BulkChanged"/> once, no <see cref="Changed"/> each.</summary>
+    internal int DeleteMany(string name)
+    {
+        var count = 0;
+        lock (_gate)
+            foreach (var user in _users.Values.ToArray())
+            {
+                if (!user.Vars.Remove(name, out var old)) continue;
+                DropBets(user, name);
+                count++;
+                if (old.Persisted) MarkDirty();
+                RemoveIfEmpty(user);
+            }
+        if (count > 0) Interlocked.Increment(ref _version);
+        return count;
+    }
+
+    internal void NotifyReset() => BulkChanged?.Invoke();
 
     public object? Get(string platform, string userId, string name)
     {
@@ -119,6 +258,53 @@ public sealed class UserVariables : IViewerDataStore, IDisposable
         Raise(change);
     }
 
+    // A points transaction reads the linked accounts and applies the whole batch under the same lock.
+    // Notify only after the wallet and command timers have both committed.
+    internal T Locked<T>(Func<T> action)
+    {
+        lock (_gate) return action();
+    }
+
+    internal Action SetBalances(IReadOnlyList<(string Platform, string Id, string? User, string Name, long Value)> writes)
+    {
+        foreach (var w in writes) Validate(w.Platform, w.Id, w.Name);
+        var changes = writes.Select(w => Store(GetOrAddUser(w.Platform, w.Id, w.User), w.Name, w.Value, true, planned: true)).ToArray();
+        return () =>
+        {
+            foreach (var change in changes) Raise(change);
+        };
+    }
+
+    // Under Locked: the credited wallets and the removal of the old accounts belong to one file snapshot.
+    // A chat earning after this point starts a fresh account and must survive the other stores' cleanup.
+    internal Action MoveBalances(IReadOnlyList<(string Platform, string Id, string? User, string Name, long Value)> writes,
+        IReadOnlyList<ViewerMove> moves)
+    {
+        foreach (var move in moves)
+            for (var i = 0; i < _bets.Count; i++)
+                if (_bets[i].Key == move.SourceKey)
+                    _bets[i] = _bets[i] with { Platform = move.To.Platform, Id = move.To.UserId };
+        var notify = SetBalances(writes);
+        var removed = new List<UserVariableChange>();
+        foreach (var (from, _) in moves)
+        {
+            if (!_users.Remove(Key(from.Platform, from.UserId), out var user)) continue;
+            removed.AddRange(user.Vars.Values.Select(e => Deleted(user, e)));
+            MarkDirty();
+        }
+        return () =>
+        {
+            notify();
+            foreach (var change in removed) Raise(change);
+        };
+    }
+
+    internal void FlushChecked()
+    {
+        Save();
+        if (_file?.TrySave() is { } error) throw new IOException("Could not save viewer balances.", error);
+    }
+
     /// <summary>Atomically adds <paramref name="amount"/> (negative to decrement); missing starts at 0. Returns the new value.</summary>
     /// <exception cref="InvalidOperationException">The current value is not a number.</exception>
     public object Increment(string platform, string userId, string? userName, string name, decimal amount, bool persist)
@@ -147,16 +333,19 @@ public sealed class UserVariables : IViewerDataStore, IDisposable
     public bool Delete(string platform, string userId, string name)
     {
         UserVariableChange? change = null;
+        var erasedBet = false;
         lock (_gate)
         {
             if (_users.TryGetValue(Key(platform, userId), out var user) && user.Vars.Remove(name, out var old))
             {
+                erasedBet = DropBets(user, name);
                 change = Deleted(user, old);
                 if (old.Persisted) MarkDirty();
                 RemoveIfEmpty(user);
             }
         }
         if (change is null) return false;
+        if (erasedBet) FlushChecked();
         Raise(change);
         return true;
     }
@@ -257,8 +446,16 @@ public sealed class UserVariables : IViewerDataStore, IDisposable
         return user;
     }
 
-    private UserVariableChange Store(UserEntry user, string name, object? value, bool persist)
+    // Planned: a points transaction that has already worked out the room for open bets, or gives back what it took.
+    private UserVariableChange Store(UserEntry user, string name, object? value, bool persist, bool planned = false)
     {
+        if (!planned && _bets.Count > 0 && Held(user.Platform, user.UserId, name) is > 0 and var reserved)
+        {
+            var limit = _bets.Where(b => b.Key == ViewerMove.Key(user.Platform, user.UserId) &&
+                string.Equals(b.Variable, name, StringComparison.OrdinalIgnoreCase)).Min(b => b.Limit);
+            if (!persist || !VariableValues.TryGetNumber(value, out var n) || n < 0 || decimal.Truncate(n) != n || n > limit - reserved)
+                throw new InvalidOperationException("Keep room for the open chat game bet or cancel the game first.");
+        }
         var existed = user.Vars.TryGetValue(name, out var old);
         var key = old?.Name ?? name;
         user.Vars[key] = new Entry(key, value, persist, _clock.GetUtcNow());
@@ -269,15 +466,41 @@ public sealed class UserVariables : IViewerDataStore, IDisposable
 
     string IViewerDataStore.Name => "user variables";
 
+    /// <summary>Worth keeping: any saved value that is not empty, zero or false (points, minutes, custom values).</summary>
+    IEnumerable<ViewerHolding> IViewerDataStore.Holdings(string platform)
+    {
+        var p = NormalizePlatform(platform);
+        lock (_gate)
+            return _users.Values.Where(u => u.Platform == p).Select(u => new ViewerHolding(u.UserId, u.UserName == u.UserId ? "" : u.UserName,
+                u.Vars.Values.Any(e => e.Persisted && HasValue(e.Value)) || _bets.Any(b => b.Key == ViewerMove.Key(p, u.UserId)),
+                Written: u.Vars.Values.Max(e => e.LastWrite) is var last && last == default ? null : last)).ToArray();
+
+        static bool HasValue(object? value) => value switch
+        {
+            null or false => false,
+            string text => text.Length > 0,
+            _ => !VariableValues.TryGetNumber(value, out var number) || number != 0,
+        };
+    }
+
+    void IViewerDataStore.Rename(string platform, IReadOnlyDictionary<string, ViewerName> names)
+    {
+        lock (_gate)
+            foreach (var (id, name) in names)
+                if (_users.TryGetValue(Key(platform, id), out var user)) GetOrAddUser(platform, id, name.Replace(user.UserName));
+    }
+
     int IViewerDataStore.Forget(Func<ViewerRef, bool> match)
     {
         var users = 0;
+        var erasedBet = false;
         var changes = new List<UserVariableChange>();
         lock (_gate)
         {
             foreach (var (key, user) in _users.ToArray())
             {
                 if (!match(new ViewerRef(user.Platform, user.UserId, user.UserName))) continue;
+                erasedBet |= DropBets(user);
                 users++;
                 foreach (var entry in user.Vars.Values)
                 {
@@ -287,6 +510,7 @@ public sealed class UserVariables : IViewerDataStore, IDisposable
                 _users.Remove(key);
             }
         }
+        if (erasedBet) FlushChecked();
         foreach (var change in changes) Raise(change);
         return users;
     }
@@ -294,6 +518,7 @@ public sealed class UserVariables : IViewerDataStore, IDisposable
     private int RemoveWhere(string? platform, string? userId, Func<Entry, bool> predicate)
     {
         var p = platform is null ? null : NormalizePlatform(platform);
+        var erasedBet = false;
         var changes = new List<UserVariableChange>();
         lock (_gate)
         {
@@ -302,6 +527,7 @@ public sealed class UserVariables : IViewerDataStore, IDisposable
                 if ((p is not null && user.Platform != p) || (userId is not null && user.UserId != userId)) continue;
                 foreach (var entry in user.Vars.Values.Where(predicate).ToArray())
                 {
+                    erasedBet |= DropBets(user, entry.Name);
                     user.Vars.Remove(entry.Name);
                     changes.Add(Deleted(user, entry));
                     if (entry.Persisted) MarkDirty();
@@ -309,6 +535,7 @@ public sealed class UserVariables : IViewerDataStore, IDisposable
                 RemoveIfEmpty(user);
             }
         }
+        if (erasedBet) FlushChecked();
         foreach (var change in changes) Raise(change);
         return changes.Count;
     }
@@ -324,37 +551,65 @@ public sealed class UserVariables : IViewerDataStore, IDisposable
     private void MarkDirty()
     {
         if (_file is null) return;
+        if (!_dirty) _dirtySince = _clock.GetTimestamp();
         _dirty = true;
-        _saveTimer?.Change(SaveDelay, Timeout.InfiniteTimeSpan);
+        var left = MaxSaveDelay - _clock.GetElapsedTime(_dirtySince);
+        _saveTimer?.Change(left < TimeSpan.Zero ? TimeSpan.Zero : left < SaveDelay ? left : SaveDelay, Timeout.InfiniteTimeSpan);
+    }
+
+    // Under the lock. A copy of what is saved, in the order of the file.
+    private List<UserVariablesRecord> SavedUsers()
+    {
+        var users = new List<UserVariablesRecord>(_users.Count);
+        foreach (var user in _users.Values)
+        {
+            UserVariablesRecord? row = null;
+            foreach (var entry in user.Vars.Values)
+            {
+                if (!entry.Persisted) continue;
+                row ??= new() { Platform = user.Platform, UserId = user.UserId, UserName = user.UserName };
+                row.Variables.Add(entry.Name, entry.Value);
+                if (entry.LastWrite > row.LastWrite) row.LastWrite = entry.LastWrite;
+            }
+            if (row is not null) users.Add(row);
+        }
+        return users;
+    }
+
+    private static List<UserVariablesRecord> Sorted(List<UserVariablesRecord> users)
+    {
+        users.Sort(static (a, b) =>
+        {
+            var order = string.CompareOrdinal(a.Platform, b.Platform);
+            return order != 0 ? order : string.CompareOrdinal(a.UserId, b.UserId);
+        });
+        return users;
     }
 
     private void Save()
     {
         if (_file is null) return;
-        lock (_gate)
+        lock (_saveGate)
         {
-            if (!_dirty) return;
-            _dirty = false;
-            _file.Value.Version = 1;
-            _file.Value.Users = _users.Values
-                .Select(u => new UserVariablesRecord
-                {
-                    Platform = u.Platform,
-                    UserId = u.UserId,
-                    UserName = u.UserName,
-                    Variables = u.Vars.Values.Where(e => e.Persisted)
-                        .ToDictionary(e => e.Name, e => e.Value, StringComparer.OrdinalIgnoreCase),
-                    LastWrite = u.Vars.Values.Where(e => e.Persisted).Select(e => e.LastWrite).DefaultIfEmpty().Max(),
-                })
-                .Where(r => r.Variables.Count > 0)
-                .OrderBy(r => r.Platform, StringComparer.Ordinal)
-                .ThenBy(r => r.UserId, StringComparer.Ordinal)
-                .ToList();
-            _file.SaveNow();
+            UserVariablesDocument document;
+            lock (_gate)
+            {
+                if (!_dirty) return;
+                _dirty = false;
+                _file.Value.RecentGameMessages = RecentMessages();
+                document = new() { OpenBets = _bets.Count == 0 ? null : [.. _bets], RecentGameMessages = _file.Value.RecentGameMessages, Users = SavedUsers() };
+            }
+            // Sorting and writing take longest with many viewers, so points and variables stay usable meanwhile.
+            document.Users = Sorted(document.Users);
+            _file.SaveSnapshot(document);
         }
     }
 
-    private void Raise(UserVariableChange change) => Changed?.Invoke(change);
+    private void Raise(UserVariableChange change)
+    {
+        Interlocked.Increment(ref _version);
+        Changed?.Invoke(change);
+    }
 
     public void Dispose()
     {

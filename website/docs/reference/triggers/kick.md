@@ -182,6 +182,7 @@ Runs when a viewer sends Kicks (Kick's paid gifts) to your channel. Good for a t
 | Setting | What to put in |
 | --- | --- |
 | **Minimum Kicks** | Only run when at least this many Kicks were sent. 0 runs for every gift. Example: 100. Starts as: `0`. |
+| **Maximum Kicks** | Only run when at most this many Kicks were sent. 0 means no maximum. When several triggers have a maximum and fit, the one with the smallest range runs. Starts as: `0`. |
 
 **Variables you get**
 
@@ -286,7 +287,7 @@ Runs when a viewer uses one of your Kick channel rewards. The reward can be wait
 | Setting | What to put in |
 | --- | --- |
 | **Reward title** | The title of the reward to react to, like "Hydrate!". Capital letters do not matter. Leave empty to react to every reward. |
-| **Status** | Pick when to run: "pending" = waiting for you to accept or reject, "accepted" = you accepted it, "rejected" = you rejected it. "Any" runs for all of them. Options: Any, pending, accepted, rejected. Starts as: `Any`. |
+| **Status** | Pick when to run: "pending" = waiting for you to accept or reject, "accepted" = you accepted it, "rejected" = you rejected it. "Any" runs for all of them, so it can run again for the same redemption when you accept or reject it. Options: Any, pending, accepted, rejected. Starts as: `Any`. |
 
 **Variables you get**
 
@@ -301,6 +302,7 @@ Runs when a viewer uses one of your Kick channel rewards. The reward can be wait
 | `%redemptionId%` | ID of this redemption, to accept or reject it |
 | `%counter%` | How many times this reward was redeemed |
 | `%userCounter%` | How many times this viewer redeemed it |
+| `%isStatusUpdate%` | True when this redemption was seen before and only its status changed. It is not counted again |
 
 <small>Type id: `kick.rewardRedemption`</small>
 

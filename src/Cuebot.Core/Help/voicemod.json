@@ -88,7 +88,7 @@
   },
   "subActions": {
     "voicemod.selectVoice": {
-      "description": "Switches Voicemod to a voice of your choice. Handy as a reward, like a robot voice for a few minutes.",
+      "description": "Switches Voicemod to a voice of your choice. Handy as a reward, like a robot voice for a few minutes. Viewers only hear it while the voice changer is on: use \"Set voice changer state\" first.",
       "fields": {
         "voice": "The voice's name as Voicemod shows it, like \"Robot\", or its ID."
       },
@@ -98,7 +98,7 @@
       }
     },
     "voicemod.selectRandomVoice": {
-      "description": "Switches Voicemod to a random voice. Fun for a surprise reward.",
+      "description": "Switches Voicemod to a random voice. Fun for a surprise reward. Viewers only hear it while the voice changer is on: use \"Set voice changer state\" first.",
       "fields": {
         "mode": "Which voices to pick from: all voices (needs Voicemod Pro), Voicemod's free voices, your favourites (the ones you starred in Voicemod) or your custom voices (the ones you made)."
       },

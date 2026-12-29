@@ -1,3 +1,4 @@
+using Cuebot.Core.Actions;
 using Cuebot.Core.Auth;
 using Cuebot.Core.Logging;
 using Cuebot.Core.Storage;
@@ -55,7 +56,7 @@ internal sealed class KickTokenManager(JsonFile<KickSettings> settings, KickAuth
         var t = Tokens(account);
         if (!t.IsSignedIn) throw new KickApiException(account == KickAccount.Bot
             ? "Sign in the Kick bot account first (Kick settings)."
-            : "Sign in to Kick first (Kick settings).", 401);
+            : "Sign in to Kick first (Kick settings).", 401).AsMiss(StepMiss.NotConnected);
         if (t.AccessToken.Length > 0 && t.ExpiresAt - RefreshMargin > time.GetUtcNow()) return t.AccessToken;
         await TryRefreshAsync(account, t.AccessToken, ct).ConfigureAwait(false);
         if (t.AccessToken.Length == 0) throw new KickApiException("Kick sign-in has expired. Please sign in again.", 401);
@@ -70,7 +71,7 @@ internal sealed class KickTokenManager(JsonFile<KickSettings> settings, KickAuth
     {
         var app = _app();
         if (app.ClientId.Length == 0 || app.ClientSecret.Length == 0)
-            throw new KickApiException("Kick's public data needs a Kick app (Client ID and Client Secret) or a signed-in account.", 401);
+            throw new KickApiException("Kick's public data needs a Kick app (Client ID and Client Secret) or a signed-in account.", 401).AsMiss(StepMiss.NotConnected);
         await _refreshGate.WaitAsync(ct).ConfigureAwait(false);
         try
         {

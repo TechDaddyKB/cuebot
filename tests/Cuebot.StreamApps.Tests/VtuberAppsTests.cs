@@ -2,6 +2,7 @@ using System.Net;
 using System.Text;
 using System.Text.Json;
 using System.Threading.Channels;
+using Cuebot.Core.Actions;
 using Cuebot.Core;
 using Cuebot.StreamApps.Obsbot;
 using Cuebot.StreamApps.Tests.Support;
@@ -93,6 +94,7 @@ public sealed class VeadotubeServiceTests : IAsyncLifetime
             asked.Add($"{m.GetProperty("type").GetString()}:{m.GetProperty("payload").GetProperty("event").GetString()}");
         }
         Assert.Equal(["stateEvents:listen", "stateEvents:list", "stateEvents:peek", "boolean:listen", "boolean:get"], asked);
+        Assert.Equal("list", Sent(await socket.NextSentAsync()).GetProperty("event").GetString());   // ends the first read of the boolean
         socket.Push(Nodes(new
         {
             @event = "payload", type = "stateEvents", id = "mini", name = "avatar state",
@@ -117,6 +119,7 @@ public sealed class VeadotubeServiceTests : IAsyncLifetime
         var changed = await _env.WaitForEventAsync(VeadotubeEvents.StateChanged);
         Assert.Equal("happy", changed.Args["state"]);
         Assert.Equal("idle", changed.Args["previousState"]);
+        Assert.Equal("idle", changed.Args["previousStateId"]);
         Assert.Equal("veadotube mini", changed.Args["veadotube.instance"]);
 
         // "No value yet" counts as off, so the first press is a change.
@@ -144,6 +147,7 @@ public sealed class VeadotubeServiceTests : IAsyncLifetime
         Assert.False(clear.TryGetProperty("state", out _));
 
         var unknown = await Assert.ThrowsAsync<StreamAppRequestException>(() => _veado.ChangeStateAsync("Set", "sleepy"));
+        Assert.Equal(StepMiss.TargetNotFound, unknown.Miss());
         Assert.Contains("idle, happy, angry", unknown.Message);
         await Assert.ThrowsAsync<ArgumentException>(() => _veado.ChangeStateAsync("Wiggle", "idle"));
 

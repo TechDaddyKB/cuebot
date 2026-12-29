@@ -47,6 +47,13 @@ internal static class WidgetNode
             classList: { add(c) { classes.add(c); }, remove(c) { classes.delete(c); }, contains(c) { return classes.has(c); },
               toggle(c, on) { if (on === undefined) on = !classes.has(c); if (on) classes.add(c); else classes.delete(c); return on; } },
             appendChild(c) { el.children.push(c); c.parentNode = el; return c; },
+            insertBefore(c, next) {
+              if (c.parentNode) c.parentNode.removeChild(c);
+              const i = next ? el.children.indexOf(next) : -1;
+              el.children.splice(i < 0 ? el.children.length : i, 0, c);
+              c.parentNode = el;
+              return c;
+            },
             removeChild(c) { const i = el.children.indexOf(c); if (i >= 0) el.children.splice(i, 1); c.parentNode = null; return c; },
             remove() { if (el.parentNode) el.parentNode.removeChild(el); },
             play() { return Promise.resolve(); }, pause() {},
@@ -80,7 +87,7 @@ internal static class WidgetNode
         globalThis.SE_API = window.SE_API;
         globalThis.document = fake({ createElement: element, getElementById, head: element("head"), readyState: "complete" });
         globalThis.setTimeout = (fn, ms) => { timers.push({ fn, at: clock + (Number(ms) || 0) }); return timers.length; };
-        globalThis.clearTimeout = () => {};
+        globalThis.clearTimeout = (id) => { if (timers[id - 1]) timers[id - 1].done = true; };
         globalThis.setInterval = () => 0;
         globalThis.clearInterval = () => {};
         globalThis.requestAnimationFrame = (fn) => { frames.push(fn); return frames.length; };

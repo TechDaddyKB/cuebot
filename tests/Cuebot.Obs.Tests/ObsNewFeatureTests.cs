@@ -81,7 +81,8 @@ public sealed class ObsNewFeatureTests : IAsyncLifetime
         await Run("obs.setAudioMonitor", new() { ["input"] = "Music", ["monitorType"] = "MonitorOnly" });
         await Run("obs.setAudioBalance", new() { ["input"] = "Music", ["balance"] = "2" });
         await Run("obs.setAudioSyncOffset", new() { ["input"] = "Music", ["milliseconds"] = "-2000" });
-        Assert.Equal("OBS_MONITORING_TYPE_MONITOR_ONLY", _obsState.Inputs["Music"].MonitorType);
+        Assert.Equal("OBS_MONITORING_TYPE_MONITOR_ONLY", _obsState.Inputs["Music"].MonitorType);   // OBS 32: as before, tracks untouched
+        Assert.DoesNotContain(_server.Requests, r => r.Type is "SetInputAudioTracks" or "SetPersistentData");
         Assert.Equal(1, _obsState.Inputs["Music"].Balance);
         Assert.Equal(-950, _obsState.Inputs["Music"].SyncOffset);
 
@@ -91,6 +92,85 @@ public sealed class ObsNewFeatureTests : IAsyncLifetime
         Assert.Equal(-950.0, args["obsAudioSyncOffset"]);
         Assert.Contains("\"1\":true", (string)args["obsAudioTracks"]!);
         Assert.Null(await TryRun("obs.getAudioSettings", new() { ["input"] = "Nope" }));
+    }
+
+    private const string On = "OBS_MONITORING_TYPE_MONITOR_AND_OUTPUT";
+    private const string Off = "OBS_MONITORING_TYPE_NONE";
+
+    private Task<Dictionary<string, object?>> Monitor(string type) => Run("obs.setAudioMonitor", new() { ["input"] = "Music", ["monitorType"] = type });
+
+    private string[] TracksOn => _obsState.Inputs["Music"].Tracks.Where(t => t.Value).Select(t => t.Key).ToArray();
+
+    [Theory]
+    [InlineData("None", Off)]
+    [InlineData("MonitorAndOutput", On)]
+    public async Task Obs_33_monitor_only_keeps_the_sound_off_the_stream_and_puts_the_tracks_back(string next, string expected)
+    {
+        await UseObs33Async();
+        _obsState.Inputs["Music"].Tracks["3"] = true;
+
+        await Monitor("MonitorOnly");
+        Assert.Equal(On, _obsState.Inputs["Music"].MonitorType);
+        Assert.Empty(TracksOn);
+        var types = _server.Requests.Select(r => r.Type).ToList();
+        Assert.True(types.LastIndexOf("SetPersistentData") < types.LastIndexOf("SetInputAudioTracks"));
+        Assert.True(types.LastIndexOf("SetInputAudioTracks") < types.LastIndexOf("SetInputAudioMonitorType"));   // nothing leaks in between
+        Assert.Equal("MonitorOnly", (await _recorder.WaitForAsync(ObsEvents.AudioMonitorChanged)).Args["monitorType"]);
+        Assert.Equal("MonitorOnly", (await Run("obs.getAudioSettings", new() { ["input"] = "Music" }))["obsAudioMonitorType"]);
+
+        await Monitor("MonitorOnly");   // twice keeps the first tracks
+        // A restart of Cuebot: nothing is kept in the connection itself. The source was renamed meanwhile.
+        await _obs.DisconnectAsync();
+        await _obs.ConnectAsync();
+        _obsState.Inputs["Song"] = _obsState.Inputs["Music"];
+        _obsState.Inputs.Remove("Music");
+        await Run("obs.setAudioMonitor", new() { ["input"] = "Song", ["monitorType"] = next });
+        _obsState.Inputs["Music"] = _obsState.Inputs["Song"];
+        Assert.Equal(expected, _obsState.Inputs["Music"].MonitorType);
+        Assert.Equal(["1", "3"], TracksOn);
+        Assert.Equal(next, (await Run("obs.getAudioSettings", new() { ["input"] = "Music" }))["obsAudioMonitorType"]);
+    }
+
+    [Fact]
+    public async Task Obs_33_leaves_tracks_the_user_chose()
+    {
+        await UseObs33Async();
+        await Monitor("MonitorOnly");
+        await Run("obs.setAudioTrack", new() { ["input"] = "Music", ["track"] = "2", ["state"] = "Enable" });
+        await Monitor("MonitorAndOutput");
+        Assert.Equal(["2"], TracksOn);
+
+        // On and off again by the user after "monitor only": the tracks stay off, and the log says that nobody hears the source.
+        await Monitor("MonitorOnly");
+        Assert.Contains(_obsState.PersistentData.Values, v => v.ValueKind == JsonValueKind.Object);
+        await Run("obs.setAudioTrack", new() { ["input"] = "Music", ["track"] = "2", ["state"] = "Enable" });
+        for (var i = 0; i < 500 && _obsState.PersistentData.Values.Any(v => v.ValueKind == JsonValueKind.Object); i++) await Task.Delay(10);
+        await Run("obs.setAudioTrack", new() { ["input"] = "Music", ["track"] = "2", ["state"] = "Disable" });
+        await Monitor("MonitorAndOutput");
+        Assert.Empty(TracksOn);
+        Assert.Contains(_services.GetRequiredService<Cuebot.Core.Logging.AppLog>().Recent(), e => e.Message.Contains("All audio tracks of 'Music' are off"));
+    }
+
+    [Fact]
+    public async Task Obs_33_monitor_only_fails_without_a_leak_or_a_change()
+    {
+        await UseObs33Async();
+        foreach (var refused in new[] { "SetPersistentData", "SetInputAudioTracks", "SetInputAudioMonitorType" })
+        {
+            _obsState.Refused.Add(refused);
+            if (refused == "SetInputAudioMonitorType") _obsState.Refused.Remove("SetInputAudioTracks");
+            Assert.Null(await TryRun("obs.setAudioMonitor", new() { ["input"] = "Music", ["monitorType"] = "MonitorOnly" }));
+            Assert.Equal(Off, _obsState.Inputs["Music"].MonitorType);
+            Assert.Equal(["1"], TracksOn);
+            _obsState.Refused.Remove(refused);
+        }
+    }
+
+    private async Task UseObs33Async()
+    {
+        _obsState.ObsVersion = "33.0.3";
+        await _obs.DisconnectAsync();
+        await _obs.ConnectAsync();
     }
 
     [Fact]
@@ -285,6 +365,31 @@ public sealed class ObsNewFeatureTests : IAsyncLifetime
         var registry = _services.GetRequiredService<Registry>();
         Assert.Contains(registry.GetSubAction("obs.setSourceTransform")!.Parameters, p => p.Key == "canvas");
         Assert.DoesNotContain(registry.GetSubAction("obs.setScene")!.Parameters, p => p.Key == "canvas");
+    }
+
+    [Fact]
+    public async Task A_copy_goes_to_the_scene_of_the_chosen_canvas_first()
+    {
+        _obsState.VerticalScenes["Starting"] = [];
+        var main = _obsState.Scenes["Starting"].Count;
+        await Run("obs.duplicateSceneItem", new() { ["scene"] = "Gaming", ["source"] = "Webcam", ["destinationScene"] = "Starting", ["canvas"] = "Vertical" });
+        Assert.Equal("Webcam", Assert.Single(_obsState.VerticalScenes["Starting"]).Source);
+        Assert.Equal(main, _obsState.Scenes["Starting"].Count);
+
+        // Not on that canvas: the main canvas, as before.
+        await Run("obs.duplicateSceneItem", new() { ["scene"] = "Starting", ["source"] = "Music", ["destinationScene"] = "Gaming", ["canvas"] = "Vertical" });
+        Assert.Equal("Music", _obsState.Scenes["Gaming"][0].Source);
+    }
+
+    [Fact]
+    public async Task A_screenshot_of_another_canvas_needs_a_source()
+    {
+        var error = await Assert.ThrowsAsync<ArgumentException>(async () =>
+        {
+            using var _ = _obs.Default.UseCanvas("Vertical");
+            await _obs.Default.GetScreenshotAsync("");
+        });
+        Assert.Contains("Fill in Source", error.Message);
     }
 
     [Theory]

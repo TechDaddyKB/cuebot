@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json.Serialization;
 using Cuebot.Core.Actions;
 using Cuebot.Core.Chat;
 using Cuebot.Core.Commands;
@@ -6,6 +7,7 @@ using Cuebot.Core.Events;
 using Cuebot.Core.Logging;
 using Cuebot.Core.Storage;
 using Cuebot.Core.Users;
+using Cuebot.Core.Users.WatchTime;
 using Cuebot.Core.Variables;
 
 namespace Cuebot.Core.Points;
@@ -75,6 +77,13 @@ public class PointsCurrency
         "BotRix", "BotRixOficial", "Kicklet", "PokemonCommunityGame", "StreamStickers",
     ];
 
+    /// <summary>A currency nobody earns yet: every amount and bonus is 0. Its variable is named after it when it is added.</summary>
+    public static PointsCurrency Blank(string name) => new()
+    {
+        Name = name, SingularName = "", VariableName = "", PresentAmount = 0, MessageAmount = 0,
+        FollowBonus = 0, SubscriptionBonus = 0, GiftBonusPerSub = 0, RaidBonus = 0,
+    };
+
     // ---- multipliers (automatic earning only: presence, chat and bonuses) ----
 
     /// <summary>Subscribers (tier 1, or a subscriber whose tier is not known).</summary>
@@ -92,7 +101,45 @@ public class PointsCurrency
 
     /// <summary>"platform:userId" → a per-user multiplier, applied on top of the role/group one.</summary>
     public Dictionary<string, decimal> UserMultipliers { get; set; } = [];
+
+    // ---- options that are off, and not in the file, until they are used ----
+
+    /// <summary>
+    /// Named ranks, lowest amount first. A viewer has the highest one their balance reaches, up and down; null when the
+    /// currency has none. Names and amounts are unique.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<PointsRank>? Ranks { get; set; }
+
+    /// <summary>
+    /// Group → extra points with every payout for watching. Only the highest one that applies is added, after the
+    /// multipliers. A group is a user group's name or @Followers, @Subscribers, @Subscribers T2+, @Subscribers T3, @VIPs,
+    /// @Moderators or @Regulars (<see cref="BuiltInGroups"/>; the broadcaster counts as a moderator).
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Dictionary<string, long>? GroupExtras { get; set; }
+
+    /// <summary>Watching pays viewers who chatted within this many minutes; 0 = the Users page's own time.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int ActiveMinutes { get; set; }
+
+    /// <summary>Everyone back to zero on a schedule; null = never.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public PointsReset? Reset { get; set; }
+
+    /// <summary>User groups whose members never earn automatically and are left off leaderboards and ranks; null = none.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<string>? IgnoredGroups { get; set; }
+
+    /// <summary>Set on a currency that came from another bot, so a later import finds it under any name.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ImportedPoints? Imported { get; set; }
 }
+
+/// <summary>Where an imported currency came from.</summary>
+/// <param name="Id">Made from its id in the other bot, and the same in every import.</param>
+/// <param name="Code">The word its old text codes use ("coins" in $usercoins), lower case; may be empty.</param>
+public sealed record ImportedPoints(Guid Id, string Code);
 
 /// <summary>
 /// points.json. The root object is the default currency, so version-1 files (one currency, no Version field) load
@@ -123,6 +170,8 @@ public sealed record PointsChange(string Platform, string UserId, string UserNam
 public static class PointsEvents
 {
     public const string ThresholdCrossed = "points.thresholdCrossed";
+    public const string RankUp = "points.rankUp";
+    public const string RankDown = "points.rankDown";
 }
 
 /// <summary>
@@ -139,7 +188,7 @@ public static class PointsEvents
 /// Thread-safe: every balance change runs under one lock.
 /// </para>
 /// </summary>
-public sealed class PointsService : IPeriodicService, IDisposable
+public sealed partial class PointsService : IPeriodicService, IViewerDataStore, ICommandRanks, IDisposable
 {
     private readonly UserVariables _vars;
     private readonly JsonFile<PointsSettings>? _file;
@@ -163,9 +212,12 @@ public sealed class PointsService : IPeriodicService, IDisposable
 
     public PointsService(UserVariables vars, JsonFile<PointsSettings>? settings, EventBus bus, AppLog log,
         UserRegistry? users = null, IEnumerable<IChatEventAdapter>? adapters = null, TimeProvider? time = null, GroupStore? groups = null,
-        Func<IEnumerable<IStreamLiveStatus>>? liveSources = null, AccountLinks? links = null)
+        Func<IEnumerable<IStreamLiveStatus>>? liveSources = null, AccountLinks? links = null,
+        Func<ViewerStatusCache?>? status = null, WatchTimeService? watch = null)
     {
+        _watch = watch;
         _links = links;
+        _status = status;
         _liveSourcesFactory = liveSources;
         _vars = vars;
         _file = settings;
@@ -176,7 +228,8 @@ public sealed class PointsService : IPeriodicService, IDisposable
         _groups = groups;
         _adapters = adapters?.ToArray() ?? [];
         _time = time ?? TimeProvider.System;
-        lock (_gate) Normalize(_settings);
+        Normalize(_settings);
+        LoadPermission();
         _subscription = bus.Subscribe(Handle);
     }
 
@@ -197,7 +250,9 @@ public sealed class PointsService : IPeriodicService, IDisposable
     /// variable is rejected and nothing changes.
     /// </summary>
     /// <exception cref="InvalidOperationException">Duplicate currency name or variable.</exception>
-    public void UpdateSettings(Action<PointsSettings> change)
+    public void UpdateSettings(Action<PointsSettings> change) => UpdateSettings(change, confirmReset: false);
+
+    private void UpdateSettings(Action<PointsSettings> change, bool confirmReset)
     {
         bool renamed;
         lock (_gate)
@@ -207,6 +262,15 @@ public sealed class PointsService : IPeriodicService, IDisposable
             change(copy);
             Normalize(copy);
             Validate(copy);
+            foreach (var variable in _vars.Locked(() => _vars.Bets.Select(b => b.Variable).Distinct().ToArray()))
+                if (Find(variable) is { } current && !All(copy).Any(c =>
+                    c.VariableName == variable && c.Name == current.Name && c.MaxBalance == current.MaxBalance))
+                    throw new InvalidOperationException("Cancel the open chat game before changing this currency or its highest balance.");
+            // Only ScheduleReset can approve a new schedule or a different balance variable.
+            if (!confirmReset)
+                foreach (var c in All(copy))
+                    if (c.Reset is { Confirmed: true } reset && !All(_settings).Any(old =>
+                        old.VariableName == c.VariableName && Json.Same(old.Reset, reset))) reset.Confirmed = false;
             foreach (var p in typeof(PointsSettings).GetProperties())
             {
                 if (p.CanWrite) p.SetValue(_settings, p.GetValue(copy));
@@ -386,16 +450,22 @@ public sealed class PointsService : IPeriodicService, IDisposable
     }
 
     /// <summary>Adds (or with a negative amount removes) points; the result stays within 0..MaxBalance. Returns the balance.</summary>
-    public long Add(string platform, string userId, string? userName, long amount, string reason = "add", string? currency = null)
+    public long Add(string platform, string userId, string? userName, long amount, string reason = "add", string? currency = null) =>
+        Add(platform, userId, userName, amount, reason, currency, ranks: true);
+
+    /// <param name="ranks">False for one step that pays many viewers: their ranks move without a trigger for each.</param>
+    private long Add(string platform, string userId, string? userName, long amount, string reason, string? currency, bool ranks, bool capAddition = false)
     {
         PointsChange change;
         PointsCurrency c;
         lock (_gate)
         {
             c = Resolve(currency);
-            change = Write(c, platform, userId, userName, Read(c, platform, userId) + amount, reason);
+            var old = Read(c, platform, userId);
+            var value = (capAddition || _vars.Locked(() => _vars.Bets.Count > 0)) && old > 0 && amount > long.MaxValue - old ? long.MaxValue : old + amount;
+            change = Write(c, platform, userId, userName, value, reason, ranks: ranks);
         }
-        Publish(change, c);
+        Publish(change, c, ranks);
         return change.NewPoints;
     }
 
@@ -452,6 +522,8 @@ public sealed class PointsService : IPeriodicService, IDisposable
             var target = Read(c, toPlatform, toId);
             var max = c.MaxBalance;
             if (max > 0 && target + amount > max) throw new InvalidOperationException($"{toName ?? toId} would go above the maximum of {max}");
+            if (_vars.Locked(() => _vars.Bets.Count > 0) && (decimal)target + amount > AvailableLimit(c, Wallet(toPlatform, toId)))
+                throw new InvalidOperationException("Leave room for a chat game refund.");
             from = Write(c, platform, fromId, fromName, balance - amount, "transfer");
             to = Write(c, toPlatform, toId, toName, target + amount, "transfer");
         }
@@ -459,6 +531,9 @@ public sealed class PointsService : IPeriodicService, IDisposable
         Publish(to, c);
         return (from.NewPoints, to.NewPoints);
     }
+
+    /// <summary>Goes up whenever a balance may have changed.</summary>
+    internal long Version => _vars.Version;
 
     /// <summary>
     /// Top balances (highest first; ties by name). With a platform: what each account on it holds itself (its platform
@@ -519,14 +594,6 @@ public sealed class PointsService : IPeriodicService, IDisposable
         return result;
     }
 
-    /// <summary>1-based rank of a user's whole wallet among everyone (0 when they have no balance).</summary>
-    public int Rank(string platform, string userId, string? currency = null)
-    {
-        var board = Leaderboard(null, 0, currency);
-        var keys = Wallet(platform, userId).Select(a => UserKey(a.Platform, a.UserId)).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        return board.FirstOrDefault(e => keys.Contains(UserKey(e.Platform, e.UserId)))?.Rank ?? 0;
-    }
-
     /// <summary>What each account sharing this user's wallet holds itself (this account first).</summary>
     public IReadOnlyList<PointsShare> Shares(string platform, string userId, string? currency = null)
     {
@@ -577,14 +644,15 @@ public sealed class PointsService : IPeriodicService, IDisposable
     /// </summary>
     public decimal Multiplier(string platform, string userId, string? userName = null, string? currency = null, ChatRoles? roles = null)
     {
-        PointsCurrency c;
-        int tier;
-        lock (_gate)
-        {
-            c = Json.Clone(Resolve(currency));
-            tier = _tiers.GetValueOrDefault(UserKey(platform, userId));
-        }
-        var r = roles ?? _users?.Get(platform, userId)?.Roles ?? ChatRoles.None;
+        var r = roles ?? _users?.RolesOf(platform, userId) ?? ChatRoles.None;
+        // Watch time reads the points bot list while counting. Never take its lock under the points lock.
+        var regular = _watch?.IsRegular(platform, userId) == true && _groups?.Exists(BuiltInGroups.Regulars) != true;
+        lock (_gate) return Multiplier(Resolve(currency), platform, userId, userName, r, regular);
+    }
+
+    private decimal Multiplier(PointsCurrency c, string platform, string userId, string? userName, ChatRoles r, bool regular)
+    {
+        var tier = _tiers.GetValueOrDefault(UserKey(platform, userId));
         var candidates = new List<decimal>();
         if (r.HasFlag(ChatRoles.Moderator) || r.HasFlag(ChatRoles.Broadcaster)) candidates.Add(c.ModeratorMultiplier);
         if (r.HasFlag(ChatRoles.Vip)) candidates.Add(c.VipMultiplier);
@@ -597,6 +665,7 @@ public sealed class PointsService : IPeriodicService, IDisposable
                 if (Lookup(c.GroupMultipliers, group) is { } m) candidates.Add(m);
             }
         }
+        if (regular && Lookup(c.GroupMultipliers, BuiltInGroups.Regulars) is { } factor) candidates.Add(factor);
         var baseMultiplier = candidates.Where(m => m != 1).DefaultIfEmpty(1).Max();
         var own = Lookup(c.UserMultipliers, UserKey(platform, userId)) ?? 1;
         return Math.Max(0, baseMultiplier * own);
@@ -678,7 +747,7 @@ public sealed class PointsService : IPeriodicService, IDisposable
             var id = member.UserId.Length > 0 ? member.UserId : FindUserId(member.Platform, member.UserName) ?? "";
             if (id.Length == 0 || member.Platform.Length == 0) continue;
             var value = applyMultipliers ? Multiplied(amount, member.Platform, id, member.UserName, currency) : amount;
-            Add(member.Platform, id, member.UserName.Length > 0 ? member.UserName : null, value, "group", currency);
+            Add(member.Platform, id, member.UserName.Length > 0 ? member.UserName : null, value, "group", currency, ranks: false);
             paid++;
         }
         return paid;
@@ -695,7 +764,7 @@ public sealed class PointsService : IPeriodicService, IDisposable
             if (user.UserId.Length == 0) continue;
             var name = user.DisplayName.Length > 0 ? user.DisplayName : user.UserName;
             var value = applyMultipliers ? Multiplied(amount, user.Platform, user.UserId, name, currency) : amount;
-            Add(user.Platform, user.UserId, name, value, "award", currency);
+            Add(user.Platform, user.UserId, name, value, "award", currency, ranks: false);
             paid++;
         }
         return paid;
@@ -726,7 +795,7 @@ public sealed class PointsService : IPeriodicService, IDisposable
         foreach (var (p, id, name) in users.Values)
         {
             var value = applyMultipliers ? Multiplied(amount, p, id, name, currency) : amount;
-            Add(p, id, name.Length > 0 ? name : null, value, "award", currency);
+            Add(p, id, name.Length > 0 ? name : null, value, "award", currency, ranks: false);
         }
         return users.Count;
     }
@@ -734,17 +803,22 @@ public sealed class PointsService : IPeriodicService, IDisposable
     /// <summary>Deletes one user's balance record (Streamer.bot "Delete Points"). Returns false when they had none.</summary>
     public bool Delete(string platform, string userId, string? currency = null)
     {
-        PointsCurrency c;
-        long old;
-        bool removed;
+        PointsChange change;
         lock (_gate)
         {
-            c = Resolve(currency);
-            old = Read(c, platform, userId);
-            removed = _vars.Delete(platform, userId, c.VariableName);
+            var c = Resolve(currency);
+            var old = Read(c, platform, userId);
+            change = new PointsChange(UserVariables.NormalizePlatform(platform), userId, "", old, 0, "delete", c.Name);
+            if (c.Ranks is not null && _vars.TryGet(platform, userId, c.VariableName, out var own))
+            {
+                var name = _vars.Snapshot(platform, userId).FirstOrDefault()?.UserName;
+                QueueRank(change with { UserName = name ?? userId, NewPoints = old - ToLong(own) }, c);
+            }
+            if (!_vars.Delete(platform, userId, c.VariableName)) return false;
         }
-        if (removed) Changed?.Invoke(new PointsChange(UserVariables.NormalizePlatform(platform), userId, "", old, 0, "delete", c.Name));
-        return removed;
+        try { Changed?.Invoke(change); }
+        finally { PublishRanks(); }
+        return true;
     }
 
     // ---- earning ----
@@ -767,19 +841,20 @@ public sealed class PointsService : IPeriodicService, IDisposable
 
     void IPeriodicService.Tick(DateTimeOffset now) => Tick(now);
 
-    /// <summary>Pays present viewers for each currency whose interval is due.</summary>
+    /// <summary>Pays present viewers for each currency whose interval is due, and resets the currencies whose day has come.</summary>
     public void Tick(DateTimeOffset now)
     {
+        CheckResets(now);
         SyncLiveStatus();
         if (_users is null) return;
-        var due = new List<(string Currency, long Amount, bool OnlyLive, string[] Ignored)>();
+        var due = new List<(string Currency, long Amount, bool OnlyLive, string[] Ignored, string[]? Groups, bool Extras, TimeSpan? Active)>();
         string[] live;
         lock (_gate)
         {
             foreach (var c in All(_settings))
             {
                 var interval = c.PresentIntervalMinutes;
-                if (!c.Enabled || c.PresentAmount <= 0 || interval <= 0)
+                if (!Earns(c) || c.PresentAmount <= 0 && c.GroupExtras is null || interval <= 0)
                 {
                     _nextPresentPay.Remove(c.VariableName);
                     continue;
@@ -791,19 +866,22 @@ public sealed class PointsService : IPeriodicService, IDisposable
                 }
                 if (now < next) continue;
                 _nextPresentPay[c.VariableName] = now + TimeSpan.FromMinutes(interval);
-                due.Add((c.VariableName, c.PresentAmount, c.OnlyWhileLive, c.IgnoredUsers.ToArray()));
+                due.Add((c.VariableName, Math.Max(0, c.PresentAmount), c.OnlyWhileLive, c.IgnoredUsers.ToArray(), c.IgnoredGroups?.ToArray(), c.GroupExtras is not null,
+                    c.ActiveMinutes > 0 ? TimeSpan.FromMinutes(c.ActiveMinutes) : null));
             }
             live = _live.ToArray();
         }
-        foreach (var (currency, amount, onlyLive, ignored) in due)
+        foreach (var (currency, amount, onlyLive, ignored, groups, extras, active) in due)
         {
             if (onlyLive && live.Length == 0) continue;
-            var present = onlyLive ? live.SelectMany(p => _users.PresentUsers(p)) : _users.PresentUsers();
+            var present = onlyLive ? live.SelectMany(p => _users.PresentUsers(p, active)) : _users.PresentUsers(null, active);
             foreach (var user in present)
             {
-                if (user.UserId.Length == 0 || IsIgnored(ignored, user.UserName) || IsIgnored(ignored, user.DisplayName)) continue;
+                if (user.UserId.Length == 0 || IsIgnored(ignored, user.UserName) || IsIgnored(ignored, user.DisplayName)
+                    || InIgnoredGroup(groups, user.Platform, user.UserId, user.UserName)) continue;
                 var name = user.DisplayName.Length > 0 ? user.DisplayName : user.UserName;
-                Add(user.Platform, user.UserId, name, Multiplied(amount, user.Platform, user.UserId, name, currency), "present", currency);
+                if (extras) PayWithExtra(user, name, amount, currency);
+                else Add(user.Platform, user.UserId, name, Multiplied(amount, user.Platform, user.UserId, name, currency), "present", currency);
             }
         }
     }
@@ -821,7 +899,7 @@ public sealed class PointsService : IPeriodicService, IDisposable
         {
             foreach (var c in All(_settings))
             {
-                if (!c.Enabled || c.MessageAmount <= 0 || IsIgnored(c.IgnoredUsers, user)) continue;
+                if (!Earns(c) || c.MessageAmount <= 0 || IsIgnored(c.IgnoredUsers, user) || InIgnoredGroup(c.IgnoredGroups, platform, userId, user)) continue;
                 if (c.OnlyWhileLive && !_live.Contains(platform)) continue;
                 var key = c.VariableName + ":" + UserKey(platform, userId);
                 if (_lastMessagePay.TryGetValue(key, out var last) && now - last < TimeSpan.FromSeconds(Math.Max(0, c.MessageCooldownSeconds))) continue;
@@ -869,12 +947,12 @@ public sealed class PointsService : IPeriodicService, IDisposable
             if (item.Kind == FeedKind.Subscription && userId.Length > 0
                 && ParseTier(e.Args.GetValueOrDefault("tier") ?? e.Args.GetValueOrDefault("subTier")) is var tier and > 0)
                 SetSubscriberTier(item.Platform, userId, tier);
-            var bonuses = new List<(string Currency, long Bonus, string[] Ignored)>();
+            var bonuses = new List<(string Currency, long Bonus, string[] Ignored, string[]? Groups)>();
             lock (_gate)
             {
                 foreach (var c in All(_settings))
                 {
-                    if (!c.Enabled) continue;
+                    if (!Earns(c)) continue;
                     var bonus = item.Kind switch
                     {
                         FeedKind.Follow => c.FollowBonus,
@@ -883,7 +961,7 @@ public sealed class PointsService : IPeriodicService, IDisposable
                         FeedKind.Raid => c.RaidBonus,
                         _ => 0,
                     };
-                    if (bonus > 0) bonuses.Add((c.VariableName, bonus, c.IgnoredUsers.ToArray()));
+                    if (bonus > 0) bonuses.Add((c.VariableName, bonus, c.IgnoredUsers.ToArray(), c.IgnoredGroups?.ToArray()));
                 }
             }
             if (bonuses.Count == 0) return;
@@ -893,9 +971,9 @@ public sealed class PointsService : IPeriodicService, IDisposable
                 _log.Debug("Points", $"No user id for {name} ({item.Kind}); bonus skipped");
                 return;
             }
-            foreach (var (currency, bonus, ignored) in bonuses)
+            foreach (var (currency, bonus, ignored, groups) in bonuses)
             {
-                if (IsIgnored(ignored, name)) continue;
+                if (IsIgnored(ignored, name) || InIgnoredGroup(groups, item.Platform, userId, name)) continue;
                 Add(item.Platform, userId, name, Multiplied(bonus, item.Platform, userId, name, currency), item.Kind.ToString(), currency);
             }
             return;
@@ -926,15 +1004,40 @@ public sealed class PointsService : IPeriodicService, IDisposable
     /// <summary>True when this account is left off the currency's leaderboards and ranks.</summary>
     private bool HiddenFromBoard(PointsCurrency c, string platform, string userId, string userName)
     {
-        var user = userId.Length > 0 ? _users?.Get(platform, userId) : null;
+        var user = userId.Length > 0 ? _users?.Names(platform, userId) : null;
         bool Named(IEnumerable<string> names) => IsIgnored(names, userName) || IsIgnored(names, user?.UserName) || IsIgnored(names, user?.DisplayName);
-        if (Named(c.IgnoredUsers)) return true;
+        if (Named(c.IgnoredUsers) || InIgnoredGroup(c.IgnoredGroups, platform, userId, userName)) return true;
         if (c.HideBots && (user?.IsBotAccount == true || Named(c.KnownBots))) return true;
-        return c.HideBroadcaster && user is not null && user.Roles.HasFlag(ChatRoles.Broadcaster);
+        return c.HideBroadcaster && user is { } known && known.Roles.HasFlag(ChatRoles.Broadcaster);
     }
 
     private static bool IsIgnored(IEnumerable<string> ignored, string? name) =>
         !string.IsNullOrWhiteSpace(name) && ignored.Contains(name.Trim().TrimStart('@'), StringComparer.OrdinalIgnoreCase);
+
+    private bool InIgnoredGroup(IReadOnlyCollection<string>? groups, string platform, string userId, string userName) =>
+        groups is { Count: > 0 } && _groups is not null && groups.Any(g => _groups.Contains(g, platform, userId, userName));
+
+    private readonly HashSet<string> _held = new(StringComparer.OrdinalIgnoreCase);
+
+    private bool Earns(PointsCurrency c) => c.Enabled && !_held.Contains(c.VariableName);
+
+    /// <summary>
+    /// Nobody earns these currencies and none is reset until the result is disposed: an import is writing their balances,
+    /// and undoing it must find what it wrote.
+    /// </summary>
+    internal IDisposable HoldEarning(IReadOnlyCollection<string> variables)
+    {
+        lock (_gate) _held.UnionWith(variables);
+        return new Release(this, variables);
+    }
+
+    private sealed class Release(PointsService points, IReadOnlyCollection<string> variables) : IDisposable
+    {
+        public void Dispose()
+        {
+            lock (points._gate) points._held.ExceptWith(variables);
+        }
+    }
 
     // ---- currencies (call under _gate) ----
 
@@ -975,6 +1078,7 @@ public sealed class PointsService : IPeriodicService, IDisposable
             c.KnownBots ??= [];
             c.GroupMultipliers ??= [];
             c.UserMultipliers ??= [];
+            NormalizeOptions(c);
         }
     }
 
@@ -992,6 +1096,7 @@ public sealed class PointsService : IPeriodicService, IDisposable
                     throw new InvalidOperationException($"'{key}' is already used by the currency '{all[other].Name}'");
                 owner[key] = i;
             }
+            ValidateRanks(all[i]);
         }
     }
 
@@ -1027,19 +1132,26 @@ public sealed class PointsService : IPeriodicService, IDisposable
     private IReadOnlyList<LinkedAccount> Wallet(string platform, string userId) =>
         _links?.LinkedTo(platform, userId) ?? [new LinkedAccount(platform, userId, "")];
 
-    private PointsChange Write(PointsCurrency c, string platform, string userId, string? userName, long value, string reason)
+    private PointsChange Write(PointsCurrency c, string platform, string userId, string? userName, long value, string reason,
+        Action<string, string, string?, long>? store = null, IReadOnlyList<LinkedAccount>? wallet = null, bool ranks = true)
     {
+        var announce = ranks && store is null;
+        store ??= (p, id, name, balance) => _vars.Set(p, id, name, c.VariableName, balance, persist: true);
         if (string.IsNullOrWhiteSpace(platform)) throw new InvalidOperationException("No platform for the points user");
         if (string.IsNullOrEmpty(userId)) throw new InvalidOperationException("No user id for the points user");
-        var wallet = Wallet(platform, userId);
+        wallet ??= Wallet(platform, userId);
         var old = wallet.Sum(a => ReadOwn(c, a.Platform, a.UserId));
         if (value < 0) value = 0;
-        if (c.MaxBalance > 0 && value > c.MaxBalance) value = c.MaxBalance;
+        if (_vars.Locked(() => _vars.Bets.Count > 0)) value = Math.Min(value, AvailableLimit(c, wallet));
+        else if (c.MaxBalance > 0 && value > c.MaxBalance) value = c.MaxBalance;
+        var name = string.IsNullOrWhiteSpace(userName) ? userId : userName;
+        var change = new PointsChange(UserVariables.NormalizePlatform(platform), userId, name, old, value, reason, c.Name);
+        if (announce) QueueRank(change, c);
         var delta = value - old;
         if (delta >= 0 || wallet.Count == 1)
         {
             // Earnings stay on the account that earned them; a lone account just takes the new value.
-            _vars.Set(platform, userId, userName, c.VariableName, ReadOwn(c, platform, userId) + delta, persist: true);
+            store(platform, userId, userName, ReadOwn(c, platform, userId) + delta);
         }
         else
         {
@@ -1052,17 +1164,25 @@ public sealed class PointsService : IPeriodicService, IDisposable
                 var take = Math.Min(own, owed);
                 if (take == 0) continue;
                 var self = UserKey(a.Platform, a.UserId) == UserKey(platform, userId);
-                _vars.Set(a.Platform, a.UserId, self ? userName : null, c.VariableName, own - take, persist: true);
+                store(a.Platform, a.UserId, self ? userName : null, own - take);
                 owed -= take;
             }
         }
-        var name = string.IsNullOrWhiteSpace(userName) ? userId : userName;
-        return new PointsChange(UserVariables.NormalizePlatform(platform), userId, name, old, value, reason, c.Name);
+        return change;
     }
 
-    private void Publish(PointsChange change, PointsCurrency c)
+    private void Publish(PointsChange change, PointsCurrency c, bool ranks = true)
     {
-        Changed?.Invoke(change);
+        try
+        {
+            Changed?.Invoke(change);
+            PublishThresholds(change, c);
+        }
+        finally { if (ranks) PublishRanks(); }
+    }
+
+    private void PublishThresholds(PointsChange change, PointsCurrency c)
+    {
         if (change.NewPoints <= change.OldPoints) return;
         long[] crossed;
         string currency, formatted;
@@ -1093,5 +1213,9 @@ public sealed class PointsService : IPeriodicService, IDisposable
     internal static long ToLong(object? value) =>
         VariableValues.TryGetNumber(value, out var n) ? (long)decimal.Floor(Math.Clamp(n, long.MinValue, long.MaxValue)) : 0;
 
-    public void Dispose() => _subscription.Dispose();
+    public void Dispose()
+    {
+        _disposed = true;
+        _subscription.Dispose();
+    }
 }

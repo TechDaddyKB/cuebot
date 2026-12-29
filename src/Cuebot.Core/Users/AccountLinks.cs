@@ -12,6 +12,10 @@ public sealed class LinkedAccount
     public string UserId { get; set; } = "";
     public string UserName { get; set; } = "";
 
+    /// <summary>Added by an import. Shares balances and watch time, never command permissions.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Imported { get; set; }
+
     public LinkedAccount() { }
 
     public LinkedAccount(string platform, string userId, string userName)
@@ -62,7 +66,7 @@ public sealed record LinkResult(LinkOutcome Outcome, AccountLinkGroup? Group = n
 /// <see cref="AccountLinksData.RequestMinutes"/>. Linked accounts share one points wallet. Saved in account-links.json.
 /// Thread-safe.
 /// </summary>
-public sealed class AccountLinks
+public sealed class AccountLinks : IViewerDataStore
 {
     /// <summary>Platforms that can be linked, lower case, with the words viewers may use for them.</summary>
     public static readonly IReadOnlyDictionary<string, string> PlatformWords = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
@@ -116,6 +120,48 @@ public sealed class AccountLinks
         get { lock (_gate) return _data.Groups.Select(Copy).ToArray(); }
     }
 
+    internal T Locked<T>(Func<T> action)
+    {
+        lock (_gate) return action();
+    }
+
+    /// <summary>Puts whole groups in place by id, or takes them away (null), for an import or its undo. Names no viewer in the log.</summary>
+    internal void Replace(IReadOnlyDictionary<string, AccountLinkGroup?> groups)
+    {
+        if (groups.Count == 0) return;
+        lock (_gate)
+        {
+            var at = new Dictionary<string, int>(StringComparer.Ordinal);
+            for (var i = 0; i < _data.Groups.Count; i++) at[_data.Groups[i].Id] = i;
+            foreach (var (id, group) in groups)
+            {
+                if (group is null) continue;
+                if (at.TryGetValue(id, out var index)) _data.Groups[index] = Copy(group);
+                else _data.Groups.Add(Copy(group));
+            }
+            _data.Groups.RemoveAll(g => groups.TryGetValue(g.Id, out var now) && now is null);
+            Save();
+        }
+        Changed?.Invoke();
+    }
+
+    internal Exception? TrySave() => _file?.TrySave();
+
+    /// <summary>Validate the snapshot and commit the wallet changes before a concurrent unlink can take effect.</summary>
+    internal T WhileLinked<T>(IReadOnlyList<ViewerMove> moves, Func<T> commit)
+    {
+        lock (_gate)
+        {
+            var groups = _data.Groups.SelectMany(g => g.Accounts.Select(a => (a.Key, Group: g)))
+                .ToDictionary(x => x.Key, x => x.Group, StringComparer.Ordinal);
+            foreach (var (from, to) in moves)
+                if (!groups.TryGetValue(from.Platform + ":" + from.UserId, out var source)
+                    || groups.GetValueOrDefault(to.Platform + ":" + to.UserId) != source)
+                    throw new InvalidOperationException("A points link changed during the move.");
+            return commit();
+        }
+    }
+
     /// <summary>The accounts sharing a wallet with this one (itself first). Just itself when it is not linked.</summary>
     public IReadOnlyList<LinkedAccount> LinkedTo(string platform, string userId)
     {
@@ -126,6 +172,13 @@ public sealed class AccountLinks
             if (group is null) return [new LinkedAccount(platform, userId, "")];
             return group.Accounts.Where(a => a.Key == key).Concat(group.Accounts.Where(a => a.Key != key)).Select(Copy).ToArray();
         }
+    }
+
+    /// <summary>Only the account itself and links confirmed in Cuebot count for access checks.</summary>
+    internal IReadOnlyList<LinkedAccount> ForAccess(string platform, string userId)
+    {
+        var accounts = LinkedTo(platform, userId);
+        return accounts[0].Imported ? [accounts[0]] : [.. accounts.Where(a => !a.Imported)];
     }
 
     /// <summary>The group this account belongs to, or null.</summary>
@@ -217,6 +270,48 @@ public sealed class AccountLinks
         }
     }
 
+    string IViewerDataStore.Name => "linked accounts";
+
+    /// <summary>Takes the accounts out of their groups, and drops link requests they made.</summary>
+    int IViewerDataStore.Forget(Func<ViewerRef, bool> match)
+    {
+        var removed = 0;
+        lock (_gate)
+        {
+            foreach (var group in _data.Groups) removed += group.Accounts.RemoveAll(Matches);
+            var asked = _pending.RemoveAll(p => Matches(p.From) || match(new ViewerRef(p.Platform, "", p.Name)));
+            if (removed == 0) return asked;
+            _data.Groups.RemoveAll(g => g.Accounts.Count < 2);
+            Save();
+        }
+        Changed?.Invoke();
+        return removed;
+
+        bool Matches(LinkedAccount a) => match(new ViewerRef(a.Platform, a.UserId, a.UserName));
+    }
+
+    IEnumerable<ViewerHolding> IViewerDataStore.Holdings(string platform)
+    {
+        lock (_gate)
+            return _data.Groups.SelectMany(g => g.Accounts.Select(a => (a, g.LinkedAt))).Where(x => x.a.Platform == UserVariables.NormalizePlatform(platform))
+                .Select(x => new ViewerHolding(x.a.UserId, x.a.UserName, true, Written: x.LinkedAt)).ToArray();
+    }
+
+    void IViewerDataStore.Rename(string platform, IReadOnlyDictionary<string, ViewerName> names)
+    {
+        lock (_gate)
+        {
+            var changed = false;
+            foreach (var a in _data.Groups.SelectMany(g => g.Accounts).Where(a => a.Platform == UserVariables.NormalizePlatform(platform)))
+            {
+                if (!names.TryGetValue(a.UserId, out var name) || name.Replace(a.UserName) is var now && now == a.UserName) continue;
+                a.UserName = name.Replace(a.UserName);
+                changed = true;
+            }
+            if (changed) Save();
+        }
+    }
+
     /// <summary>Pending requests (for the app): who asked, for which platform and name, and until when.</summary>
     public IReadOnlyList<(LinkedAccount From, string Platform, string Name, DateTimeOffset Expires)> Pending
     {
@@ -256,7 +351,7 @@ public sealed class AccountLinks
 
     private static string Clean(string name) => name.Trim().TrimStart('@').ToLowerInvariant();
 
-    private static LinkedAccount Copy(LinkedAccount a) => new() { Platform = a.Platform, UserId = a.UserId, UserName = a.UserName };
+    private static LinkedAccount Copy(LinkedAccount a) => new() { Platform = a.Platform, UserId = a.UserId, UserName = a.UserName, Imported = a.Imported };
 
     private static AccountLinkGroup Copy(AccountLinkGroup g) =>
         new() { Id = g.Id, LinkedAt = g.LinkedAt, Accounts = g.Accounts.Select(Copy).ToList() };

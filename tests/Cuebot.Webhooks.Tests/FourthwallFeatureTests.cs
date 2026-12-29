@@ -256,9 +256,9 @@ public sealed class FourthwallFeatureTests : IDisposable
         {
             var path = Path.Combine(dir, "webhooks-seen.json");
             _fw.Seen = new RecentIds(path: path);
-            Assert.Equal(WebhookOutcome.Handled, Send(Harness.Data("fourthwall-donation.json"), id: "relay-1"));
+            var body = RealDonation;
+            Assert.Equal(WebhookOutcome.Handled, Send(body, id: "relay-1"));
             var again = new FourthwallWebhookHandler(_h.Settings, _h.Bus, _h.Log) { Seen = new RecentIds(path: path) };
-            var body = Harness.Data("fourthwall-donation.json");
             // A Fourthwall retry reaching the relay later is a new relay delivery with the same envelope id.
             Assert.Equal(WebhookOutcome.Ignored, again.Handle(Harness.Delivery("fourthwall", body, new Dictionary<string, string>
             {
@@ -270,6 +270,51 @@ public sealed class FourthwallFeatureTests : IDisposable
         {
             Directory.Delete(dir, recursive: true);
         }
+    }
+
+    /// <summary>What goes wrong with a "finish draw" call.</summary>
+    public enum DrawFault { ServerError, NoAnswer, DoneButNoAnswer, OtherPlatform }
+
+    private const string RelayUrl = "https://relay.example.com/fourthwall/abc";
+
+    private static string RealDonation => Harness.Data("fourthwall-donation.json").Replace("\"testMode\": true", "\"testMode\": false", StringComparison.Ordinal);
+
+    [Fact]
+    public void Events_with_the_same_content_are_all_real_but_money_counts_once()
+    {
+        // Hidden, shown and hidden again: the third event has the data of the first under a new id.
+        string Collection(string id, bool available) => FourthwallWebhookHandler.Samples["collectionUpdated"]
+            .Replace("weve_samplecollection", id, StringComparison.Ordinal)
+            .Replace("\"available\":true", available ? "\"available\":true" : "\"available\":false", StringComparison.Ordinal);
+        Assert.Contains("\"available\":false", Collection("weve_c1", false), StringComparison.Ordinal);
+        Assert.Contains("weve_c1", Collection("weve_c1", false), StringComparison.Ordinal);
+        Assert.Equal(WebhookOutcome.Handled, Send(Collection("weve_c1", false)));
+        Assert.Equal(WebhookOutcome.Handled, Send(Collection("weve_c2", true)));
+        Assert.Equal(WebhookOutcome.Handled, Send(Collection("weve_c3", false)));
+        Assert.Equal(WebhookOutcome.Ignored, Send(Collection("weve_c3", false)));   // Fourthwall trying again
+        Assert.Equal([false, true, false], _h.Events(FourthwallEventTypes.CollectionUpdated).Select(e => e.Args["fw.available"]));
+
+        // Fourthwall's "Send test notification" sends the same event each time, and each press counts.
+        Assert.Equal(WebhookOutcome.Handled, Send(Harness.Data("fourthwall-donation.json")));
+        Assert.Equal(WebhookOutcome.Handled, Send(Harness.Data("fourthwall-donation.json")));
+
+        // Two of the shop's webhooks can send one donation, each with an event id of its own.
+        Assert.Equal(WebhookOutcome.Handled, Send(RealDonation));
+        Assert.Equal(WebhookOutcome.Ignored, Send(RealDonation.Replace("weve_donation_1", "weve_other_hook", StringComparison.Ordinal)));
+        Assert.Equal(3, _h.Events(FourthwallEventTypes.Donation).Count());
+    }
+
+    [Fact]
+    public void A_redone_gift_draw_does_not_count_the_gift_money_again()
+    {
+        var first = Fixture("fourthwall-gift-purchase.json");
+        Assert.Equal((17m, false), (first.Args["amount"], first.Args["fw.isRepeatGift"]));
+        Assert.Equal(WebhookOutcome.Handled, Send(Harness.Data("fourthwall-gift-purchase.json").Replace("weve_gift_1", "weve_gift_2", StringComparison.Ordinal)));
+        var again = _h.Events(FourthwallEventTypes.GiftPurchase).Last();
+        Assert.Equal((0m, true, 17.0), (again.Args["amount"], again.Args["fw.isRepeatGift"], again.Args["fw.total"]));
+        Assert.NotNull(WebhookChatAdapter.Describe(first));
+        Assert.Null(WebhookChatAdapter.Describe(again));
+        Assert.Null(Overlay.ToAlert(again));
     }
 
     // ---- the API connection ----
@@ -339,7 +384,8 @@ public sealed class FourthwallFeatureTests : IDisposable
     public async Task Catch_up_replays_only_new_events_no_delivery_brought()
     {
         UseApi();
-        await _fw.Tracker.ConnectAsync();   // catch-up starts from now
+        _api.WebhookTypes = FourthwallApi.WebhookTypes.ToArray();
+        await _fw.Tracker.ConnectAsync(RelayUrl);   // catch-up starts from now
         Assert.Equal(WebhookOutcome.Handled, Send(Harness.Data("fourthwall-order-placed.json")));   // this one arrived
         var delivered = JsonNode.Parse(Harness.Data("fourthwall-order-placed.json"))!;
         Assert.NotNull(delivered["id"]);
@@ -347,11 +393,13 @@ public sealed class FourthwallFeatureTests : IDisposable
             .Replace("weve_donation_1", "weve_missed", StringComparison.Ordinal))!;
         _api.Events =
         [
-            // The body as the envelope, as data only, and an event older than the connection (never replayed).
-            new("weve_missed", "DONATION", _clock.GetUtcNow().AddMinutes(5), missed.ToJsonString()),
-            // Delivered already; listed under an id of its own (the list's ids are not documented to equal the envelope's).
-            new("wev_list_2", "ORDER_PLACED", _clock.GetUtcNow().AddMinutes(6), delivered["data"]!.ToJsonString()),
-            new("weve_old", "DONATION", _clock.GetUtcNow().AddDays(-2), missed.ToJsonString().Replace("weve_missed", "weve_old", StringComparison.Ordinal)),
+            // Listed with the envelope's id and only its data: missed, delivered already, older than the connection (never replayed).
+            new("weve_missed", "DONATION", _clock.GetUtcNow().AddMinutes(5), missed["data"]!.ToJsonString()),
+            new((string)delivered["id"]!, "ORDER_PLACED", _clock.GetUtcNow().AddMinutes(6), delivered["data"]!.ToJsonString()),
+            new("weve_old", "DONATION", _clock.GetUtcNow().AddDays(-2), missed["data"]!.ToJsonString().Replace("don_xyz", "don_old", StringComparison.Ordinal)),
+            // Sent to another tool's webhook.
+            new("weve_foreign", "DONATION", _clock.GetUtcNow().AddMinutes(5), missed["data"]!.ToJsonString().Replace("don_xyz", "don_foreign", StringComparison.Ordinal),
+                "https://elsewhere.example.com/hook"),
         ];
         _clock.Advance(TimeSpan.FromMinutes(10));
 
@@ -367,39 +415,210 @@ public sealed class FourthwallFeatureTests : IDisposable
     }
 
     [Fact]
-    public async Task Gift_draws_collect_twitch_chat_entries_and_finish_with_them()
+    public async Task Catch_up_reads_every_page_and_needs_to_know_its_own_webhook()
+    {
+        UseApi();
+        await _fw.Tracker.ConnectAsync(RelayUrl);   // the shop has only another tool's webhook
+        _clock.Advance(TimeSpan.FromMinutes(10));
+        // Fourthwall promises no order: the one missed event is on the last page, after 250 others.
+        _api.Events =
+        [
+            .. Enumerable.Range(0, 250).Select(i => new FakeFourthwallApi.Event($"weve_x{i}", "ORDER_UPDATED", _clock.GetUtcNow().AddDays(-3), "{}")),
+            new("weve_last", "DONATION", _clock.GetUtcNow().AddMinutes(-5), JsonNode.Parse(RealDonation)!["data"]!.ToJsonString()),
+        ];
+        Assert.StartsWith("Cannot catch up: Cuebot does not know which Fourthwall webhook is its own", await _fw.Tracker.CatchUpAsync(), StringComparison.Ordinal);
+        Assert.Empty(_h.Events(FourthwallEventTypes.Donation));
+
+        _api.WebhookTypes = FourthwallApi.WebhookTypes.ToArray();
+        await _fw.Tracker.CheckWebhookAsync(RelayUrl);
+        Assert.Equal("Replayed 1 Fourthwall event(s) that never arrived.", await _fw.Tracker.CatchUpAsync());
+        Assert.Equal("don_xyz", _h.Events(FourthwallEventTypes.Donation).Single().Args["fw.donationId"]);
+        Assert.Equal(3, _api.Requests.Count(r => r.Path == "/open-api/v1.0/webhook-events"));
+    }
+
+    private async Task UseDraws()
     {
         UseApi();
         _h.Settings.Value.FourthwallOptions.RunGiftDraws = true;
         await _fw.Tracker.ConnectAsync();
+    }
+
+    /// <summary>Sends GIFT_DRAW_STARTED for a draw of two gifts and 60 seconds that was made <paramref name="ago"/> ago.</summary>
+    private BotEvent StartDraw(TimeSpan ago = default)
+    {
+        var at = (_clock.GetUtcNow() - ago).ToString("yyyy-MM-dd'T'HH:mm:ss.fffzzz", System.Globalization.CultureInfo.InvariantCulture);
+        Assert.Equal(WebhookOutcome.Handled, Send(FourthwallWebhookHandler.Samples["giftDrawStarted"]
+            .Replace("\"createdAt\":\"2026-10-27T15:05:10.000+00:00\"", $"\"createdAt\":\"{at}\"", StringComparison.Ordinal)));
+        return _h.Events(FourthwallEventTypes.GiftDrawStarted).Last();
+    }
+
+    private void Chat(string id, string login, string text = "!enter", string platform = "Twitch") => _fw.Tracker.OnEvent(new BotEvent(ChatHub.MessageEvent,
+        new Dictionary<string, object?> { ["platform"] = platform, ["userId"] = id, ["userName"] = login, ["user"] = login, ["message"] = text }));
+
+    private static string[] Sent(FakeFourthwallApi.Request finish) =>
+        [.. JsonNode.Parse(finish.Body)!["participants"]!.AsArray().Select(p => $"{p!["service"]}:{p["userId"]}:{p["userName"]}")];
+
+    private FakeFourthwallApi.Request[] Finishes => [.. _api.Requests.Where(r => r.Path == "/open-api/v1.0/gifting/draw/gdr_1/finish")];
+
+    [Fact]
+    public async Task Gift_draws_collect_twitch_chat_entries_and_send_one_winner_per_gift()
+    {
+        await UseDraws();
         Assert.True(_fw.SendTestEvent("giftDrawStarted"));   // a test draw is never run
         Assert.False(_fw.Tracker.DrawOpen);
 
-        Assert.Equal(WebhookOutcome.Handled, Send(FourthwallWebhookHandler.Samples["giftDrawStarted"]));
-        var started = _h.Events(FourthwallEventTypes.GiftDrawStarted).Last();
+        var started = StartDraw();
         Assert.Equal((true, "!enter"), (started.Args["fw.cuebotRunsDraw"], started.Args["fw.entryCommand"]));
         Assert.True(_fw.Tracker.DrawOpen);
-
-        void Chat(string platform, string id, string login, string text) => _fw.Tracker.OnEvent(new BotEvent(ChatHub.MessageEvent,
-            new Dictionary<string, object?> { ["platform"] = platform, ["userId"] = id, ["userName"] = login, ["user"] = login, ["message"] = text }));
-        Chat("Twitch", "111", "Alice", "!enter");
-        Chat("Twitch", "111", "Alice", "!ENTER please");   // once per viewer
-        Chat("Twitch", "222", "bob", "!enter");
-        Chat("Twitch", "333", "carol", "hello !enter");    // not a command
-        Chat("YouTube", "UC1", "dave", "!enter");          // Twitch only
-        Assert.Equal(2, _fw.Tracker.OpenDrawEntrants());
+        Chat("111", "Alice");
+        Chat("111", "Alice", "!ENTER please");   // once per viewer
+        Chat("222", "bob");
+        Chat("333", "carol", "hello !enter");    // not a command
+        Chat("UC1", "dave", platform: "YouTube");   // Twitch only
+        for (var i = 0; i < 8; i++) Chat($"55{i}", $"fan{i}");
+        Assert.Equal(10, _fw.Tracker.OpenDrawEntrants());
 
         Assert.Equal(0, await _fw.Tracker.FinishDueDrawsAsync());   // still running
         _clock.Advance(TimeSpan.FromSeconds(61));
-        Chat("Twitch", "444", "late", "!enter");
+        Chat("444", "late");
         Assert.Equal(1, await _fw.Tracker.FinishDueDrawsAsync());
-        var finish = _api.Requests.Single(r => r.Path == "/open-api/v1.0/gifting/draw/gdr_1/finish");
+        var finish = Assert.Single(Finishes);
         Assert.Equal("PUT", finish.Method);
-        using var body = JsonDocument.Parse(finish.Body);
-        Assert.Equal(["111:alice", "222:bob"], body.RootElement.GetProperty("participants").EnumerateArray()
-            .Select(p => $"{p.GetProperty("userId").GetString()}:{p.GetProperty("userName").GetString()}").Order());
-        Assert.All(body.RootElement.GetProperty("participants").EnumerateArray(), p => Assert.Equal("TWITCH", p.GetProperty("service").GetString()));
+        var winners = Sent(finish);   // two gifts, ten entrants: Fourthwall refuses more people than gifts
+        Assert.Equal(2, winners.Distinct().Count());
+        Assert.Equal(2, winners.Length);
+        Assert.Subset(new HashSet<string>(["TWITCH:111:alice", "TWITCH:222:bob", .. Enumerable.Range(0, 8).Select(i => $"TWITCH:55{i}:fan{i}")]), winners.ToHashSet());
         Assert.False(_fw.Tracker.DrawOpen);
+        Assert.Equal("", _fw.Tracker.DrawProblem);
+    }
+
+    [Fact]
+    public void Winners_are_picked_at_random_and_nobody_wins_twice()
+    {
+        var entrants = Enumerable.Range(0, 5).Select(i => new FourthwallDrawEntrant($"{i}", $"fan{i}")).ToArray();
+        var wins = new Dictionary<string, int>();
+        for (var round = 0; round < 500; round++)
+        {
+            var winners = FourthwallTracker.PickWinners([.. entrants, .. entrants], 2);
+            Assert.Equal(2, winners.Select(w => w.UserId).Distinct().Count());
+            Assert.Equal(2, winners.Length);
+            foreach (var w in winners) wins[w.UserId] = wins.GetValueOrDefault(w.UserId) + 1;
+        }
+        Assert.Equal(5, wins.Count);
+        Assert.All(wins.Values, n => Assert.InRange(n, 100, 300));   // 200 expected
+        Assert.Equal(5, FourthwallTracker.PickWinners(entrants, 9).Length);
+        Assert.Empty(FourthwallTracker.PickWinners(entrants, 0));
+        Assert.Empty(FourthwallTracker.PickWinners([], 2));
+    }
+
+    [Fact]
+    public async Task A_draw_nobody_entered_is_finished_with_an_empty_list()
+    {
+        await UseDraws();
+        StartDraw();
+        _clock.Advance(TimeSpan.FromSeconds(61));
+        Assert.Equal(1, await _fw.Tracker.FinishDueDrawsAsync());
+        Assert.Empty(Sent(Assert.Single(Finishes)));
+        Assert.Equal("", _fw.Tracker.DrawProblem);
+    }
+
+    [Theory]
+    [InlineData(DrawFault.ServerError, 3)]     // refused twice, then taken: the same winners each time
+    [InlineData(DrawFault.NoAnswer, 3)]
+    [InlineData(DrawFault.DoneButNoAnswer, 1)] // Fourthwall did it, only the answer was lost: reading the draw shows it
+    public async Task An_unanswered_draw_is_read_and_retried_with_the_same_winners(DrawFault fault, int calls)
+    {
+        await UseDraws();
+        StartDraw();
+        for (var i = 0; i < 12; i++) Chat($"{i}", $"fan{i}");
+        _api.DrawFaults = [fault, fault];
+        _clock.Advance(TimeSpan.FromSeconds(61));
+        Assert.Equal(1, await _fw.Tracker.FinishDueDrawsAsync());
+        Assert.Equal(calls, Finishes.Length);
+        Assert.All(Finishes, f => Assert.Equal(Finishes[0].Body, f.Body));
+        Assert.Equal(2, _api.DrawWinners);
+        Assert.Contains(_api.Requests, r => r is { Method: "GET", Path: "/open-api/v1.0/gifting/draw/gdr_1" });
+        Assert.Equal("", _fw.Tracker.DrawProblem);
+    }
+
+    [Fact]
+    public async Task A_draw_that_cannot_be_finished_says_so()
+    {
+        await UseDraws();
+        StartDraw();
+        Chat("111", "alice");
+        _api.DrawFaults = [.. Enumerable.Repeat(DrawFault.ServerError, 100)];
+        _fw.Tracker.Api.Delay = (by, _) =>
+        {
+            _clock.Advance(by);
+            return Task.CompletedTask;
+        };
+        _clock.Advance(TimeSpan.FromSeconds(61));
+        Assert.Equal(0, await _fw.Tracker.FinishDueDrawsAsync());
+        Assert.StartsWith("The last gift draw was not finished: Fourthwall did not answer in time", _fw.Tracker.DrawProblem, StringComparison.Ordinal);
+        Assert.InRange(Finishes.Length, 2, 21);
+        Assert.Equal(0, await _fw.Tracker.FinishDueDrawsAsync());   // not tried again
+
+        // A shop whose draws another platform runs.
+        _api.DrawFaults = [DrawFault.OtherPlatform];
+        _api.DrawId = "gdr_2";
+        Assert.Equal(WebhookOutcome.Handled, Send(FourthwallWebhookHandler.Samples["giftDrawStarted"].Replace("gdr_1", "gdr_2", StringComparison.Ordinal)
+            .Replace("weve_sampledrawstart", "weve_second", StringComparison.Ordinal)
+            .Replace("2026-10-27T15:05:10.000", _clock.GetUtcNow().ToString("yyyy-MM-dd'T'HH:mm:ss.fff", System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal)));
+        _clock.Advance(TimeSpan.FromSeconds(61));
+        Assert.Equal(0, await _fw.Tracker.FinishDueDrawsAsync());
+        Assert.Contains("another platform runs this shop's gift draws", _fw.Tracker.DrawProblem, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task The_entry_time_counts_from_when_the_draw_was_made()
+    {
+        await UseDraws();
+        Assert.Equal(true, StartDraw(ago: TimeSpan.FromSeconds(40)).Args["fw.cuebotRunsDraw"]);
+        Chat("111", "alice");
+        _clock.Advance(TimeSpan.FromSeconds(25));   // 65 seconds after it was made
+        Assert.False(_fw.Tracker.DrawOpen);
+        Assert.Equal(1, await _fw.Tracker.FinishDueDrawsAsync());
+        Assert.Equal(["TWITCH:111:alice"], Sent(Assert.Single(Finishes)));
+    }
+
+    [Theory]
+    [InlineData(90, 1)]   // too late to enter, but Fourthwall still waits: finished without winners
+    [InlineData(200, 0)]  // Fourthwall has ended it itself
+    public async Task A_draw_that_arrives_late_does_not_ask_viewers_to_enter(int secondsAgo, int finished)
+    {
+        await UseDraws();
+        Assert.Equal(false, StartDraw(ago: TimeSpan.FromSeconds(secondsAgo)).Args["fw.cuebotRunsDraw"]);
+        Assert.False(_fw.Tracker.DrawOpen);
+        Assert.Equal(finished, await _fw.Tracker.FinishDueDrawsAsync());
+        Assert.Equal(finished, Finishes.Length);
+    }
+
+    [Fact]
+    public async Task The_gifting_slot_is_only_taken_after_a_yes_about_the_platform_that_has_it()
+    {
+        await UseDraws();
+        Assert.Equal(("", "OPEN_API"), await _fw.Tracker.AskGiftingSlotAsync());
+
+        _api.GiftingPlatform = "STREAMELEMENTS";
+        var (question, platform) = await _fw.Tracker.AskGiftingSlotAsync();
+        Assert.Contains("StreamElements can no longer run gift draws", question, StringComparison.Ordinal);
+        Assert.Equal("STREAMELEMENTS", _fw.Tracker.GiftingPlatform);
+        Assert.DoesNotContain(_api.Requests, r => r is { Method: "PUT", Path: "/open-api/v1.0/gifting/config" });   // asking changes nothing
+
+        _api.GiftingPlatform = "TWITCH";   // changed while the question was open
+        Assert.StartsWith("Nothing was changed", await _fw.Tracker.TakeGiftingSlotAsync(platform), StringComparison.Ordinal);
+        Assert.DoesNotContain(_api.Requests, r => r is { Method: "PUT", Path: "/open-api/v1.0/gifting/config" });
+
+        _api.ShopLive = true;
+        Assert.Contains("try again when you are not streaming", await _fw.Tracker.TakeGiftingSlotAsync("TWITCH"), StringComparison.Ordinal);
+        Assert.Equal("TWITCH", _fw.Tracker.GiftingPlatform);
+
+        _api.ShopLive = false;
+        Assert.StartsWith("Cuebot can now run this shop's gift draws", await _fw.Tracker.TakeGiftingSlotAsync("TWITCH"), StringComparison.Ordinal);
+        Assert.Equal("OPEN_API", _fw.Tracker.GiftingPlatform);
+        var put = JsonNode.Parse(_api.Requests.Last(r => r is { Method: "PUT", Path: "/open-api/v1.0/gifting/config" }).Body)!;
+        Assert.Equal((true, 60, "ALL_CREATOR", "ALL"), ((bool)put["enabled"]!, (int)put["entryTimeLimitSeconds"]!, (string)put["shipping"]!["type"]!, (string)put["products"]!["type"]!));
     }
 
     [Fact]
@@ -418,7 +637,8 @@ public sealed class FourthwallFeatureTests : IDisposable
         Assert.Equal(("TWITCH", "999", "streamer"), (service.GetProperty("type").GetString(), service.GetProperty("broadcasterId").GetString(),
             service.GetProperty("broadcasterLogin").GetString()));
         _fw.Tracker.OnEvent(new BotEvent("twitch.streamOffline", new Dictionary<string, object?> { ["userId"] = "999", ["userName"] = "streamer" }));
-        await _api.WaitFor("/open-api/v1.0/streaming/end");
+        // Only the service's name here, unlike the start call.
+        Assert.Equal("""{"services":["TWITCH"]}""", (await _api.WaitFor("/open-api/v1.0/streaming/end")).Body);
     }
 
     // ---- sub-actions (through the app's own registrations) ----
@@ -529,7 +749,7 @@ public sealed class FourthwallFeatureTests : IDisposable
     {
         public sealed record Request(string Method, string Path, string Query, string Body, string Authorization);
 
-        public sealed record Event(string Id, string Type, DateTimeOffset CreatedAt, string Body);
+        public sealed record Event(string Id, string Type, DateTimeOffset CreatedAt, string Body, string Url = RelayUrl);
 
         private readonly List<Request> _requests = [];
 
@@ -541,6 +761,22 @@ public sealed class FourthwallFeatureTests : IDisposable
         public int TooManyRequests { get; set; }
         public string[]? WebhookTypes { get; set; }
         public Event[] Events { get; set; } = [];
+        public string GiftingPlatform { get; set; } = "OPEN_API";
+        public bool ShopLive { get; set; }
+        public Queue<DrawFault> Faults { get; } = new();
+        public DrawFault[] DrawFaults
+        {
+            set
+            {
+                Faults.Clear();
+                foreach (var f in value) Faults.Enqueue(f);
+            }
+        }
+
+        public string DrawId { get; set; } = "gdr_1";
+
+        /// <summary>How many winners the draw of two gifts was finished with; null while it is open.</summary>
+        public int? DrawWinners { get; private set; }
 
         public async Task<Request> WaitFor(string path)
         {
@@ -564,6 +800,8 @@ public sealed class FourthwallFeatureTests : IDisposable
             }
             if (request.Headers.Authorization?.ToString() != "Basic " + Convert.ToBase64String(Encoding.UTF8.GetBytes("fw-api-user:fw-api-password")))
                 return Json(HttpStatusCode.Unauthorized, "{}");
+            if (path == $"/open-api/v1.0/gifting/draw/{DrawId}/finish" && request.Method == HttpMethod.Put) return FinishDraw(body);
+            if (path == $"/open-api/v1.0/gifting/draw/{DrawId}" && request.Method == HttpMethod.Get) return Json(HttpStatusCode.OK, Draw());
             return (request.Method.Method, path) switch
             {
                 ("GET", "/open-api/v1.0/shops/current") => Json(HttpStatusCode.OK,
@@ -586,23 +824,17 @@ public sealed class FourthwallFeatureTests : IDisposable
                     + JsonNode.Parse(Harness.Data("fourthwall-product-updated.json"))!["data"]!["product"]!["results"]![1]!.ToJsonString() + ","
                     + """{"id":"prod_sticker","name":"Sticker pack","slug":"stickers","state":{"type":"AVAILABLE"},"access":{"type":"PUBLIC"},"images":[{"url":"https://cdn/s.png"}],"variants":[{"unitPrice":{"value":5,"currency":"USD"}}]}"""
                     + "],\"totalPages\":1}"),
-                ("GET", "/open-api/v1.0/gifting/config") => Json(HttpStatusCode.OK,
-                    """{"enabled":true,"entryTimeLimitSeconds":60,"shipping":{"type":"ALL_CREATOR"},"products":{"type":"ALL"},"platform":"OPEN_API"}"""),
+                ("GET", "/open-api/v1.0/gifting/config") => Json(HttpStatusCode.OK, GiftingConfig()),
+                ("PUT", "/open-api/v1.0/gifting/config") => TakeGifting(body),
                 ("GET", "/open-api/v1.0/webhooks") => Json(HttpStatusCode.OK, WebhookTypes is null
                     ? """{"results":[{"id":"wcon_other","url":"https://elsewhere.example.com/hook","allowedTypes":["ORDER_PLACED"]}]}"""
                     : """{"results":[{"id":"wcon_other","url":"https://elsewhere.example.com/hook","allowedTypes":["ORDER_PLACED"]},""" + Hook(WebhookTypes) + "]}"),
                 ("POST", "/open-api/v1.0/webhooks") => Created(body),
                 ("PUT", "/open-api/v1.0/webhooks/wcon_cuebot") => Created(body),
-                ("GET", "/open-api/v1.0/webhook-events") => Json(HttpStatusCode.OK, new JsonObject
-                {
-                    ["results"] = new JsonArray([.. Events.Select(e => (JsonNode)new JsonObject
-                    {
-                        ["id"] = e.Id, ["type"] = e.Type, ["apiVersion"] = "V1", ["createdAt"] = e.CreatedAt.ToString("o"), ["updatedAt"] = e.CreatedAt.ToString("o"),
-                        ["body"] = e.Body, ["testMode"] = false, ["state"] = "FAILED", ["url"] = "https://relay.example.com/fourthwall/abc",
-                    })]),
-                }.ToJsonString()),
-                ("PUT", "/open-api/v1.0/gifting/draw/gdr_1/finish") => Json(HttpStatusCode.OK, "{}"),
-                ("PUT", "/open-api/v1.0/streaming/start") or ("PUT", "/open-api/v1.0/streaming/end") => Json(HttpStatusCode.OK, """{"shopId":"sh_1","services":[]}"""),
+                ("GET", "/open-api/v1.0/webhook-events") => EventPage(request.RequestUri.Query),
+                ("PUT", "/open-api/v1.0/streaming/start") => Json(HttpStatusCode.OK, """{"shopId":"sh_1","services":[]}"""),
+                ("PUT", "/open-api/v1.0/streaming/end") => JsonNode.Parse(body)!["services"]!.AsArray().All(x => x is JsonValue)
+                    ? Json(HttpStatusCode.OK, """{"shopId":"sh_1","services":[]}""") : Json(HttpStatusCode.BadRequest, """{"code":"BAD_REQUEST"}"""),
                 ("POST", "/open-api/v1.0/promotions") => Json(HttpStatusCode.OK,
                     "{\"type\":\"SHOP_SINGLE\",\"id\":\"prm_new\",\"code\":" + JsonNode.Parse(body)!["code"]!.ToJsonString() + ",\"status\":\"Live\",\"usageCount\":0,\"limits\":{}}"),
                 ("GET", "/open-api/v1.0/promotions") => Json(HttpStatusCode.OK,
@@ -636,6 +868,60 @@ public sealed class FourthwallFeatureTests : IDisposable
                 _ => Json(HttpStatusCode.NotFound, "{}"),
             };
         }
+
+        /// <summary>One page of the event list: size at most 100, the type filter, <c>body</c> with only the event's data.</summary>
+        private HttpResponseMessage EventPage(string query)
+        {
+            var q = System.Web.HttpUtility.ParseQueryString(query);
+            int page = int.Parse(q["page"] ?? "0"), size = Math.Min(100, int.Parse(q["size"] ?? "20"));
+            var types = (q["type"] ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries);
+            var all = Events.Where(e => types.Length == 0 || types.Contains(e.Type)).ToArray();
+            return Json(HttpStatusCode.OK, new JsonObject
+            {
+                ["results"] = new JsonArray([.. all.Skip(page * size).Take(size).Select(e => (JsonNode)new JsonObject
+                {
+                    ["id"] = e.Id, ["type"] = e.Type, ["apiVersion"] = "V1", ["createdAt"] = e.CreatedAt.ToString("o"), ["updatedAt"] = e.CreatedAt.ToString("o"),
+                    ["body"] = e.Body, ["testMode"] = false, ["state"] = "SUCCESS", ["url"] = e.Url,
+                })]),
+                ["total"] = all.Length, ["page"] = page, ["size"] = size, ["totalPages"] = (all.Length + size - 1) / size,
+            }.ToJsonString());
+        }
+
+        private string GiftingConfig() =>
+            $$"""{"enabled":true,"entryTimeLimitSeconds":60,"shipping":{"type":"ALL_CREATOR"},"products":{"type":"ALL"},"platform":"{{GiftingPlatform}}"}""";
+
+        private HttpResponseMessage TakeGifting(string body)
+        {
+            var b = JsonNode.Parse(body)!;
+            if (ShopLive || b["enabled"] is null || b["entryTimeLimitSeconds"] is null || b["shipping"] is null || b["products"] is null)
+                return Json(HttpStatusCode.BadRequest, """{"code":"BAD_REQUEST"}""");
+            GiftingPlatform = "OPEN_API";
+            return Json(HttpStatusCode.OK, GiftingConfig());
+        }
+
+        /// <summary>Takes winners, at most one per gift, once.</summary>
+        private HttpResponseMessage FinishDraw(string body)
+        {
+            var winners = JsonNode.Parse(body)!["participants"]!.AsArray().Count;
+            var fault = Faults.Count > 0 ? Faults.Dequeue() : (DrawFault?)null;
+            if (fault == DrawFault.ServerError) return Json(HttpStatusCode.BadGateway, "");
+            if (fault == DrawFault.NoAnswer) throw new TaskCanceledException("no answer");
+            if (fault == DrawFault.OtherPlatform) return Json(HttpStatusCode.BadRequest, """{"code":"GIVEAWAY_DRAW_UNSUPPORTED_PLATFORM_OPERATION"}""");
+            if (DrawWinners is not null) return Json(HttpStatusCode.BadRequest, """{"code":"GIVEAWAY_DRAW_ALREADY_FINISHED"}""");
+            if (winners > 2) return Json(HttpStatusCode.BadRequest, """{"code":"GIVEAWAY_DRAW_FINISHED_DATA_MISMATCH"}""");
+            DrawWinners = winners;
+            if (fault == DrawFault.DoneButNoAnswer) throw new TaskCanceledException("no answer");
+            return Json(HttpStatusCode.OK, Draw());
+        }
+
+        private string Draw() => new JsonObject
+        {
+            ["id"] = DrawId, ["durationSeconds"] = 60,
+            ["gifts"] = new JsonArray([.. Enumerable.Range(0, 2).Select(i => (JsonNode)new JsonObject
+            {
+                ["id"] = $"gft_{i}", ["status"] = "AVAILABLE", ["winner"] = i < (DrawWinners ?? 0) ? new JsonObject { ["username"] = $"winner{i}" } : null,
+            })]),
+        }.ToJsonString();
 
         private static string Hook(IEnumerable<string> types) =>
             new JsonObject

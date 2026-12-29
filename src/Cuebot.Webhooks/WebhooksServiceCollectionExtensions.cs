@@ -12,12 +12,12 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Cuebot.Webhooks;
 
-/// <summary>Registers the webhook services (Ko-fi, Patreon, Fourthwall, Shopify, Throne, custom hooks).</summary>
+/// <summary>Registers the webhook services (Ko-fi, Patreon, Fourthwall, Shopify, Throne, Buy Me a Coffee, custom hooks).</summary>
 public static class WebhooksServiceCollectionExtensions
 {
     /// <summary>
     /// Adds settings (webhooks.json), one <see cref="IWebhookHandler"/> per service (routes kofi, patreon,
-    /// fourthwall, shopify, throne, custom; each also registered as its concrete type and in <see cref="WebhookServices"/>),
+    /// fourthwall, shopify, throne, buymeacoffee, custom; each also registered as its concrete type and in <see cref="WebhookServices"/>),
     /// their activity-feed adapters, triggers and script functions. Nothing to start: handlers only react to deliveries.
     /// </summary>
     public static IServiceCollection AddWebhooks(this IServiceCollection services)
@@ -68,6 +68,7 @@ public static class WebhooksServiceCollectionExtensions
             sp.GetRequiredService<EventBus>().Subscribe(tracker.OnEvent);
         });
         Add<ThroneWebhookHandler>(services, (s, b, l) => new ThroneWebhookHandler(s, b, l));
+        Add<BuyMeACoffeeWebhookHandler>(services, (s, b, l) => new BuyMeACoffeeWebhookHandler(s, b, l));
         Add<CustomWebhookHandler>(services, (s, b, l) => new CustomWebhookHandler(s, b, l));
         services.AddSingleton<WebhookServices>();
         foreach (var adapter in WebhookChatAdapter.All()) services.AddSingleton<IChatEventAdapter>(adapter);
@@ -77,6 +78,7 @@ public static class WebhooksServiceCollectionExtensions
         services.AddSingleton<ITriggerProvider, ShopifyTriggers>();
         services.AddSingleton<ITriggerProvider, FourthwallTriggers>();
         services.AddSingleton<ITriggerProvider, ThroneTriggers>();
+        services.AddSingleton<ITriggerProvider, BuyMeACoffeeTriggers>();
         services.AddSingleton<ITriggerProvider, CustomWebhookTriggers>();
         services.AddSingleton<IScriptFunctionProvider, WebhooksScriptFunctions>();
         services.AddSingleton<IScriptFunctionProvider>(sp => new KofiScriptFunctions(sp.GetRequiredService<KofiTracker>()));
@@ -137,16 +139,18 @@ internal sealed class KofiSubActionSet(IReadOnlyList<ISubActionHandler> steps)
 /// <summary>All webhook services, in page order (for the Webhooks page and script functions).</summary>
 public sealed class WebhookServices(
     KofiWebhookHandler kofi, PatreonWebhookHandler patreon, FourthwallWebhookHandler fourthwall,
-    ShopifyWebhookHandler shopify, ThroneWebhookHandler throne, CustomWebhookHandler custom, JsonFile<WebhooksSettings> settings)
+    ShopifyWebhookHandler shopify, ThroneWebhookHandler throne, BuyMeACoffeeWebhookHandler buyMeACoffee,
+    CustomWebhookHandler custom, JsonFile<WebhooksSettings> settings)
 {
     public KofiWebhookHandler Kofi { get; } = kofi;
     public PatreonWebhookHandler Patreon { get; } = patreon;
     public FourthwallWebhookHandler Fourthwall { get; } = fourthwall;
     public ShopifyWebhookHandler Shopify { get; } = shopify;
     public ThroneWebhookHandler Throne { get; } = throne;
+    public BuyMeACoffeeWebhookHandler BuyMeACoffee { get; } = buyMeACoffee;
     public CustomWebhookHandler Custom { get; } = custom;
 
-    public IReadOnlyList<WebhookServiceBase> All => [Kofi, Patreon, Fourthwall, Shopify, Throne, Custom];
+    public IReadOnlyList<WebhookServiceBase> All => [Kofi, Patreon, Fourthwall, Shopify, Throne, BuyMeACoffee, Custom];
 
     /// <summary>
     /// Outgoing: the IFTTT Webhooks key the IFTTT Notification steps use when they give none. Saved as a secret
@@ -173,7 +177,7 @@ internal sealed class WebhooksScriptFunctions(WebhookServices services) : IScrip
 {
     public IEnumerable<ScriptFunction> GetFunctions() =>
     [
-        new("webhooks.sendTestEvent", "Publish a local test event for a webhook service (kofi, patreon, fourthwall, shopify, throne, custom) and kind",
+        new("webhooks.sendTestEvent", "Publish a local test event for a webhook service (kofi, patreon, fourthwall, shopify, throne, buymeacoffee, custom) and kind",
             ["service", "kind"], (_, args, _) =>
             {
                 var service = services.Find(args.GetString("service"));

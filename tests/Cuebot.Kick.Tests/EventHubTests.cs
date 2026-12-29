@@ -55,6 +55,25 @@ public sealed class EventHubTests
     }
 
     [Fact]
+    public void A_redemption_that_is_accepted_later_runs_again_but_is_counted_listed_and_alerted_once()
+    {
+        var settings = new KickSettings();
+        _hub.Counters = new KickRewardCounters(() => settings, () => { });
+        _hub.Handle(KickEventFactory.Reward("webhook", Fan, "01HYDRATE", "Hydrate", 100, "", "pending", "R1"));
+        _time.Now += TimeSpan.FromHours(3);
+        _hub.Handle(KickEventFactory.Reward("webhook", Fan, "01HYDRATE", "Hydrate", 100, "", "accepted", "R1"));
+        _hub.Handle(KickEventFactory.Reward("webhook", Fan, "01HYDRATE", "Hydrate", 100, "", "accepted", "R2"));
+
+        Assert.Equal(["pending", "accepted", "accepted"], _published.Select(e => e.Args["status"]));
+        Assert.Equal(new object?[] { false, true, false }, _published.Select(e => e.Args["isStatusUpdate"]));
+        Assert.Equal(new object?[] { 1, 1, 2 }, _published.Select(e => e.Args["counter"]));
+        Assert.Equal(new object?[] { 1, 1, 2 }, _published.Select(e => e.Args["userCounter"]));
+        var (feed, overlay) = (new KickChatAdapter(), new KickOverlayAdapter());
+        Assert.Equal([true, false, true], _published.Select(e => feed.ToFeedItem(e) is not null));
+        Assert.Equal([true, false, true], _published.Select(e => overlay.ToAlert(e) is not null));
+    }
+
+    [Fact]
     public void Repeated_kicks_gifts_from_one_source_are_each_published_but_the_other_sources_copies_are_not()
     {
         _hub.Handle(KickEventFactory.Kicks("realtime", Fan, 100, "Rage Quit", "LEVEL_UP", "BASIC", ""));

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Cuebot.Core;
+using Cuebot.Core.Storage;
 using Cuebot.StreamApps.Nizima;
 using Cuebot.StreamApps.Tests.Support;
 
@@ -25,13 +26,15 @@ public sealed class NizimaServiceTests : IAsyncLifetime
         return sent.GetProperty("Data");
     }
 
+    private const string Sparkles = """{"EffectGroups":[{"Name":"Sparkles","GroupId":"g1","SceneId":"0","Target":"","Enabled":false}]}""";
+
     private Task Event(string method, string data)
     {
         _socket.Push(Message("Event", method, null, data));
         return Task.CompletedTask;
     }
 
-    private async Task AnswerRefreshAsync()
+    private async Task AnswerRefreshAsync(string effects = Sparkles)
     {
         await AnswerAsync("NotifyCurrentModelChanged");
         await AnswerAsync("NotifyModelsChanged");
@@ -41,7 +44,7 @@ public sealed class NizimaServiceTests : IAsyncLifetime
         await AnswerAsync("GetRegisteredModels", """{"RegisteredModels":[{"Name":"Natori","ModelPath":"C:/m/natori.model3.json","IconPath":""}]}""");
         await AnswerAsync("GetRegisteredItems", """{"RegisteredItems":[{"Name":"Cat ears","ItemType":"Still","ItemPath":"C:/i/ears.png"}]}""");
         await AnswerAsync("GetItems", """{"Items":[{"Name":"Cat ears","ItemType":"Still","ItemId":"9","SceneId":"0"}]}""");
-        await AnswerAsync("GetEffectGroups", """{"EffectGroups":[{"Name":"Sparkles","GroupId":"g1","SceneId":"0","Target":"","Enabled":false}]}""");
+        await AnswerAsync("GetEffectGroups", effects);
         await AnswerAsync("GetExpressions", """{"Expressions":[{"Name":"Smile","ExpressionPath":"exp/smile.exp3.json","Active":false},{"Name":"Angry","ExpressionPath":"exp/angry.exp3.json","Active":true}]}""");
         await AnswerAsync("GetMotions", """{"Motions":[{"Name":"Wave","MotionPath":"mtn/wave.motion3.json"}]}""");
         await Wait.UntilAsync(() => _nizima.StatusMessage.Contains("motions"), "lists");
@@ -67,6 +70,43 @@ public sealed class NizimaServiceTests : IAsyncLifetime
     {
         await _nizima.DisposeAsync();
         _env.Dispose();
+    }
+
+    [Fact]
+    public async Task A_token_saved_as_plain_text_still_signs_in_without_registering_again()
+    {
+        var dir = Directory.CreateTempSubdirectory("cuebot-nizima-").FullName;
+        try
+        {
+            var path = Path.Combine(dir, "streamapps.json");
+            File.WriteAllText(path, """{"nizima":{"token":"tok-old"}}""");
+            using var settings = new JsonFile<StreamAppsSettings>(path, _env.Log);
+            Assert.DoesNotContain("tok-old", File.ReadAllText(path));
+            var server = new FakeServer();
+            await using var nizima = new NizimaService(settings, _env.Bus, _env.Log, server.Create, TestTimings.Fast);
+            await nizima.ConnectAsync();
+            var sent = JsonDocument.Parse(await (await server.NextAsync()).NextSentAsync()).RootElement;
+            Assert.Equal("EstablishConnection", sent.GetProperty("Method").GetString());
+            Assert.Equal("tok-old", sent.GetProperty("Data").GetProperty("Token").GetString());
+        }
+        finally
+        {
+            SecretStore.ResetCache(dir);
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task Effects_that_are_empty_while_nizima_LIVE_starts_are_read_again()
+    {
+        await _nizima.DisconnectAsync();
+        await _nizima.ConnectAsync();
+        _socket = await _env.Server.NextAsync();
+        await AnswerAsync("EstablishConnection", """{"Enabled":true}""");
+        await AnswerRefreshAsync("""{"EffectGroups":[]}""");
+        await AnswerAsync("GetEffectGroups", """{"EffectGroups":[]}""");
+        await AnswerAsync("GetEffectGroups", Sparkles);
+        await Wait.UntilAsync(() => _nizima.EffectNames.Count == 1, "effects");
     }
 
     [Fact]
@@ -148,6 +188,89 @@ public sealed class NizimaServiceTests : IAsyncLifetime
         var refused = _nizima.StopMotionAsync("");
         await AnswerAsync("StopMotion", """{"ErrorType":"InvalidModelId"}""", type: "Error");
         Assert.Contains("InvalidModelId", (await Assert.ThrowsAsync<StreamAppRequestException>(() => refused)).Message);
+    }
+
+    [Fact]
+    public async Task A_model_that_is_not_downloaded_is_never_sent()
+    {
+        // 2026-12-28, nizima LIVE 2.7.2: ChangeModel with the empty path took the model on screen away.
+        var change = _nizima.ChangeModelAsync("", "02_Emi");
+        await AnswerAsync("GetRegisteredModels", """{"RegisteredModels":[{"Name":"02_Emi","ModelPath":"","IconPath":""}]}""");
+        Assert.Equal("'02_Emi' is not downloaded in nizima LIVE yet. Download it there first.",
+            (await Assert.ThrowsAsync<StreamAppRequestException>(() => change)).Message);
+
+        // Downloaded meanwhile: the list is read again.
+        change = _nizima.ChangeModelAsync("", "02_Emi");
+        await AnswerAsync("GetRegisteredModels", """{"RegisteredModels":[{"Name":"02_Emi","ModelPath":"C:/m/emi.model3.json"}]}""");
+        Assert.Equal("C:/m/emi.model3.json", (await AnswerAsync("ChangeModel", """{"ModelId":"1"}""")).GetProperty("ModelPath").GetString());
+        await change;
+
+        var add = _nizima.AddItemAsync("", "Hat.png");   // added in nizima LIVE while connected
+        await AnswerAsync("GetRegisteredItems", """{"RegisteredItems":[{"Name":"Hat.png","ItemPath":"C:/i/Hat.png"}]}""");
+        await AnswerAsync("AddItem", """{"ItemId":"10"}""");
+        await add;
+        var remove = _nizima.RemoveItemsAsync("hat.png");   // on screen it has no .png
+        await AnswerAsync("GetItems", """{"Items":[{"Name":"Hat","ItemId":"10","SceneId":"0"},{"Name":"Hatch","ItemId":"11","SceneId":"0"}]}""");
+        Assert.Equal("10", (await AnswerAsync("RemoveItem")).GetProperty("ItemId").GetString());
+        Assert.Equal(1, await remove);
+    }
+
+    [Fact]
+    public async Task Effects_with_the_same_name_are_told_apart()
+    {
+        const string groups = """{"EffectGroups":[{"Name":"colorCorrection","GroupId":"0","Target":"A","Enabled":false},{"Name":"colorCorrection","GroupId":"1","Target":"B","Enabled":false}]}""";
+        foreach (var (name, id) in new[] { ("colorCorrection (B)", "1"), ("colorCorrection", "0"), ("1", "1") })
+        {
+            var effect = _nizima.SetEffectAsync(name, SwitchMode.On);
+            await AnswerAsync("GetEffectGroups", groups);
+            Assert.Equal(id, (await AnswerAsync("EnableEffectGroup")).GetProperty("GroupId").GetString());
+            await effect;
+        }
+        Assert.Equal(["colorCorrection (A)", "colorCorrection (B)"], _nizima.EffectNames);
+        NizimaEffectGroup[] bare = [new("0", "x", false), new("1", "x", false)];
+        Assert.Equal("x (1)", NizimaService.EffectName(bare[1], bare));
+    }
+
+    [Fact]
+    public async Task A_new_models_name_is_looked_up_and_an_empty_screen_shows_in_the_status()
+    {
+        await Event("NotifyCurrentModelChanged", """{"ModelId":"7"}""");
+        await AnswerAsync("GetModels", """{"Models":[{"Name":"Natori","ModelId":"7","SceneId":"0"}]}""");
+        var changed = await _env.WaitForEventAsync(NizimaEvents.ModelChanged);
+        Assert.Equal(("Natori", "Hiyori"), (changed.Args["model"], changed.Args["previousModel"]));
+        await AnswerAsync("GetExpressions", """{"Expressions":[]}""");
+        await AnswerAsync("GetMotions", """{"Motions":[]}""");
+
+        await Event("NotifyModelsChanged", """{"Models":[]}""");
+        await Wait.UntilAsync(() => _nizima.StatusMessage.EndsWith("no model on screen", StringComparison.Ordinal), "status");
+        Assert.Equal("nizima LIVE shows no model.", Assert.Throws<StreamAppRequestException>(() => { _ = _nizima.StopMotionAsync(""); }).Message);
+    }
+
+    [Fact]
+    public async Task A_late_answer_about_the_old_model_does_not_bring_it_back()
+    {
+        await Event("NotifyCurrentModelChanged", """{"ModelId":"2"}""");
+        await _env.WaitForEventAsync(NizimaEvents.ModelChanged);
+        await Event("NotifyModelsChanged", """{"Models":[]}""");
+        await Wait.UntilAsync(() => _nizima.StatusMessage.EndsWith("no model on screen", StringComparison.Ordinal), "status");
+
+        var changes = 0;
+        _nizima.DataChanged += () => Interlocked.Increment(ref changes);
+        await AnswerAsync("GetExpressions", """{"Expressions":[{"Name":"Old","ExpressionPath":"old.exp3.json","Active":true}]}""");
+        await AnswerAsync("GetMotions", """{"Motions":[]}""");
+        await Task.Delay(200);
+        Assert.EndsWith("no model on screen", _nizima.StatusMessage);
+        Assert.Empty(_nizima.Expressions);
+        Assert.Equal(0, changes);
+    }
+
+    [Fact]
+    public async Task Steps_give_the_real_reason_when_not_connected()
+    {
+        await _nizima.DisconnectAsync();
+        Assert.Throws<StreamAppNotConnectedException>(() => { _ = _nizima.StopMotionAsync(""); });
+        await Assert.ThrowsAsync<StreamAppNotConnectedException>(() => _nizima.ChangeModelAsync("", "02_Emi"));
+        await Assert.ThrowsAsync<StreamAppNotConnectedException>(() => _nizima.AddItemAsync("", "Hat"));
     }
 
     [Fact]

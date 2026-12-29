@@ -40,7 +40,7 @@ public sealed class LumiaProtocolTests
         var lights = LumiaProtocol.ResolveLights("Hue go, nanoleaf:167", [new("19", "Hue go", "hue")]);
         Assert.Equal("""{"type":"hex-color","params":{"value":"#FF4076","brightness":100,"duration":5000,"lights":[{"type":"hue","value":"19"},{"type":"nanoleaf","value":"167"}]}}""",
             LumiaProtocol.Send("hex-color", LumiaProtocol.ColorParams("#FF4076", 120, null, 5000, false, lights)));
-        Assert.Throws<StreamAppRequestException>(() => LumiaProtocol.ResolveLights("Desk lamp", []));
+        Assert.Equal(StepMiss.TargetNotFound, Assert.Throws<StreamAppRequestException>(() => LumiaProtocol.ResolveLights("Desk lamp", [])).Miss());
         Assert.Equal("""{"type":"toggle-stream-mode","params":{"value":null}}""",
             LumiaProtocol.Send("toggle-stream-mode", new Dictionary<string, object?> { ["value"] = null }));
     }
@@ -190,6 +190,7 @@ public sealed class LumiaServiceTests : IAsyncLifetime
     public async Task Errors_are_reported_without_the_token()
     {
         var ex = await Assert.ThrowsAsync<StreamAppRequestException>(() => _lumia.SendCommandAsync("blu"));
+        Assert.Null(ex.Miss());
         Assert.Contains("No chat-command named", ex.Message);
         Assert.Contains("not_found", ex.Message);
         Assert.DoesNotContain(Token, ex.Message);
@@ -258,7 +259,7 @@ public sealed class LumiaServiceTests : IAsyncLifetime
         await lumia.ConnectAsync();
         await Wait.UntilAsync(() => lumia.State == ConnectionState.Error && lumia.StatusMessage.Contains("token"), "no-token status");
         Assert.Empty(env.Server.Attempts);
-        await Assert.ThrowsAsync<StreamAppNotConnectedException>(() => lumia.SetToDefaultAsync());
+        Assert.Equal(StepMiss.NotConnected, (await Assert.ThrowsAsync<StreamAppNotConnectedException>(() => lumia.SetToDefaultAsync())).Miss());
         env.Dispose();
     }
 

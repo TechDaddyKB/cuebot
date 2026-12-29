@@ -10,9 +10,9 @@ a smile, an angry face and so on. Example: a raid makes your avatar look happy f
 
 ![The VMC card: Host 127.0.0.1, Port 39539, Connect, and a Test expression box with Joy and the Show for 3 seconds button](../../../assets/shots/vtuber/card-stream-apps-vmc-vseeface-vmagicmirror-and-other-3d-apps.png)
 
-!!! warning "Experimental"
-    In a test, VSeeFace got Cuebot's messages and moved the avatar's head, but the expressions did not visibly change.
-    So this may not work yet. See [What's experimental](../../help/experimental.md).
+!!! warning "Partly tested"
+    Showing, holding and clearing expressions was tried with VSeeFace on Windows. VMagicMirror and other VMC apps were
+    not tried yet. See [What's experimental](../../help/experimental.md).
 
 **What you need**
 

@@ -19,7 +19,7 @@ public static class CrowdControlEvents
     /// <summary>Cuebot extra: the coins of a request were refunded.</summary>
     public const string EffectRefund = "crowdcontrol.effectRefund";
 
-    /// <summary>Cuebot extra: the game asked to retry a request.</summary>
+    /// <summary>Cuebot extra: the streamer asked for an effect to be tried again.</summary>
     public const string EffectRetry = "crowdcontrol.effectRetry";
 
     public const string TimedEffectStarted = "crowdcontrol.timedEffectStarted";
@@ -162,7 +162,7 @@ internal static partial class CrowdControlProtocol
             case ("pub", "game-session-pause"):
             {
                 var e = Session("gameSessionPaused", p, isTest);
-                var paused = p.Prop("gamePausedAt") is { ValueKind: JsonValueKind.Number };
+                var paused = p.Num("gamePausedAt") is > 0;   // absent or 0: not paused
                 e.Args["paused"] = paused;
                 e.Args["pausedUntil"] = p.Num("gamePausedUntil") is { } until ? Time(until) : "";
                 return e;

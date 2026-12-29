@@ -221,6 +221,45 @@ public sealed class RumbleServiceTests : IAsyncLifetime
         Assert.Empty(Events(RumbleEventTypes.StreamOnline));
     }
 
+    private static string RantMessage(string id, string text, string time) =>
+        "{\"id\":\"" + id + "\",\"user_id\":\"5\",\"text\":\"" + text + "\",\"time\":\"" + time + "\",\"rant\":{\"price_cents\":2000}}";
+
+    private static string Batch(string type, string message) =>
+        "{\"type\":\"" + type + "\",\"data\":{\"users\":[{\"id\":\"5\",\"username\":\"Zed\",\"badges\":[]}],\"messages\":[" + message + "]}}";
+
+    private void AddApiRant(string text, string time) => _apiJson = _apiJson.Replace("\"recent_rants\": [",
+        "\"recent_rants\": [ { \"username\": \"Zed\", \"badges\": [], \"text\": \"" + text + "\", \"created_on\": \"" + time + "\", \"amount_cents\": 2000 },",
+        StringComparison.Ordinal);
+
+    [Fact]
+    public async Task A_rant_is_announced_once_when_the_chat_connection_drops_and_comes_back()
+    {
+        _apiJson = TestData.Read("live-stream-api-live.json");
+        var chat = ChatConnection();
+        await _service.ConnectAsync();
+        chat.SendData(TestData.Read("chat-init.json").ReplaceLineEndings(""));
+        await Wait.UntilAsync(() => _service.IsChatAttached, "chat attached");
+
+        // Announced by the chat stream, then listed by the API when the stream is gone.
+        chat.SendData(Batch("messages", RantMessage("50", "first", "2026-01-01T13:00:00+0000")));
+        await Wait.UntilAsync(() => Events(RumbleEventTypes.Rant).Count == 1, "stream rant");
+        var next = ChatConnection();   // connects, but says nothing yet: not attached
+        chat.End();
+        await Wait.UntilAsync(() => !_service.IsChatAttached, "chat detached");
+        AddApiRant("first", "2026-01-01T13:00:00+00:00");
+        await SettleAsync();
+
+        // Announced by the API while the stream is gone, then replayed by the stream. It is not in recent_messages.
+        AddApiRant("second", "2026-01-01T13:00:30+00:00");
+        await Wait.UntilAsync(() => Events(RumbleEventTypes.Rant).Count >= 2, "API rant");
+        next.SendData(Batch("init", RantMessage("51", "second", "2026-01-01T13:00:30+0000")));
+        await Wait.UntilAsync(() => ChatTexts().Contains("second"), "replayed message");
+        next.SendData(Batch("messages", RantMessage("52", "second", "2026-01-01T13:01:00+0000")));   // a real second one
+        await Wait.UntilAsync(() => Events(RumbleEventTypes.Rant).Count >= 3, "another rant");
+        await SettleAsync();
+        Assert.Equal(["first", "second", "second"], Events(RumbleEventTypes.Rant).Select(e => e.Args["message"]));
+    }
+
     [Fact]
     public async Task A_rejected_api_url_fails_the_connection_without_revealing_the_key()
     {
@@ -302,11 +341,13 @@ public sealed class RumbleServiceTests : IAsyncLifetime
     public async Task Sending_needs_a_sign_in_and_a_live_stream()
     {
         var notSignedIn = await Assert.ThrowsAsync<InvalidOperationException>(() => _service.SendChatMessageAsync("hi"));
+        Assert.Equal(StepMiss.NotConnected, notSignedIn.Miss());
         Assert.Contains("Sign in", notSignedIn.Message);
 
         _settings.Value.SessionCookie = "tok";
         await _service.ConnectAsync();
         var notLive = await Assert.ThrowsAsync<InvalidOperationException>(() => _service.SendChatMessageAsync("hi"));
+        Assert.Equal(StepMiss.TargetNotFound, notLive.Miss());
         Assert.Contains("live", notLive.Message);
     }
 

@@ -68,13 +68,14 @@ public sealed class ChatItemMapperTests
     public void Super_sticker_carries_sticker_and_amount()
     {
         var e = Single(Item("ss1", "superStickerEvent", """
-            "superStickerDetails":{"superStickerMetadata":{"stickerId":"st_1","altText":"Dancing cat","language":"en"},
+            "superStickerDetails":{"superStickerMetadata":{"stickerId":"st_1","altText":"Dancing cat","altTextLanguage":"en"},
                                    "amountMicros":2000000,"currency":"EUR","amountDisplayString":"€2.00","tier":1}
             """), YouTubeEventTypes.SuperSticker);
         Assert.Equal(2.0, e.Args["amount"]);
         Assert.Equal("EUR", e.Args["currency"]);
         Assert.Equal("st_1", e.Args["stickerId"]);
         Assert.Equal("Dancing cat", e.Args["stickerAltText"]);
+        Assert.Equal("en", e.Args["stickerLanguage"]);
         Assert.Equal("Dancing cat", e.Args["message"]);
     }
 
@@ -157,6 +158,54 @@ public sealed class ChatItemMapperTests
             });
     }
 
+    /// <summary>A tombstone fills only liveChatId, type, authorChannelId and publishedAt, and carries the message's own id.</summary>
+    private static string Tombstone(string id, string authorId) => $$"""
+        {"kind":"youtube#liveChatMessage","id":"{{id}}",
+         "snippet":{"type":"tombstone","liveChatId":"chat1","authorChannelId":"{{authorId}}","publishedAt":"2026-03-10T18:00:00Z"} }
+        """;
+
+    [Fact]
+    public void A_tombstone_is_a_deleted_message_with_what_cuebot_knew_about_it()
+    {
+        Map(Text("m1", "bad words", Author(Alice, "Alice")));
+        var result = Map(Tombstone("m1", Alice));
+        Assert.Collection(result.Events,
+            e =>
+            {
+                Assert.Equal(YouTubeEventTypes.MessageDeleted, e.Type);
+                Assert.Equal("m1", e.Args["messageId"]);
+                Assert.Equal("Alice", e.Args["targetUser"]);
+                Assert.Equal(Alice, e.Args["targetUserId"]);
+                Assert.Equal("bad words", e.Args["targetMessage"]);
+                Assert.Equal("", e.Args["moderator"]);   // YouTube does not say
+                Assert.Equal("", e.Args["user"]);
+            },
+            e =>
+            {
+                Assert.Equal("chat.messageDeleted", e.Type);
+                Assert.Equal("m1", e.Args["messageId"]);
+                Assert.Equal(Alice, e.Args["userId"]);
+            });
+
+        var unseen = Map(Tombstone("m9", Bob)).Events[0];
+        Assert.Equal((Bob, ""), (unseen.Args["targetUserId"], unseen.Args["targetMessage"]));
+    }
+
+    [Theory]
+    [InlineData(50, 100, 100)]    // the value of one gift: two more were sent
+    [InlineData(150, 100, 100)]   // the value of the whole combo: 100 more
+    public void A_growing_combo_reports_only_the_new_jewels(int second, int added, int amount)
+    {
+        static string Gift(int jewels, int combo) =>
+            Item("j1", "giftEvent", $$$""" "giftDetails":{"giftName":"Rose","jewelsAmount":{{{jewels}}},"comboCount":{{{combo}}}} """);
+
+        Assert.Equal(50L, Single(Gift(50, 1), YouTubeEventTypes.JewelsGifted).Args["jewels"]);
+        var more = Single(Gift(second, 3), YouTubeEventTypes.JewelsGifted);
+        Assert.Equal(((long)added, (long)amount, 3), (more.Args["jewels"], more.Args["amount"], more.Args["comboCount"]));
+        Assert.Empty(Map(Gift(second, 3)).Events);
+        Assert.NotEqual(ChatItemMapper.DedupeKey(Parse(Gift(50, 1))), ChatItemMapper.DedupeKey(Parse(Gift(50, 3))));
+    }
+
     [Fact]
     public void Permanent_ban_is_user_banned()
     {
@@ -206,7 +255,7 @@ public sealed class ChatItemMapperTests
     public void Polls_start_update_and_close_with_choices()
     {
         static string Poll(string status, int a, int b) => Item("p1", "pollEvent", $$$"""
-            "pollDetails":{"id":"poll1","metadata":{"questionText":"Best fruit?","status":"{{{status}}}",
+            "pollDetails":{"id":"poll1","status":"{{{status}}}","metadata":{"questionText":"Best fruit?",
                 "options":[{"optionText":"Apple","tally":"{{{a}}}"},{"optionText":"Pear","tally":"{{{b}}}"}]}}
             """, Author(Owner, "Owner", owner: true));
 
@@ -248,7 +297,6 @@ public sealed class ChatItemMapperTests
     public void Chat_ended_and_unknown_types()
     {
         Assert.True(Map(Item("e1", "chatEndedEvent", "")).ChatEnded);
-        Assert.Empty(Map(Item("t1", "tombstone", "")).Events);
         Assert.Empty(Map(Item("x1", "somethingNewEvent", "")).Events);
     }
 }

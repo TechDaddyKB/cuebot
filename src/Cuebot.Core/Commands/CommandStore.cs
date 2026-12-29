@@ -3,6 +3,10 @@ using Cuebot.Core.Storage;
 
 namespace Cuebot.Core.Commands;
 
+/// <param name="Total">Uses in all; null leaves that counter alone.</param>
+/// <param name="Users">Uses per viewer, by <see cref="CommandStore.UserKey"/>.</param>
+internal sealed record CommandCounts(long? Total, IReadOnlyDictionary<string, long> Users);
+
 /// <summary>
 /// Owns commands.json and command-counters.json. Thread-safe: callers get copies and change commands through the
 /// methods here, which persist and raise <see cref="Changed"/> (raised on the calling thread; the UI marshals).
@@ -97,6 +101,34 @@ public sealed class CommandStore : Users.IViewerDataStore, IDisposable
         return removed;
     }
 
+    /// <summary>
+    /// Adds, replaces (a command) or removes (null) many commands in one step, for imports. <paramref name="check"/> sees the
+    /// stored commands first and throws to change nothing.
+    /// </summary>
+    internal void Change(IReadOnlyDictionary<Guid, CommandDefinition?> changes, Action<IReadOnlyList<CommandDefinition>> check,
+        IReadOnlyDictionary<Guid, int> positions)
+    {
+        var copies = changes.ToDictionary(c => c.Key, c => c.Value is null ? null : Json.Clone(c.Value));
+        Mutate(list =>
+        {
+            check(list);
+            list.RemoveAll(c => copies.TryGetValue(c.Id, out var copy) && copy is null);
+            for (var i = 0; i < list.Count; i++)
+                if (copies.Remove(list[i].Id, out var copy)) list[i] = copy!;
+            foreach (var (id, copy) in copies.OrderBy(p => positions.GetValueOrDefault(p.Key, int.MaxValue)))
+            {
+                if (copy is not null)
+                {
+                    list.Insert(Math.Min(positions.GetValueOrDefault(id, list.Count), list.Count), copy);
+                    continue;
+                }
+                _counters.Remove(id);
+                _userCounters.Remove(id);
+            }
+            return changes.Count > 0;
+        });
+    }
+
     public bool SetEnabled(Guid id, bool enabled) =>
         Mutate(list =>
         {
@@ -149,7 +181,9 @@ public sealed class CommandStore : Users.IViewerDataStore, IDisposable
             foreach (var command in list)
             {
                 var changed = false;
-                foreach (var groups in new[] { command.AllowedGroups, command.DeniedGroups })
+                var extra = command.ExtraRules?.Requirements?.Where(r => r.Kind == RequirementKind.Roles && r.Groups is not null)
+                    .Select(r => r.Groups!) ?? [];
+                foreach (var groups in new[] { command.AllowedGroups, command.DeniedGroups }.Concat(extra))
                     for (var i = 0; i < groups.Count; i++)
                         if (string.Equals(groups[i].Trim(), oldName, StringComparison.OrdinalIgnoreCase))
                         {
@@ -190,6 +224,33 @@ public sealed class CommandStore : Users.IViewerDataStore, IDisposable
         }
         CountersChanged?.Invoke(id);
         return result;
+    }
+
+    /// <summary>
+    /// Sets counters for an import or its undo, in one save, and returns what they were. 0 is no counter. Viewers who are
+    /// not named keep theirs.
+    /// </summary>
+    internal IReadOnlyDictionary<Guid, CommandCounts> PutCounters(IReadOnlyDictionary<Guid, CommandCounts> counts)
+    {
+        var before = new Dictionary<Guid, CommandCounts>();
+        lock (_gate)
+        {
+            foreach (var (id, count) in counts)
+            {
+                if (!_userCounters.TryGetValue(id, out var users)) users = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
+                before[id] = new(count.Total is null ? null : _counters.GetValueOrDefault(id), count.Users.Keys.ToDictionary(k => k, k => users.GetValueOrDefault(k)));
+                if (count.Total > 0) _counters[id] = count.Total.Value;
+                else if (count.Total is not null) _counters.Remove(id);
+                foreach (var (key, uses) in count.Users)
+                    if (uses > 0) users[key] = uses;
+                    else users.Remove(key);
+                if (users.Count > 0) _userCounters[id] = users;
+                else _userCounters.Remove(id);
+            }
+            if (before.Count > 0) SaveCounters();
+        }
+        foreach (var id in before.Keys) CountersChanged?.Invoke(id);
+        return before;
     }
 
     public void ResetCounter(Guid id)
@@ -257,6 +318,15 @@ public sealed class CommandStore : Users.IViewerDataStore, IDisposable
     }
 
     string Users.IViewerDataStore.Name => "command counters";
+
+    /// <summary>Counts alone are not worth keeping someone for. The ids are in lower case here.</summary>
+    IEnumerable<Users.ViewerHolding> Users.IViewerDataStore.Holdings(string platform)
+    {
+        var prefix = platform.ToLowerInvariant() + ":";
+        lock (_gate)
+            return _userCounters.Values.SelectMany(u => u.Keys).Where(k => k.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                .Distinct(StringComparer.OrdinalIgnoreCase).Select(k => new Users.ViewerHolding(k[prefix.Length..], "", false)).ToArray();
+    }
 
     int Users.IViewerDataStore.Forget(Func<Users.ViewerRef, bool> match)
     {

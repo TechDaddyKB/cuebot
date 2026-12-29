@@ -144,6 +144,10 @@ public sealed class CommandDefinition
     /// <summary>With <see cref="OnlyWhileLive"/>: the platforms that count (null = any). JSON: "livePlatforms".</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public List<string>? LivePlatforms { get; set; }
+
+    /// <summary>Optional routing and admission rules. Absent on ordinary commands.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public CommandRules? ExtraRules { get; set; }
 }
 
 /// <summary>commands.json.</summary>

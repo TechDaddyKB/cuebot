@@ -220,6 +220,42 @@
         "platform": "The site the viewer is on, like twitch"
       }
     },
+    "points.rankUp": {
+      "description": "Runs when a viewer's points bring them to a higher rank. Good for a \"you are Gold now!\" message. Giving points to many viewers in one step does not run it.",
+      "fields": {
+        "rank": "Only react to this new rank, like \"Gold\". Someone who skips a rank only counts for the one they end on. Empty means any.",
+        "currency": "Only react to this kind of points, like \"Coins\". Empty means any."
+      },
+      "variables": {
+        "user": "The viewer who went up",
+        "rankName": "Their rank now. Empty when they have none",
+        "oldRankName": "The rank they had before. Empty when they had none",
+        "nextRankName": "The next rank. Empty at the top",
+        "pointsToNextRank": "How many points they still need for it",
+        "points": "How many points they have now",
+        "previousPoints": "How many they had before",
+        "currency": "The name of the points",
+        "platform": "The site the viewer is on, like twitch"
+      }
+    },
+    "points.rankDown": {
+      "description": "Runs when a viewer drops to a lower rank, for example after spending points. Resets and steps that change many viewers do not run it.",
+      "fields": {
+        "rank": "Only react to this new rank, like \"Bronze\". Empty means any, also when they have no rank left.",
+        "currency": "Only react to this kind of points, like \"Coins\". Empty means any."
+      },
+      "variables": {
+        "user": "The viewer who went down",
+        "rankName": "Their rank now. Empty when they have none",
+        "oldRankName": "The rank they had before. Empty when they had none",
+        "nextRankName": "The next rank. Empty at the top",
+        "pointsToNextRank": "How many points they still need for it",
+        "points": "How many points they have now",
+        "previousPoints": "How many they had before",
+        "currency": "The name of the points",
+        "platform": "The site the viewer is on, like twitch"
+      }
+    },
     "cuebot.mediaRequested": {
       "description": "Runs when a song or video request is added to the queue. Good for thanking the viewer who requested it.",
       "fields": {},
@@ -460,7 +496,22 @@
         "quote": "The quote's text",
         "quoteUser": "Who said it",
         "quoteGame": "The game or category at the time",
-        "quoteDate": "The date it was saved",
+        "quoteDate": "The date it was saved. Empty if the date is not known",
+        "quoteCount": "How many quotes there are"
+      }
+    },
+    "quotes.getLast": {
+      "description": "Looks up the quote with the highest number, usually the newest one, and puts it in variables so you can say it in chat. Good for a !lastquote command.",
+      "fields": {
+        "fireShown": "Tick to also start actions with the \"Quote shown\" trigger. Untick to read the quote quietly."
+      },
+      "variables": {
+        "quoteFound": "True if there is a quote",
+        "quoteId": "The quote's number",
+        "quote": "The quote's text",
+        "quoteUser": "Who said it",
+        "quoteGame": "The game or category at the time",
+        "quoteDate": "The date it was saved. Empty if the date is not known",
         "quoteCount": "How many quotes there are"
       }
     },
@@ -502,13 +553,15 @@
         "amount": "How many points to give, a whole number like 100.",
         "currency": "The name of the points, like \"Coins\". Empty = your normal points.",
         "applyMultipliers": "Tick to give more (or less) points if the viewer or their group has a points multiplier.",
-        "destination": "Optional. A variable to also receive their new total, without % signs, like userPoints. Empty = only %points%."
+        "destination": "Optional. A variable to also receive their new total, without % signs, like userPoints. Empty = only %points%.",
+        "onlyIfPresent": "Tick to do nothing when this viewer has not chatted recently. %pointsSkipped% then says True."
       },
       "variables": {
         "points": "The viewer's total after the change",
         "pointsAdded": "How many points were really given",
         "pointsUser": "The viewer's name",
-        "pointsName": "The name of the points"
+        "pointsName": "The name of the points",
+        "pointsSkipped": "True when skipped because they are not here (only with \"Only if they are here now\")"
       }
     },
     "points.awardAll": {
@@ -593,6 +646,25 @@
         "pointsName": "The name of the points"
       }
     },
+    "points.getRank": {
+      "description": "Looks up a viewer's rank, what the next one is and how far away it is. You make the ranks on the Points page. Good for a \"!rank\" command.",
+      "fields": {
+        "platform": "The site, like twitch or kick. Empty = where this action was started from.",
+        "userName": "Whose rank to look up. The default %input0% is the first word after the command, like !rank cozycass. Empty = the viewer who started the action.",
+        "userId": "The viewer's ID, if you have one. Used instead of the name. Most people can leave this empty.",
+        "currency": "The name of the points, like \"Coins\". Empty = your normal points."
+      },
+      "variables": {
+        "rankName": "Their rank. Empty when they have none yet",
+        "rankAmount": "How many points that rank needs",
+        "nextRankName": "The next rank. Empty at the top",
+        "nextRankAmount": "How many points the next rank needs",
+        "pointsToNextRank": "How many points they still need for it",
+        "leaderboardPlace": "Their place on the leaderboard, 1 is the top. 0 when they are not on it",
+        "points": "How many points they have",
+        "pointsUser": "The viewer's name"
+      }
+    },
     "points.getDefinition": {
       "description": "Reads how a points currency is set up (its name, symbol and so on) and saves it in variables. Mostly for advanced uses.",
       "fields": {
@@ -640,11 +712,13 @@
         "userName": "The viewer's chat name. Empty = whoever started the action. Viewers must have chatted before.",
         "userId": "Optional. The viewer's id on their site. If given, it is used instead of the name.",
         "amount": "How many points to take, a whole number like 50, or the word all. Their total never goes below 0.",
-        "currency": "The name of the points, like \"Coins\". Empty = your normal points."
+        "currency": "The name of the points, like \"Coins\". Empty = your normal points.",
+        "onlyIfPresent": "Tick to do nothing when this viewer has not chatted recently. %pointsSkipped% then says True."
       },
       "variables": {
         "points": "The viewer's total after the change",
-        "pointsRemoved": "How many points were really taken"
+        "pointsRemoved": "How many points were really taken",
+        "pointsSkipped": "True when skipped because they are not here (only with \"Only if they are here now\")"
       }
     },
     "points.resetAll": {
@@ -739,6 +813,22 @@
         "pointsTransferred": "How many points were moved",
         "targetPoints": "The receiver's total after the transfer",
         "pointsError": "If it failed: the reason, like \"not enough points\""
+      }
+    },
+    "points.changeMany": {
+      "description": "Changes each linked balance once, up to your limit. Skips excluded viewers and hidden bots, including their linked accounts. Refreshes balances without running points or variable triggers for each viewer.",
+      "fields": {
+        "change": "Add points, take points away, or set every balance to the amount.",
+        "amount": "How many points, a whole number like 100.",
+        "who": "Everyone who chatted recently, or everyone Cuebot has seen or who has a balance.",
+        "role": "Only viewers who had this role when they last chatted.",
+        "group": "Only members of this user group. Empty means no group filter.",
+        "platform": "One platform, or empty for all.",
+        "applyMultipliers": "When adding, give more to viewers with a role or group multiplier.",
+        "currency": "Empty = your main currency."
+      },
+      "variables": {
+        "pointsChanged": "How many viewers it applied to"
       }
     }
   }

@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using Cuebot.Core.Actions;
 using Cuebot.Kick.Api;
 using Cuebot.Kick.Auth;
 using Cuebot.Kick.Tests.Support;
@@ -186,6 +187,7 @@ public sealed class ApiClientTests
             ? FakeHttpHandler.Json("""{"message":"missing scope"}""", HttpStatusCode.Forbidden)
             : new HttpResponseMessage(HttpStatusCode.TooManyRequests));
         var forbidden = await Assert.ThrowsAsync<KickApiException>(() => api.SendChatAsync(KickAccount.Broadcaster, "x", 1, false, null, default));
+        Assert.Null(forbidden.Miss());
         Assert.Equal(403, forbidden.Status);
         Assert.Contains("missing scope", forbidden.Message);
         var limited = await Assert.ThrowsAsync<KickApiException>(() => api.GetChannelAsync(null, default));
@@ -232,6 +234,7 @@ public sealed class ApiClientTests
         var web = new KickWebClient(new HttpClient(new FakeHttpHandler(_ => new HttpResponseMessage(status))), Endpoints);
         var ex = await Assert.ThrowsAsync<KickApiException>(() => web.GetChannelIdsAsync("x", default));
         Assert.Contains(expected, ex.Message);
+        Assert.Equal(status == HttpStatusCode.NotFound ? StepMiss.TargetNotFound : null, ex.Miss());
     }
 
     [Fact]
@@ -337,7 +340,7 @@ public sealed class ApiClientTests
 
         Assert.Equal("/public/v1/users/livestreams", http.Requests[0].Path);
         Assert.Equal("?user_id=7&user_id=8", http.Requests[0].Query);
-        Assert.Equal("?limit=100&category_id=15&language_code=en&cursor=c", http.Requests[1].Query);
+        Assert.Equal("?limit=500&category_id=15&language_code=en&cursor=c", http.Requests[1].Query);
         Assert.Equal("n", next);
         var l = Assert.Single(byUser);
         Assert.Equal((7L, "Pal", "pal", "Hi", "Just Chatting", 321, "en", true), (l.BroadcasterUserId, l.UserName, l.Slug, l.Title, l.Category!.Name, l.ViewerCount, l.Language, l.IsMature));
@@ -381,6 +384,19 @@ public sealed class ApiClientTests
         Assert.Equal((true, false, true, 2, 3, 3600), (status.OptedIn, status.AdsBlocked, status.AutoAdsActive, status.RemainingAdBreaks, status.MaxAdBreaks, status.LimitPeriodSeconds));
         Assert.Equal("inserted", Assert.Single(status.AdBreaks).Status);
         Assert.Equal((HttpMethod.Post, "/public/v1/ads/enroll"), (http.Requests[2].Method, http.Requests[2].Path));
+    }
+
+    [Fact]
+    public async Task A_refused_ad_break_says_why()
+    {
+        var (status, body) = (HttpStatusCode.BadRequest, """{"data":"CHANNEL_IS_NOT_LIVE","message":"Bad request"}""");
+        var (api, _) = Create(_ => FakeHttpHandler.Json(body, status));
+        Assert.Equal("Kick only runs ads while you are live.",
+            (await Assert.ThrowsAsync<KickApiException>(() => api.CreateAdBreakAsync(30, Guid.NewGuid(), default))).Message);
+        (status, body) = (HttpStatusCode.TooManyRequests, """{"data":"MAX_AD_BREAKS_REACHED","message":"Too many"}""");
+        Assert.Contains("all the ad breaks", (await Assert.ThrowsAsync<KickApiException>(() => api.CreateAdBreakAsync(30, Guid.NewGuid(), default))).Message);
+        body = """{"data":"SOMETHING_NEW","message":"Too many"}""";
+        Assert.Contains("rate limit", (await Assert.ThrowsAsync<KickApiException>(() => api.CreateAdBreakAsync(30, Guid.NewGuid(), default))).Message);
     }
 
     [Fact]

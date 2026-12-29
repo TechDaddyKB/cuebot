@@ -279,7 +279,7 @@
                           IsVisible="{Binding !DriveSignedIn}" ToolTip.Tip="Opens Google in your browser so you can let Cuebot save backups to your Google Drive." />
                   <Button Content="Cancel sign-in" Command="{Binding DriveSignInCancelCommand}"
                           IsVisible="{Binding DriveSignInCommand.IsRunning}" ToolTip.Tip="Stops waiting for the Google sign-in." />
-                  <Button Content="Sign out" Command="{Binding DriveSignOutCommand}" IsVisible="{Binding DriveSignedIn}" ToolTip.Tip="Forgets your Google sign-in on this computer. Backups already on Google Drive stay there." />
+                  <Button Content="Sign out" Command="{Binding DriveSignOutCommand}" IsVisible="{Binding DriveSignedIn}" ToolTip.Tip="Forgets your Google sign-in on this computer. Backups already on Google Drive stay there. If this is your last Google sign-in in Cuebot, Google also ends Cuebot on your other computers." />
                   <TextBlock Text="{Binding DriveAccount}" VerticalAlignment="Center" FontWeight="SemiBold" Margin="8,0,0,0" />
                 </StackPanel>
                 <Expander Header="Advanced: use my own Google Cloud project" HorizontalAlignment="Stretch"
@@ -312,8 +312,9 @@
                       ToolTip.Tip="Copies the backup you selected on the Backups tab to Google Drive. If none is selected, the newest one is copied." />
               <Button Content="Refresh" Command="{Binding DriveRefreshCommand}" ToolTip.Tip="Loads the list of backups on your Google Drive again." />
               <Button Content="Restore..." Command="{Binding DriveRestoreCommand}" ToolTip.Tip="Downloads the backup you selected from Google Drive and goes back to it. You are asked to confirm first." />
-              <TextBlock Text="{Binding DriveStatus}" Classes="muted" VerticalAlignment="Center" Margin="8,0,0,0" TextWrapping="Wrap" />
             </StackPanel>
+            <TextBlock DockPanel.Dock="Top" x:Name="DriveStatusText" Text="{Binding DriveStatus}" Classes="muted" Margin="0,0,0,8" TextWrapping="Wrap"
+                       IsVisible="{Binding DriveStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
             <TextBlock DockPanel.Dock="Top" Classes="error" Text="{Binding DriveError}" TextWrapping="Wrap" Margin="0,0,0,6"
                        IsVisible="{Binding DriveError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
             <TextBlock DockPanel.Dock="Top" Classes="muted" Text="{Binding DriveSummary}" Margin="0,0,0,6" />

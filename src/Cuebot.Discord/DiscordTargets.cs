@@ -54,7 +54,7 @@ internal static partial class DiscordTargets
         return matches.Length switch
         {
             1 => matches[0],
-            0 => throw new ArgumentException($"The bot cannot see a channel named #{name}. Pick one from the list (the bot must be in that server)."),
+            0 => throw new ArgumentException($"The bot cannot see a channel named #{name}. Pick one from the list (the bot must be in that server).").AsMiss(StepMiss.TargetNotFound),
             _ => throw new ArgumentException($"More than one channel is named #{name}. Pick the right one from the list."),
         };
     }

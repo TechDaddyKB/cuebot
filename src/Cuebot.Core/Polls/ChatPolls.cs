@@ -62,7 +62,7 @@ public sealed class ChatPollDocument
 /// running poll and prediction are kept in chat-polls.json, so bets survive a restart. States go to the
 /// <see cref="PollTracker"/> as source "cuebot"; starts and ends are published as <see cref="PollEvents"/>.
 /// </summary>
-public sealed class ChatPolls : IPeriodicService, IDisposable
+public sealed partial class ChatPolls : IPeriodicService, Users.IViewerDataStore, IDisposable
 {
     public const string Source = "cuebot";
     public const int MinChoices = 2;
@@ -89,7 +89,14 @@ public sealed class ChatPolls : IPeriodicService, IDisposable
             if (Doc.Poll is { } poll) _tracker.Set(ToPollState(poll, PollState.Active));
             if (Doc.Prediction is { } prediction) _tracker.Set(ToPredictionState(prediction, prediction.Locked ? PollState.Locked : PollState.Active));
         }
+        if (points is not null) points.CollectRefundableCurrencies += HoldReset;
         _subscription = bus.Subscribe(OnEvent);
+    }
+
+    private void HoldReset(HashSet<string> held)
+    {
+        lock (_gate)
+            if (Doc.Prediction is { } p) held.Add(p.Currency);
     }
 
     private ChatPollDocument Doc => _file?.Value ?? _memory;
@@ -265,7 +272,7 @@ public sealed class ChatPolls : IPeriodicService, IDisposable
             Save();
             state = ToPredictionState(prediction, PollState.Ended) with { Winner = winner };
         }
-        foreach (var (bet, payout) in payouts)
+        foreach (var (bet, payout) in payouts.Where(p => p.Bet.UserId.Length > 0))   // empty: the viewer was erased
             _points!.Add(bet.Platform, bet.UserId, bet.UserName, payout, "prediction won", Currency(currency));
         _tracker.Set(state);
         var args = PredictionArgs(state);
@@ -291,7 +298,7 @@ public sealed class ChatPolls : IPeriodicService, IDisposable
             Save();
             state = ToPredictionState(prediction, PollState.Canceled);
         }
-        foreach (var bet in bets) _points?.Add(bet.Platform, bet.UserId, bet.UserName, bet.Amount, "prediction refund", Currency(currency));
+        foreach (var bet in bets.Where(b => b.UserId.Length > 0)) _points?.Add(bet.Platform, bet.UserId, bet.UserName, bet.Amount, "prediction refund", Currency(currency));
         _tracker.Set(state);
         _bus.Publish(new BotEvent(PollEvents.PredictionCanceled, PredictionArgs(state)));
         return state;
@@ -319,14 +326,14 @@ public sealed class ChatPolls : IPeriodicService, IDisposable
         if (platform.Length == 0 || text.Length == 0) return;
         if (userId.Length == 0) userId = user.ToLowerInvariant();
         if (userId.Length == 0) return;
-        var words = text.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var words = e.Args.CommandText().Trim().Split(' ', 2, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         PollState? changed = null;
         lock (_gate)
         {
             if (Doc.Poll is { } poll)
             {
                 var choice = words[0].Equals(Doc.VoteCommand, StringComparison.OrdinalIgnoreCase) && words.Length == 2 ? Find(poll.Choices, words[1])
-                    : Doc.NumbersVote && words.Length == 1 && words[0].All(char.IsAsciiDigit) ? Find(poll.Choices, words[0])
+                    : Doc.NumbersVote && text.All(char.IsAsciiDigit) ? Find(poll.Choices, text)   // a bare number in a reply answers the person
                     : -1;
                 if (choice >= 0)
                 {
@@ -450,6 +457,7 @@ public sealed class ChatPolls : IPeriodicService, IDisposable
 
     public void Dispose()
     {
+        if (_points is not null) _points.CollectRefundableCurrencies -= HoldReset;
         _subscription.Dispose();
         _file?.Dispose();
     }

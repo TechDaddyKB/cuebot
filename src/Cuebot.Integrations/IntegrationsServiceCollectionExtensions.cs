@@ -34,6 +34,7 @@ public static class IntegrationsServiceCollectionExtensions
     public static IServiceCollection AddIntegrations(this IServiceCollection services)
     {
         services.AddSettingsFile<IntegrationsSettings>("integrations.json");
+        services.AddSingleton<Cuebot.Core.Transfer.StreamerBot.Folder.IStreamerBotPart, StreamerBotIntegrationsPart>();
         services.TryAddSingleton(TimeProvider.System);
         services.AddSingleton<Steam.ISteamSource>(_ => new Steam.SteamFiles());
         services.AddSingleton(sp => new Steam.SteamGameWatcher(sp.GetRequiredService<Steam.ISteamSource>(), Settings(sp),

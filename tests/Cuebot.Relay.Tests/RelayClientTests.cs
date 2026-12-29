@@ -127,6 +127,20 @@ public sealed class RelayClientTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task The_history_has_the_reason_and_no_secret_path()
+    {
+        var client = Client(null, new FakeHandler("throne", WebhookOutcome.Rejected) { Detail = "The token did not match.", HidesPath = true });
+        await client.ConnectAsync();
+        var c = await _relay.WaitForConnectionAsync();
+        c.Deliver("t1", "throne", path: "url-token");
+        c.Deliver("t2", "mystery", path: "url-token");
+        await Wait.UntilAsync(() => c.Acks.Contains("t2"), "ack");
+        Assert.Equal("The token did not match.", client.RecentDeliveries[1].Detail);
+        Assert.All(client.RecentDeliveries, r => Assert.Equal("", r.Path));
+        Assert.All(Events(RelayEvents.Delivery), e => Assert.Equal("", e.Args["path"]));
+    }
+
+    [Fact]
     public async Task Unknown_service_is_logged_and_acked()
     {
         var client = Client(null, new FakeHandler("kofi"));

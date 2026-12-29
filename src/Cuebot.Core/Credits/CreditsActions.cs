@@ -13,6 +13,7 @@ public static class CreditsFeatures
     {
         services.AddSingleton(sp => new CreditsCollector(sp.GetRequiredService<AppPaths>(), sp.GetRequiredService<EventBus>(),
             sp.GetRequiredService<AppLog>(), standings: sp.GetService<Chat.AccountStandings>()));
+        services.AddSingleton<Users.IViewerDataStore>(sp => sp.GetRequiredService<CreditsCollector>());
         services.AddSingleton<ICreditsSource>(sp => sp.GetRequiredService<CreditsCollector>());
         // Ticked by the timer service (auto reset); resolving TimerService at start-up creates the collector.
         services.AddSingleton<IPeriodicService>(sp => sp.GetRequiredService<CreditsCollector>());

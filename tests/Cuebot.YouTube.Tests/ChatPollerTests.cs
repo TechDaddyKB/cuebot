@@ -204,4 +204,77 @@ public sealed class ChatPollerTests
 
         Assert.Equal(api.Http.To("/liveChat/messages").Count * QuotaCosts.LiveChatMessagesList, api.Quota.UsedToday);
     }
+
+    private static string Tombstone(string id) => $$"""
+        {"id":"{{id}}","snippet":{"type":"tombstone","liveChatId":"chat1","authorChannelId":"{{Alice}}","publishedAt":"2026-03-10T17:00:00Z"} }
+        """;
+
+    private int Count(string type) => _published.Count(e => e.Type == type);
+
+    [Fact]
+    public async Task A_deletion_fires_once_and_not_for_messages_deleted_before_cuebot_connected()
+    {
+        Answer(Page("p2", 0, Tombstone("old"), Text("known", "seen in history")));
+        Answer(Page("p3", 0, Text("m1", "bad"), Tombstone("old")));
+        Answer(Page("p4", 0, Tombstone("m1")));
+        Answer(Page("p5", 0, Tombstone("m1"), Item("d1", "messageDeletedEvent", """ "messageDeletedDetails":{"deletedMessageId":"m1"} """)));
+        Answer(Page("p6", 0, Tombstone("known")));
+        using var api = Create(out var poller);
+
+        await poller.RunAsync(_done.Token);
+
+        Assert.Equal(["m1", "known"], _published.Where(e => e.Type == YouTubeEventTypes.MessageDeleted).Select(e => (string)e.Args["messageId"]!));
+        Assert.Equal(2, Count("chat.messageDeleted"));
+    }
+
+    [Fact]
+    public async Task A_refused_page_token_is_dropped_and_chat_goes_on_from_the_newest_page()
+    {
+        Answer(Page("p2", 0));
+        _answers.Enqueue(FakeHttpHandler.Error(HttpStatusCode.BadRequest, "pageTokenInvalid"));
+        Answer(Page("p3", 0, Text("old", "from before").Replace("T18:00:00Z", "T17:00:00Z", StringComparison.Ordinal),
+            Text("new", "meanwhile").Replace("T18:00:00Z", "T18:30:00Z", StringComparison.Ordinal)));
+        using var api = Create(out var poller);
+
+        await poller.RunAsync(_done.Token);
+
+        var requests = api.Http.To("/liveChat/messages");
+        Assert.Equal(["", "p2", "", "p3"], requests.Take(4).Select(r => r.Query("pageToken")));
+        Assert.Equal(["meanwhile"], Messages());
+    }
+
+    [Fact]
+    public async Task Votes_of_the_active_poll_are_read_from_the_page()
+    {
+        static string Poll(string status, int votes) => Item("p", "pollEvent", $$$"""
+            "pollDetails":{"id":"poll1","status":"{{{status}}}","metadata":{"questionText":"Which?","options":[{"optionText":"A","tally":"{{{votes}}}"}]}}
+            """);
+        static string With(string token, string poll) => Page(token, 0).Replace("\"items\":[]", $"\"activePollItem\":{poll},\"items\":[]", StringComparison.Ordinal);
+        Answer(Page("p2", 0));
+        Answer(Page("p3", 0, Poll("active", 0)));
+        Answer(With("p4", Poll("active", 0)));
+        Answer(With("p5", Poll("active", 7)));
+        Answer(With("p6", Poll("active", 7)));
+        Answer(Page("p7", 0, Poll("closed", 7)));
+        using var api = Create(out var poller);
+
+        await poller.RunAsync(_done.Token);
+
+        Assert.Equal([YouTubeEventTypes.PollStarted, YouTubeEventTypes.PollUpdated, YouTubeEventTypes.PollClosed], _published.Select(e => e.Type));
+        Assert.Equal(7L, _published.ElementAt(1).Args["pollTotalVotes"]);
+    }
+
+    [Fact]
+    public async Task A_combo_that_started_before_cuebot_connected_reports_only_what_is_added()
+    {
+        static string Gift(int combo) => Item("j1", "giftEvent", $$$""" "giftDetails":{"giftName":"Rose","jewelsAmount":50,"comboCount":{{{combo}}}} """);
+        Answer(Page("p2", 0, Gift(2)));
+        Answer(Page("p3", 0, Gift(2)));
+        Answer(Page("p4", 0, Gift(3)));
+        using var api = Create(out var poller);
+
+        await poller.RunAsync(_done.Token);
+
+        Assert.Equal(50L, Assert.Single(_published).Args["jewels"]);
+    }
 }

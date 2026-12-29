@@ -82,13 +82,14 @@ public sealed partial class ModToolViewModel : ObservableObject
 /// and, on a mod's row, "Undo this mod's last hour".
 /// </summary>
 public sealed class ModLogLineViewModel(ModLogEntry entry, Func<ModLogLineViewModel, Task>? undoIncident = null,
-    Func<ModLogLineViewModel, Task>? undoMember = null, Func<DateTimeOffset>? now = null)
+    Func<ModLogLineViewModel, Task>? undoMember = null, Func<DateTimeOffset>? now = null, Func<ModLogEntry, bool>? canLift = null)
 {
     public ModLogEntry Entry { get; } = entry;
 
     public bool CanUndoIncident => undoIncident is not null && Entry.Result is ModResult.Ok or ModResult.Manual && Entry.UndoneBy is null
                                    && (Entry.Action == "ban" || (Entry.Action == "timeout"
-                                       && Entry.At.AddSeconds(Entry.DurationAppliedSeconds ?? Entry.DurationRequestedSeconds ?? 0) > (now?.Invoke() ?? DateTimeOffset.UtcNow)));
+                                       && Entry.At.AddSeconds(Entry.DurationAppliedSeconds ?? Entry.DurationRequestedSeconds ?? 0) > (now?.Invoke() ?? DateTimeOffset.UtcNow)))
+                                   && canLift?.Invoke(Entry) != false;
 
     public bool CanUndoMember => undoMember is not null && Entry.ActorKind == ModActorKind.Member && Entry.ActorMemberId is not null
                                  && Entry.At > (now?.Invoke() ?? DateTimeOffset.UtcNow).AddHours(-1);

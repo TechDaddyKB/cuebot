@@ -115,6 +115,15 @@ public sealed class MediaRequestsTests : IDisposable
     }
 
     [Fact]
+    public async Task A_request_sent_as_a_reply_works()
+    {
+        using var media = Create();
+        _bus.Publish(Commands.Chat.Reply("!sr https://youtu.be/" + A, "Ann", "ann-id"));
+        await Until(() => media.Current is not null);
+        Assert.Equal("Song A", media.Current!.Title);
+    }
+
+    [Fact]
     public async Task Paid_requests_are_refunded_when_taken_back_removed_or_cleared()
     {
         _points.Add("Twitch", "ann-id", "Ann", 1000);

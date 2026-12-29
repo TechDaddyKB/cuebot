@@ -13,6 +13,7 @@ namespace Cuebot.Webhooks;
 /// too (with <c>upgrade: true</c> and the previous tier and amount; a downgrade or an unknown direction is no alert),
 /// and a free member joining (or a gifted / free-trial membership, which gets no pledge event) is <c>follower-latest</c>.
 /// A paying patron's members:create is already ignored by PatreonWebhookHandler, so a join alerts once.
+/// Buy Me a Coffee: orders and commissions, donations and wishlist payments, a new membership or monthly support.
 /// One per service, so the alert's <c>service</c> names the shop. A Ko-fi support marked private already
 /// arrives as "Anonymous" with no message (see KofiWebhookHandler), and a Patreon patron who hides their identity as
 /// "An anonymous patron" with no picture (their name stays in <c>privateName</c>, which never goes to overlays).
@@ -30,6 +31,9 @@ internal sealed class WebhookOverlayAdapter(string platform, string service, IRe
         new("Ko-fi", "kofi", new HashSet<string> { KofiEventTypes.ShopOrder, KofiEventTypes.Commission }, new HashSet<string> { KofiEventTypes.Donation },
             new HashSet<string> { KofiEventTypes.Subscription, KofiEventTypes.Resubscription }),
         new("Patreon", "patreon", new HashSet<string>(), new HashSet<string>()),
+        new("Buy Me a Coffee", "buymeacoffee", new HashSet<string> { BuyMeACoffeeEventTypes.ShopOrder, BuyMeACoffeeEventTypes.Commission },
+            new HashSet<string> { BuyMeACoffeeEventTypes.Donation, BuyMeACoffeeEventTypes.WishlistPayment },
+            new HashSet<string> { BuyMeACoffeeEventTypes.MembershipStarted, BuyMeACoffeeEventTypes.MonthlySupportStarted }),
     ];
 
     public string Platform => platform;
@@ -49,6 +53,7 @@ internal sealed class WebhookOverlayAdapter(string platform, string service, IRe
         if (e.Type == FourthwallEventTypes.Donation && e.Args.TryGetValue("isCompleted", out var completed) && completed is false) return null;
         if (e.Type == FourthwallEventTypes.GiftPurchase)
         {
+            if (Bool(e.Args, "fw.isRepeatGift")) return null;   // a redone draw: nobody paid again
             // Stream gifts bought for viewers: a merch alert with gift = true and how many.
             var quantity = Number(e.Args, "fw.quantity");
             var what = $"{quantity:0} x {Str(e.Args, "fw.offer.name")} (gift)";

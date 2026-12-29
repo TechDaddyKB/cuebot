@@ -109,7 +109,7 @@ Points your OBSBOT camera in a direction. Numbers past the camera's limit are cu
 | `pan` | `pan` | Optional. Left/right in degrees, -129 to 129 (a Tail 2 reached directly: -159 to 159). Default 0 (straight ahead). |
 | `pitch` | `pitch` | Optional. Up/down in degrees, -59 to 59 (a Tail 2 reached directly: -62 to 62). Default 0. |
 | `speed` | `speed` | Optional. How fast it turns, 0 to 90. Default 50. |
-| `device` | `device` | Optional. Which camera in OBSBOT Center, 1 to 4. Leave it out for the selected one. |
+| `device` | `device` | Optional. Which camera in OBSBOT Center: 1 is the first one in its list. Leave it out for the selected one. |
 
 **Gives back:** true when sent.
 
@@ -132,7 +132,7 @@ Zooms your OBSBOT camera in or out.
 | Value | In Python | What to put in |
 | --- | --- | --- |
 | `zoom` | `zoom` | How far to zoom, 0 (all the way out) to 100 (all the way in). |
-| `device` | `device` | Optional. Which camera in OBSBOT Center, 1 to 4. Leave it out for the selected one. |
+| `device` | `device` | Optional. Which camera in OBSBOT Center: 1 is the first one in its list. Leave it out for the selected one. |
 
 **Gives back:** true when sent.
 
@@ -155,7 +155,7 @@ Moves your OBSBOT camera to one of its saved positions (presets).
 | Value | In Python | What to put in |
 | --- | --- | --- |
 | `preset` | `preset` | Optional. Which preset, 1 to 3. Default 1. |
-| `device` | `device` | Optional. Which camera in OBSBOT Center, 1 to 4. Leave it out for the selected one. |
+| `device` | `device` | Optional. Which camera in OBSBOT Center: 1 is the first one in its list. Leave it out for the selected one. |
 
 **Gives back:** true when sent.
 

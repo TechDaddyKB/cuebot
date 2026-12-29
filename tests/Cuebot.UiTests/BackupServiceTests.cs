@@ -1,6 +1,12 @@
 using System.IO.Compression;
 using Cuebot.App.Shell;
 using Cuebot.Core;
+using Cuebot.Core.Events;
+using Cuebot.Core.Logging;
+using Cuebot.Core.Overlays;
+using Cuebot.Core.Overlays.Widgets;
+using Cuebot.Core.Users.WatchTime;
+using Cuebot.Core.ViewerQueues;
 
 namespace Cuebot.UiTests;
 
@@ -39,8 +45,153 @@ public sealed class BackupServiceTests : IDisposable
     }
 
     [Fact]
+    public void Restoring_widgets_keeps_only_approvals_that_match_the_saved_panes()
+    {
+        using var log = new AppLog();
+        using (var overlays = new OverlayStore(_paths, log))
+        using (var elements = new ElementStore(_paths, log))
+        using (var code = new WidgetCodeStore(_paths))
+        {
+            var library = new WidgetLibrary(overlays, elements, code);
+            var page = overlays.Create("Stage");
+            foreach (var name in new[] { "Approved", "Waiting", "Edited" })
+            {
+                var layer = library.AddCustomWidget(page.Id, name, WidgetCode.Empty with { Html = name }, needsApproval: true)!;
+                if (name != "Waiting") Assert.True(library.Review.Approve(layer, library.Review.Read(layer).Hash));
+                if (name == "Edited") code.Write(layer.ElementId!.Value, WidgetCode.Empty with { Html = "New" });
+            }
+        }
+
+        var backup = Service().Create("manual");
+        File.Delete(_paths.File("elements.json"));
+        Service().RestoreNow(backup.Path);
+        using var restored = new OverlayStore(_paths, log);
+        using var items = new ElementStore(_paths, log);
+        using var files = new WidgetCodeStore(_paths);
+        var widgets = new WidgetLibrary(restored, items, files);
+        var layers = Assert.Single(restored.All()).Layers;
+        Assert.Equal(["Approved", "Waiting", "New"], layers.Select(l => widgets.Review.Read(l).Code.Html));
+        Assert.Equal([true, false, false], layers.Select(widgets.MayRun));
+    }
+
+    [Fact]
+    public async Task The_viewer_queue_comes_back_with_a_backup()
+    {
+        using var log = new AppLog();
+        var bus = new EventBus(log);
+        string backup;
+        using (var queue = new ViewerQueue(_paths, log, bus))
+        {
+            queue.UpdateSettings(s => s.MaxSize = 3);
+            queue.SetOpen(true);
+            await queue.JoinAsync(QueuedViewer.Of("twitch", "7", "Bird"), ct: TestContext.Current.CancellationToken);
+            Assert.Null(queue.TrySave());
+            backup = Service().Create("manual").Path;
+            queue.UpdateSettings(s => s.MaxSize = 0);
+            queue.SetOpen(false, clear: true);
+        }
+        Service().RestoreNow(backup);
+        using var restored = new ViewerQueue(_paths, log, bus);
+        Assert.Equal((true, 3, "7"), (restored.IsOpen, restored.Settings.MaxSize, Assert.Single(restored.Viewers).UserId));
+    }
+
+    [Fact]
+    public void Watch_time_restores_the_saved_minutes_and_journal_and_loads_an_older_backup()
+    {
+        var service = Service();
+        var old = service.Create("manual");
+        _now = _now.AddMinutes(1);
+        using var log = new AppLog();
+        var bus = new EventBus(log);
+        string backup;
+        using (var watch = new WatchTimeService(_paths, bus, log))
+        {
+            watch.UpdateSettings(s => s.RegularHours = 2);
+            watch.SetMany([new("twitch", "7", "Bird", 119, 3)]);
+            watch.Add("twitch", "7", "Bird", 1);
+            watch.Flush();
+            backup = service.Create("manual").Path;
+            Assert.Contains("watch-time-journal.jsonl", Entries(backup));
+            watch.ResetAll();
+        }
+        service.RestoreNow(backup);
+        using (var restored = new WatchTimeService(_paths, bus, log))
+        {
+            var viewer = restored.Get("twitch", "7");
+            Assert.Equal((120L, 3L, true), (viewer.Minutes, viewer.OfflineMinutes, viewer.IsRegular));
+        }
+        service.RestoreNow(old.Path);
+        using var original = new WatchTimeService(_paths, bus, log);
+        Assert.False(original.HasData);
+        Assert.Equal(0, original.Settings.RegularHours);
+    }
+
+    [Fact]
+    public void A_damaged_viewer_state_cannot_leak_private_history_or_prevent_a_backup()
+    {
+        var service = Service();
+        File.WriteAllText(Path.Combine(_root, "import-viewers.json"), "{");
+        File.WriteAllText(Path.Combine(_root, "import-viewers.json.damaged"), "previous private history");
+        var backup = service.Create("manual");
+        Assert.Contains("actions.json", Entries(backup.Path));
+        Assert.DoesNotContain(Entries(backup.Path), f => f.StartsWith("import-viewers", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Restoring_never_replays_an_import_or_leaves_undo_from_another_snapshot()
+    {
+        var service = Service();
+        string[] journals = ["import-undo.json", "import-running.json", "import-viewers-moving.json", "import-viewers-undo-1.json"];
+        var folder = Directory.CreateDirectory(Path.Combine(_root, "profiles", "second")).FullName;
+        var state = Path.Combine(folder, "import-viewers.json");
+        File.WriteAllText(state, """{"waiting":[{"minutes":33}],"given":[{"note":"previous private text"}],"undo":[{}]}""");
+        var backup = service.Create("manual");
+        File.WriteAllText(state, "later");
+        foreach (var name in journals)
+        {
+            var file = Path.Combine(folder, name);
+            File.WriteAllText(file, "old");
+            File.SetLastWriteTime(file, _now.AddDays(-10));
+        }
+        using (var archive = ZipFile.Open(backup.Path, ZipArchiveMode.Update))
+            foreach (var name in journals) archive.CreateEntry("profiles/second/" + name);
+        service.RestoreNow(backup.Path);
+        Assert.Equal("""{"waiting":[{"minutes":33}]}""", File.ReadAllText(state));
+        Assert.All(journals, name => Assert.False(File.Exists(Path.Combine(folder, name))));
+    }
+
+    [Fact]
+    public void Restoring_a_backup_cannot_replay_spins_or_restore_their_viewers()
+    {
+        var service = Service();
+        var profile = Directory.CreateDirectory(Path.Combine(_root, "profiles", "second")).FullName;
+        foreach (var folder in new[] { _root, profile })
+            File.WriteAllText(Path.Combine(folder, "wheel-spins.json"), "private");
+        var backup = service.Create("manual");
+        Assert.DoesNotContain(Entries(backup.Path), entry => entry.EndsWith("wheel-spins.json", StringComparison.Ordinal));
+        service.RestoreNow(backup.Path);
+        Assert.Empty(Directory.GetFiles(_root, "wheel-spins.json", SearchOption.AllDirectories));
+    }
+
+    [Fact]
+    public void Restoring_a_backup_clears_reset_permission_for_each_profile()
+    {
+        var service = Service();
+        var paths = new[] { _root, Directory.CreateDirectory(Path.Combine(_root, "profiles", "second")).FullName }
+            .Select(folder => Path.Combine(folder, "points-reset.local")).ToArray();
+        foreach (var path in paths) File.WriteAllText(path, "yes");
+        var backup = service.Create("manual");
+        Assert.DoesNotContain(Entries(backup.Path), entry => entry.EndsWith("points-reset.local", StringComparison.Ordinal));
+        service.RestoreNow(backup.Path);
+        Assert.All(paths, path => Assert.False(File.Exists(path)));
+    }
+
+    [Fact]
     public void Backup_contains_data_but_not_logs_downloads_backups_or_temp_files()
     {
+        foreach (var folder in new[] { _root, Directory.CreateDirectory(Path.Combine(_root, "profiles", "second")).FullName })
+            foreach (var journal in new[] { "import-undo.json", "import-undo.json.damaged", "import-running.json", "import-viewers-moving.json", "import-viewers-undo-1.json" })
+                File.WriteAllText(Path.Combine(folder, journal), "private");
         var service = Service();
         service.Create("startup");
         _now = _now.AddMinutes(1);
@@ -50,6 +201,35 @@ public sealed class BackupServiceTests : IDisposable
         Assert.StartsWith("cuebot-20261001-120100-manual-v", second.Name);
         Assert.Equal("manual", second.Reason);
         Assert.Equal(_now, second.Created);
+    }
+
+    [Fact]
+    public void Counter_options_travel_with_a_backup_but_local_approval_stays_on_this_computer()
+    {
+        var profile = Path.Combine(_root, "profiles", "demo");
+        Directory.CreateDirectory(profile);
+        var options = Path.Combine(profile, "counters.json");
+        var local = Path.Combine(profile, Cuebot.Core.Actions.GlobalVariables.CounterApprovalsFileName);
+        File.WriteAllText(options, "{}");
+        File.WriteAllText(local, "{}");
+
+        var service = Service();
+        var backup = service.Create("manual");
+        Assert.Contains("profiles/demo/counters.json", Entries(backup.Path));
+        Assert.DoesNotContain(Entries(backup.Path), name => name.EndsWith(Path.GetFileName(local), StringComparison.Ordinal));
+        File.WriteAllText(local, """{"count":"my file"}""");
+        service.RestoreNow(backup.Path);
+        Assert.Equal("""{"count":"my file"}""", File.ReadAllText(local));
+    }
+
+    [Fact]
+    public void A_backup_before_deleting_a_file_must_contain_that_file()
+    {
+        var service = Service();
+        Assert.Contains("globals.json", Entries(service.CreateWith("points-reset", "globals.json", _paths).Path));
+
+        _now = _now.AddMinutes(1);
+        Assert.Throws<IOException>(() => service.CreateWith("points-reset", "not-there.json", _paths));
     }
 
     [Fact]
@@ -93,6 +273,19 @@ public sealed class BackupServiceTests : IDisposable
         Assert.Equal(3, list.Count);
         Assert.Equal(new DateTime(2026, 10, 1, 12, 4, 0), list[0].Created);   // newest first
         Assert.Equal(new DateTime(2026, 10, 1, 12, 2, 0), list[^1].Created);
+    }
+
+    [Fact]
+    public void The_way_back_to_before_a_move_outlasts_many_starts()
+    {
+        _keep = 3;
+        var service = Service();
+        foreach (var reason in (string[])[BackupService.BeforeMoveReason, BackupService.BeforeMoveReason, BackupService.BeforeMoveReason, .. Enumerable.Repeat("startup", 5)])
+        {
+            service.Create(reason);
+            _now = _now.AddMinutes(1);
+        }
+        Assert.Equal(["startup", "startup", "startup", BackupService.BeforeMoveReason, BackupService.BeforeMoveReason], service.List().Select(b => b.Reason));
     }
 
     [Fact]
@@ -149,6 +342,15 @@ public sealed class BackupServiceTests : IDisposable
         {
             Directory.Delete(fresh, recursive: true);
         }
+    }
+
+    [Fact]
+    public void The_private_copy_of_a_profile_being_read_is_in_no_backup()
+    {
+        var folder = Directory.CreateDirectory(Path.Combine(Cuebot.Core.Transfer.Profile.SourceWorkFolder.RootOf(_paths), "one")).FullName;
+        File.WriteAllText(Path.Combine(folder, "settings.json"), "{}");
+        using var archive = ZipFile.OpenRead(Service().Create("startup").Path);
+        Assert.DoesNotContain(archive.Entries, e => e.FullName.Contains(Cuebot.Core.Transfer.Profile.SourceWorkFolder.FolderName, StringComparison.Ordinal));
     }
 
     [Fact]

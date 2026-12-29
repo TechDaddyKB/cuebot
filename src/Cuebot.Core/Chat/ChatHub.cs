@@ -1,3 +1,4 @@
+using Cuebot.Core.Actions;
 using Cuebot.Core.Commands;
 using Cuebot.Core.Events;
 using Cuebot.Core.Logging;
@@ -10,7 +11,7 @@ namespace Cuebot.Core.Chat;
 /// platform-neutral events ("chat.message", "chat.activity") for any-platform triggers, and sends chat to
 /// one platform or all of them.
 /// </summary>
-public sealed class ChatHub : IDisposable
+public sealed class ChatHub : IDisposable, Users.IViewerDataStore
 {
     public const string MessageEvent = "chat.message";
     public const string ActivityEvent = "chat.activity";
@@ -52,6 +53,40 @@ public sealed class ChatHub : IDisposable
         _adapters = adapters.ToArray();
         _senders = senders.ToArray();
         _subscription = bus.Subscribe(OnEvent);
+    }
+
+    /// <summary>Chat and activity rows removed from the running session by Forget viewer.</summary>
+    public event Action<IReadOnlySet<ChatMessage>, IReadOnlySet<FeedItem>>? HistoryRemoved;
+
+    string Users.IViewerDataStore.Name => "recent chat";
+
+    int Users.IViewerDataStore.Forget(Func<Users.ViewerRef, bool> match)
+    {
+        HashSet<ChatMessage> messages;
+        HashSet<FeedItem> feed;
+        int notices;
+        lock (_gate)
+        {
+            messages = _messages.Where(m => match(new(m.Platform, m.UserId, m.User))).ToHashSet();
+            feed = _feed.Where(f => match(new(f.Platform, "", f.User))).ToHashSet();
+            foreach (var m in messages) _deleted.Remove(Key(m.Platform, m.Id));
+            Remove(_messages, messages.Contains);
+            Remove(_feed, feed.Contains);
+            notices = Remove(_moderation, n => match(new(n.Platform, n.UserId, n.User)));
+        }
+        if (messages.Count + feed.Count > 0) HistoryRemoved?.Invoke(messages, feed);
+        return messages.Count + feed.Count + notices;
+
+        static int Remove<T>(Queue<T> queue, Func<T, bool> remove)
+        {
+            var count = queue.Count;
+            for (var i = 0; i < count; i++)
+            {
+                var item = queue.Dequeue();
+                if (!remove(item)) queue.Enqueue(item);
+            }
+            return count - queue.Count;
+        }
     }
 
     public event Action<ChatMessage>? MessageReceived;
@@ -111,11 +146,23 @@ public sealed class ChatHub : IDisposable
         var targets = string.Equals(platform, AllPlatforms, StringComparison.OrdinalIgnoreCase)
             ? _senders.Where(s => s.CanSend).ToArray()
             : _senders.Where(s => string.Equals(s.Platform, platform, StringComparison.OrdinalIgnoreCase)).ToArray();
-        if (targets.Length == 0)
-            throw new InvalidOperationException(platform == AllPlatforms ? "No chat platform is connected" : $"{platform} cannot send chat messages");
+        return await SendToAsync(targets, text, options,
+            platform == AllPlatforms ? new InvalidOperationException("No chat platform is connected").AsMiss(StepMiss.NotConnected)
+                : new InvalidOperationException($"{platform} cannot send chat messages"), ct).ConfigureAwait(false);
+    }
 
+    internal Task<IReadOnlyList<string>> SendToPlatformsAsync(IReadOnlyCollection<string> platforms, string text, CancellationToken ct) =>
+        SendToAsync(_senders.Where(s => s.CanSend && (platforms.Count == 0 || platforms.Contains(s.Platform, StringComparer.OrdinalIgnoreCase)))
+            .ToArray(), text, ChatSendOptions.Default,
+            new InvalidOperationException("No selected chat platform is connected").AsMiss(StepMiss.NotConnected), ct);
+
+    private async Task<IReadOnlyList<string>> SendToAsync(IChatSender[] targets, string text, ChatSendOptions options,
+        InvalidOperationException noTargets, CancellationToken ct)
+    {
+        if (targets.Length == 0) throw noTargets;
         var sent = new List<string>();
         var errors = new List<string>();
+        var misses = new List<StepMiss?>();
         foreach (var sender in targets)
         {
             try
@@ -127,10 +174,15 @@ public sealed class ChatHub : IDisposable
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 errors.Add($"{sender.Platform}: {ex.Message}");
+                misses.Add(ex.Miss());
                 _log.Warn("Chat", $"Could not send to {sender.Platform}: {ex.Message}");
             }
         }
-        if (sent.Count == 0) throw new InvalidOperationException(string.Join("; ", errors));
+        if (sent.Count == 0)
+        {
+            var error = new InvalidOperationException(string.Join("; ", errors));
+            throw misses.TrueForAll(m => m is not null) ? error.AsMiss(misses[0]!.Value) : error;   // one real failure is a failure
+        }
         return sent;
     }
 
@@ -187,7 +239,7 @@ public sealed class ChatHub : IDisposable
         foreach (var name in ForwardedArgs)
             if (source.Args.TryGetValue(name, out var value) && !args.ContainsKey(name)) args[name] = value;
         args[PlatformArgsKey] = source.Args;
-        _bus.Publish(new BotEvent(MessageEvent, args));
+        _bus.Publish(new BotEvent(MessageEvent, args) { ChatSource = message });
     }
 
     private static Dictionary<string, object?> MessageArgs(ChatMessage message) => new(StringComparer.OrdinalIgnoreCase)

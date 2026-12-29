@@ -120,13 +120,52 @@ internal static class EffectPreviews
     private static readonly string[] Transform =
         ["positionX", "positionY", "scaleX", "scaleY", "rotation", "cropLeft", "cropTop", "cropRight", "cropBottom", "boundsWidth", "boundsHeight"];
 
+    private static readonly string[] QueueFills = ["queuePosition", "queueTotal", "queueOpen", "queueReason"];
+
     private static PreviewSetting Result(string variable) => new("resultArgument", variable);
 
     public static IReadOnlyList<EffectPreview> All { get; } =
     [
+        new("chatGame.close", "Close chat game {game}, round {round}", new("game"), new("round"))
+            { Fills = ["success", "roundId", "players", "pot"], Note = "Preview only. No bets change." },
+        new("chatGame.cancel", "Cancel chat game {game}, round {round}", new("game"), new("round"))
+            { Fills = ["success", "roundId", "players", "pot"], Note = "Preview only. No bets change." },
+        new("chatGame.status", "Check chat game {game}, round {round}", new("game"), new("round"))
+            { Fills = ["success", "roundId", "players", "pot"], Note = "Preview only. No bets change." },
+        new("viewerQueue.clear", "Empty the viewer queue") { Fills = ["queueCleared", .. QueueFills], Note = "Preview only. Nobody lost their place." },
+        new("viewerQueue.open", "{mode} the viewer queue", new("mode", "Open", "Open", "Close", "Switch"), new("empty", "false"))
+        {
+            Fills = QueueFills, Note = "Preview only. The queue did not change.",
+            Say = c => $"{(c.Raw("mode") == "Switch" ? "Open or close" : c.Raw("mode"))} the viewer queue{(c.Raw("empty") == "true" ? " and empty it" : "")}",
+        },
+        new("wheel.spin", "Spin wheel {wheel}", new PreviewSetting("wheel") { Raw = true, OpenList = true }, new("wait", "false"))
+            { Fills = ["spinId", "prize", "chance", "wheel"], Note = "No spin or prize action runs." },
+        new("wheel.get", "Read wheel {wheel}", new PreviewSetting("wheel") { Raw = true, OpenList = true })
+            { Fills = ["wheel", "spinning", "queueDepth", "needsReset", "chances"], Note = "No spins or chances change." },
+        new("wheel.resetOdds", "Reset chances on {wheel}", new PreviewSetting("wheel") { Raw = true, OpenList = true })
+            { Fills = ["wheel", "spinning", "queueDepth", "needsReset", "chances"], Note = "No spins or chances change." },
+        new("wheel.cancelPending", "Cancel waiting spins on {wheel}", new PreviewSetting("wheel") { Raw = true, OpenList = true })
+            { Fills = ["wheel", "spinning", "queueDepth", "needsReset", "chances"], Note = "No spins or chances change." },
+        new("overlays.layer", "Overlay layer change", new("layer") { Raw = true, OpenList = true },
+            new("mode", "Show", "Show", "Hide", "Toggle", "Read", "Reset", "Text", "Colour", "Image", "Video", "Move or resize") { Raw = true },
+            new("text"), new("color", "#ffffff"), new("media") { Raw = true }, new("x"), new("y"), new("width"), new("height"),
+            new("save", "false") { Raw = true })
+            { Fills = ["layerVisible"], Say = c => $"Overlay layer · {c.Raw("mode")} {c.Raw("layer")}", Note = "No overlay was changed" },
+        new("overlays.showOnce", "Show once for {seconds} seconds (0 uses media length)", new("overlay") { Raw = true, OpenList = true },
+            new("kind", "Text", "Text", "Image", "Video", "Sound", "YouTube") { Raw = true }, new("text"), new("color", "#ffffff"),
+            new("fontSize", "48"), new("media") { Raw = true }, new("youtube"), new("seconds", "5"), new("start", "0"),
+            new("volume", "100"), new("loop", "false"), new("position", "Percent", "Percent", "Pixels") { Raw = true },
+            new("x", "50"), new("y", "50"), new("width", "640"), new("height", "360"),
+            new("enter", "none") { Raw = true, OpenList = true }, new("exit", "none") { Raw = true, OpenList = true },
+            new("overlap", "Together", "Together", "Replace", "Queue") { Raw = true }, new("wait", "false"), new("timeout", "60"))
+            { Fills = ["overlayItemId", "overlayItemStatus"], Note = "Nothing was shown or played" },
+        new("overlays.stopOnce", "Stop temporary overlay items", new("overlay") { Raw = true, OpenList = true },
+            new("which", "One", "One", "All") { Raw = true }, new("item", "%overlayItemId%")) { Note = "Nothing was stopped" },
+
         // ---- chat ----
         new("chat.send", "", new("platform", "All") { OpenList = true }, Message, new("sameAsTrigger", "false")) { Say = SendTo, Fills = ["sentTo"] },
-        new("twitch.sendMessage", "Send to Twitch chat: {message}", Message, SendAs),
+        new("twitch.sendMessage", "Send to Twitch chat: {message}", Message, SendAs, new("messageIdVariable")) { FillsSetting = "messageIdVariable" },
+        new("twitch.sendPinnedMessage", "Send to Twitch chat and pin for 20 minutes: {message}", Message),
         new("twitch.replyToMessage", "Reply in Twitch chat: {message}", Message, ReplyTo, SendAs),
         new("twitch.sendAnnouncement", "Announce in Twitch chat: {message}", Message,
             new("color", "primary", "primary", "blue", "green", "orange", "purple")),

@@ -1,16 +1,7 @@
 namespace Cuebot.Kick;
 
-/// <summary>A reward's group and redemption counters (reset when the stream goes online unless persisted).</summary>
-public sealed class KickRewardState
-{
-    /// <summary>Reward group name for the group sub-actions; empty means "not configured".</summary>
-    public string Group { get; set; } = "";
-
-    public bool PersistCounter { get; set; }
-    public bool PersistUserCounter { get; set; }
-    public int Counter { get; set; }
-    public Dictionary<string, int> UserCounters { get; set; } = new(StringComparer.Ordinal);
-}
+/// <summary>A Kick reward's group and redemption counters.</summary>
+public sealed class KickRewardState : Cuebot.Core.Rewards.RewardState;
 
 /// <summary>
 /// Local Kick reward state with no Kick API behind it (Streamer.bot's reward counters and reward groups): per-reward
@@ -117,6 +108,12 @@ public sealed class KickRewardCounters
         lock (_gate)
             return _settings().Rewards.Where(r => r.Value.Group.Equals(group.Trim(), StringComparison.OrdinalIgnoreCase))
                 .Select(r => r.Key).ToArray();
+    }
+
+    /// <summary>Works on every reward's state at once. The caller saves.</summary>
+    internal void WithRewards(Action<Dictionary<string, KickRewardState>> use)
+    {
+        lock (_gate) use(_settings().Rewards);
     }
 
     private void Change(string rewardId, Action<KickRewardState> change)

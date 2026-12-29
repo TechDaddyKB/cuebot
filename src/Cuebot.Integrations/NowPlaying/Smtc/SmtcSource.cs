@@ -248,7 +248,7 @@ internal sealed class SmtcSource : ISystemMediaSource
         lock (_gate) _status = text;
     }
 
-    private static ILineProcess StartPowerShell()
+    internal static ILineProcess StartPowerShell()
     {
         var system = Environment.GetFolderPath(Environment.SpecialFolder.System);
         var path = Path.Combine(system, "WindowsPowerShell", "v1.0", "powershell.exe");

@@ -11,7 +11,7 @@ public sealed class RumbleSettings
     [Secret]
     public string LiveStreamApiUrl { get; set; } = "";
 
-    /// <summary>Seconds between Live Stream API polls. Values below Rumble's minimum of 5 are raised to 5.</summary>
+    /// <summary>Seconds between Live Stream API polls. Values below 5 are raised to 5 (see <see cref="RumbleTimings.Default"/>).</summary>
     public int PollSeconds { get; set; } = 10;
 
     public bool AutoConnect { get; set; } = true;

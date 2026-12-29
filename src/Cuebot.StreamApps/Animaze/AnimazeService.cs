@@ -105,14 +105,7 @@ public sealed class AnimazeService : StreamAppConnection
         try
         {
             MarkConnected($"Connected to Animaze at {Host}:{Port}");
-            try
-            {
-                await RefreshAsync(ct).ConfigureAwait(false);
-            }
-            catch (Exception ex) when (ex is TimeoutException or StreamAppRequestException)
-            {
-                Log.Warn(Name, $"Could not read the avatars and animations: {ex.Message}");
-            }
+            await ReadListsAsync(pump, ct).ConfigureAwait(false);
             await pump.ConfigureAwait(false);
         }
         finally
@@ -126,6 +119,38 @@ public sealed class AnimazeService : StreamAppConnection
             {
                 // Session over.
             }
+        }
+    }
+
+    /// <summary>
+    /// Reads the lists. Animaze answers while it is still starting, but with no avatars and no animations (seen with the
+    /// Steam version, 2026-12-28), so then it is asked again until it has them. It can also have no avatars until its
+    /// Avatars panel was opened once, which may be much later: after two minutes it is asked less often.
+    /// </summary>
+    private async Task ReadListsAsync(Task pump, CancellationToken ct)
+    {
+        for (var tries = 0; ; tries++)
+        {
+            try
+            {
+                await RefreshAsync(ct).ConfigureAwait(false);
+                if (_avatars.Count > 0)
+                {
+                    if (tries == 0) return;
+                    // It has only just finished starting: the animations may come a moment after the avatars.
+                    await Task.Delay(Timings.ReconnectDelay, ct).ConfigureAwait(false);
+                    await RefreshAsync(ct).ConfigureAwait(false);
+                    return;
+                }
+            }
+            catch (Exception ex) when (ex is TimeoutException or StreamAppRequestException)
+            {
+                if (tries == 0) Log.Warn(Name, $"Could not read the avatars and animations: {ex.Message}");
+            }
+            // The pump ends when Animaze closes: then there is nobody left to ask.
+            await Task.WhenAny(pump, Task.Delay(tries < 60 ? Timings.ReconnectDelay : Timings.MaxReconnectDelay, ct)).ConfigureAwait(false);
+            if (pump.IsCompleted || !IsConnected) return;
+            ct.ThrowIfCancellationRequested();
         }
     }
 
@@ -171,12 +196,18 @@ public sealed class AnimazeService : StreamAppConnection
         _avatar = avatar;
         DataChanged?.Invoke();
         PublishEvent(AnimazeEvents.AvatarChanged, new() { ["avatar"] = avatar, ["previousAvatar"] = previous });
-        // The animations belong to the avatar: re-read them in the background.
+        ReadAnimationsSoon(TimeSpan.Zero);
+    }
+
+    /// <summary>The animations belong to the avatar: re-reads them in the background (for the suggestions; a step reads its own list).</summary>
+    private void ReadAnimationsSoon(TimeSpan wait)
+    {
         _ = Task.Run(async () =>
         {
             try
             {
-                await RefreshAvatarAsync(CancellationToken.None).ConfigureAwait(false);
+                await Task.Delay(wait).ConfigureAwait(false);
+                if (IsConnected) await RefreshAvatarAsync(CancellationToken.None).ConfigureAwait(false);
             }
             catch (Exception ex) when (ex is TimeoutException or StreamAppRequestException or StreamAppNotConnectedException or OperationCanceledException)
             {
@@ -224,18 +255,25 @@ public sealed class AnimazeService : StreamAppConnection
 
     private async Task RefreshAvatarAsync(CancellationToken ct)
     {
-        var emotes = await RequestAsync("GetEmotes", null, ct).ConfigureAwait(false);
-        _emotes = emotes.TryGetProperty("emotes", out var list) && list.ValueKind == JsonValueKind.Array
-            ? [.. list.EnumerateArray().Where(e => e.ValueKind == JsonValueKind.Object)
-                .Select(e => new AnimazeEmote(e.Str("friendlyName"), e.Str("itemName"))).Where(e => e.ItemName.Length > 0)]
-            : [];
+        _emotes = await ReadEmotesAsync(ct).ConfigureAwait(false);
         _specialActions = await TryItemsAsync("GetSpecialActions", ct).ConfigureAwait(false);
         _poses = await TryItemsAsync("GetPoses", ct).ConfigureAwait(false);
         _idles = await TryItemsAsync("GetIdleAnims", ct).ConfigureAwait(false);
         if (IsConnected)
             SetStatus(ConnectionState.Connected,
-                $"Connected to Animaze at {Host}:{Port}: {_avatars.Count} avatars, {_emotes.Count} emotes, {_specialActions.Count} special actions");
+                $"Connected to Animaze at {Host}:{Port}: {AvatarCount()}, {_emotes.Count} emotes, {_specialActions.Count} special actions");
         DataChanged?.Invoke();
+    }
+
+    private string AvatarCount() => _avatars.Count > 0 ? $"{_avatars.Count} avatars" : "0 avatars (open Avatars in Animaze once to list them)";
+
+    private async Task<IReadOnlyList<AnimazeEmote>> ReadEmotesAsync(CancellationToken ct)
+    {
+        var emotes = await RequestAsync("GetEmotes", null, ct).ConfigureAwait(false);
+        return emotes.TryGetProperty("emotes", out var list) && list.ValueKind == JsonValueKind.Array
+            ? [.. list.EnumerateArray().Where(e => e.ValueKind == JsonValueKind.Object)
+                .Select(e => new AnimazeEmote(e.Str("friendlyName"), e.Str("itemName"))).Where(e => e.ItemName.Length > 0)]
+            : [];
     }
 
     private async Task<IReadOnlyList<AnimazeItem>> TryItemsAsync(string action, CancellationToken ct)
@@ -292,29 +330,53 @@ public sealed class AnimazeService : StreamAppConnection
         throw new StreamAppRequestException($"'{text}' is not a {label.ToLowerInvariant()} number. Use its number (0 = the first).");
     }
 
-    public Task LoadAvatarAsync(string name, CancellationToken ct = default) =>
-        RequestAsync("LoadAvatar", new() { ["name"] = Steps.Require(name, "Avatar") }, ct);
+    public async Task LoadAvatarAsync(string name, CancellationToken ct = default)
+    {
+        await RequestAsync("LoadAvatar", new() { ["name"] = Steps.Require(name, "Avatar") }, ct).ConfigureAwait(false);
+        ReadAnimationsSoon(AfterLoad);
+    }
+
+    /// <summary>How long after loading an avatar its animations are read; tests set their own.</summary>
+    internal TimeSpan AfterLoad { get; set; } = TimeSpan.FromSeconds(3);
 
     public Task LoadSceneAsync(string name, CancellationToken ct = default) =>
         RequestAsync("LoadScene", new() { ["name"] = Steps.Require(name, "Scene") }, ct);
 
-    /// <summary>Plays an emote, by the name shown in Animaze or its item name. Returns the item name.</summary>
+    // The steps below read their list first. Animaze does not always say that the avatar changed (its AvatarChanged event
+    // never came from the Steam version, 2026-12-28), and a name looked up in the old avatar's list is another animation.
+
+    /// <summary>
+    /// Plays an emote, by the name shown in Animaze or its item name. Returns the item name. A name Animaze does not have
+    /// is never sent: it makes Animaze crash (seen 2026-12-28), and the name may be a viewer's text.
+    /// </summary>
     public async Task<string> TriggerEmoteAsync(string emote, CancellationToken ct = default)
     {
         var text = Steps.Require(emote, "Emote");
-        var item = _emotes.FirstOrDefault(e => string.Equals(e.FriendlyName, text, StringComparison.OrdinalIgnoreCase))?.ItemName ?? text;
+        _emotes = await ReadEmotesAsync(ct).ConfigureAwait(false);
+        var item = (_emotes.FirstOrDefault(e => string.Equals(e.FriendlyName, text, StringComparison.OrdinalIgnoreCase))
+            ?? _emotes.FirstOrDefault(e => string.Equals(e.ItemName, text, StringComparison.OrdinalIgnoreCase)))?.ItemName
+            ?? throw new StreamAppRequestException($"Animaze has no emote called '{text}' for this avatar.");
         await RequestAsync("TriggerEmote", new() { ["itemName"] = item }, ct).ConfigureAwait(false);
         return item;
     }
 
-    public Task TriggerSpecialActionAsync(string action, CancellationToken ct = default) =>
-        RequestAsync("TriggerSpecialAction", new() { [IndexKey] = Pick(_specialActions, action, "Special action") }, ct);
+    public async Task TriggerSpecialActionAsync(string action, CancellationToken ct = default)
+    {
+        _specialActions = await TryItemsAsync("GetSpecialActions", ct).ConfigureAwait(false);
+        await RequestAsync("TriggerSpecialAction", new() { [IndexKey] = Pick(_specialActions, action, "Special action") }, ct).ConfigureAwait(false);
+    }
 
-    public Task TriggerPoseAsync(string pose, CancellationToken ct = default) =>
-        RequestAsync("TriggerPose", new() { [IndexKey] = Pick(_poses, pose, "Pose") }, ct);
+    public async Task TriggerPoseAsync(string pose, CancellationToken ct = default)
+    {
+        _poses = await TryItemsAsync("GetPoses", ct).ConfigureAwait(false);
+        await RequestAsync("TriggerPose", new() { [IndexKey] = Pick(_poses, pose, "Pose") }, ct).ConfigureAwait(false);
+    }
 
-    public Task TriggerIdleAsync(string idle, CancellationToken ct = default) =>
-        RequestAsync("TriggerIdle", new() { [IndexKey] = Pick(_idles, idle, "Idle animation") }, ct);
+    public async Task TriggerIdleAsync(string idle, CancellationToken ct = default)
+    {
+        _idles = await TryItemsAsync("GetIdleAnims", ct).ConfigureAwait(false);
+        await RequestAsync("TriggerIdle", new() { [IndexKey] = Pick(_idles, idle, "Idle animation") }, ct).ConfigureAwait(false);
+    }
 
     public Task LoadQuicksceneAsync(string quickscene, CancellationToken ct = default) =>
         RequestAsync("LoadQuickscene", new() { [IndexKey] = Pick(_quickscenes, quickscene, "Quickscene", perAvatar: false) }, ct);

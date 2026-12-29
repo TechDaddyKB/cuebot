@@ -3,7 +3,7 @@ using Cuebot.Core.Actions;
 namespace Cuebot.Core.Transfer;
 
 /// <summary>Kinds of item a bundle carries.</summary>
-public enum TransferKind { Action, Queue, Command, Timer, Global }
+public enum TransferKind { Action, Queue, Command, Timer, Global, TimerGroup, ChatGame }
 
 /// <summary>
 /// Where actions point at other items. Cuebot links by name (or, for commands, name or id), so these are the
@@ -16,6 +16,9 @@ public static class TransferReferences
     public static readonly IReadOnlyDictionary<string, (string Key, TransferKind Kind)> SubActionRefs =
         new Dictionary<string, (string, TransferKind)>(StringComparer.OrdinalIgnoreCase)
         {
+            ["chatGame.cancel"] = ("game", TransferKind.ChatGame),
+            ["chatGame.close"] = ("game", TransferKind.ChatGame),
+            ["chatGame.status"] = ("game", TransferKind.ChatGame),
             ["core.runAction"] = ("action", TransferKind.Action),
             ["core.setActionState"] = ("action", TransferKind.Action),
             ["core.getActionState"] = ("action", TransferKind.Action),
@@ -24,6 +27,8 @@ public static class TransferReferences
             ["core.setSubActionWeight"] = ("action", TransferKind.Action),
             ["timers.getState"] = ("timer", TransferKind.Timer),
             ["timers.setState"] = ("timer", TransferKind.Timer),
+            ["timers.setGroupState"] = ("group", TransferKind.TimerGroup),
+            ["timers.runNextInGroup"] = ("group", TransferKind.TimerGroup),
             ["commands.getState"] = ("command", TransferKind.Command),
             ["commands.setState"] = ("command", TransferKind.Command),
             ["commands.resetCounters"] = ("command", TransferKind.Command),
@@ -33,6 +38,9 @@ public static class TransferReferences
     public static readonly IReadOnlyDictionary<string, (string Key, TransferKind Kind)> TriggerRefs =
         new Dictionary<string, (string, TransferKind)>(StringComparer.OrdinalIgnoreCase)
         {
+            ["chatGame.outcome"] = ("game", TransferKind.ChatGame),
+            ["chatGame.phase"] = ("game", TransferKind.ChatGame),
+            ["chatGame.refunded"] = ("game", TransferKind.ChatGame),
             ["command.triggered"] = ("command", TransferKind.Command),
             ["command.cooldown"] = ("command", TransferKind.Command),
             ["command.denied"] = ("command", TransferKind.Command),

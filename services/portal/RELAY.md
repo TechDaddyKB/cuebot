@@ -151,7 +151,7 @@ addresses in transit (docs/design/MOD_PORTAL_PLAN.md, section 9).
 cd portal
 npm ci
 npm test                      # crypto tests in Node, then the Worker's tests inside workerd
-npx wrangler dev              # http://localhost:8787 serves every route
+npx wrangler dev --host localhost  # http://localhost:8787 serves every route (without --host it acts as a live domain)
 CUEBOT_PORTAL_RELAY_URL=http://localhost:8787 dotnet test ../../tests/Cuebot.Portal.Tests --filter PortalRelayLiveTests
 npx wrangler deploy           # Kris's account; custom domains are attached in the Cloudflare dashboard
 ```

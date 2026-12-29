@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using Cuebot.Core.Actions;
 
 namespace Cuebot.Speech;
 
@@ -28,14 +29,18 @@ internal sealed class VoiceResolver(IReadOnlyList<ITtsEngine> engines, Random? r
 
     /// <summary>
     /// Resolves <paramref name="aliasName"/> case-insensitively. A missing or unknown name uses
-    /// <paramref name="defaultAlias"/>, then the first alias; with no aliases at all, the first available engine's
-    /// first voice.
+    /// <paramref name="defaultAlias"/>, then the first alias that was not imported; with none, the first available
+    /// engine's first voice.
     /// </summary>
     /// <exception cref="InvalidOperationException">Nothing can speak.</exception>
     public async Task<ResolvedVoice> ResolveAsync(string? aliasName, IReadOnlyList<VoiceAlias> aliases, CancellationToken ct,
-        string? defaultAlias = null)
+        string? defaultAlias = null, Guid? importId = null)
     {
-        var alias = FindAlias(aliasName, aliases) ?? FindAlias(defaultAlias, aliases) ?? aliases.FirstOrDefault();
+        // The step follows a rename, but a missing voice must never send text to a different service.
+        if (importId is { } id)
+            return Resolve(aliases.SingleOrDefault(a => a.ImportId == id)
+                ?? throw new InvalidOperationException("The imported voice is missing. Choose a voice in the Speak step.").AsMiss(StepMiss.TargetNotFound));
+        var alias = FindAlias(aliasName, aliases) ?? FindAlias(defaultAlias, aliases) ?? aliases.FirstOrDefault(a => a.ImportId is null);
         if (alias is not null) return Resolve(alias);
 
         foreach (var engine in engines.Where(e => e.IsAvailable))
@@ -57,6 +62,7 @@ internal sealed class VoiceResolver(IReadOnlyList<ITtsEngine> engines, Random? r
         var usable = voices.Where(v => FindEngine(v.EngineId)?.IsAvailable == true).ToArray();
         if (usable.Length == 0)
         {
+            if (alias.StandIn is { } standIn && FindEngine(standIn.EngineId) is { IsAvailable: true, IsLocal: true }) return Build(alias, standIn);
             var first = voices.FirstOrDefault() ?? new AliasVoice();
             var engine = FindEngine(first.EngineId)
                 ?? throw new InvalidOperationException($"Voice '{alias.Name}' uses unknown engine '{first.EngineId}'.");

@@ -58,6 +58,7 @@
     <!-- Mod log (docs/design/UNIFIED_MOD_CHAT_PLAN.md, decision 7): Microsoft.Data.Sqlite (MIT) with SQLitePCLRaw (Apache-2.0)
          and the SQLite library (public domain) for every platform. -->
     <PackageVersion Include="Microsoft.Data.Sqlite" Version="11.0.1" />
+    <PackageVersion Include="LiteDB" Version="5.0.21" />
     <!-- Tests -->
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
     <PackageVersion Include="xunit" Version="2.9.3" />

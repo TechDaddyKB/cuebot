@@ -66,11 +66,16 @@ public sealed class CustomWebhookHandler(JsonFile<WebhooksSettings> settings, Ev
 
     private protected override bool IsConfiguredFor(WebhookDelivery delivery) => Find(delivery) is { } hook && hook.Token.Trim().Length > 0;
 
-    private static string HookName(WebhookDelivery delivery) => Uri.UnescapeDataString(delivery.Path.Trim('/').Split('/')[0]);
+    /// <summary>Nothing for an unknown hook: what stands there may be the token, pasted in the wrong place.</summary>
+    public override string PublicPath(WebhookDelivery delivery) => Find(delivery) is { } hook ? WithoutToken(delivery.Path, hook) : "";
 
-    // Echoing the name is safe: verification still fails for unknown names.
+    private static string WithoutToken(string path, CustomWebhookSettings? hook) =>
+        hook?.Token.Trim() is { Length: > 0 } token
+            ? string.Join('/', path.Split('/').Select(part => Uri.UnescapeDataString(part).Contains(token, StringComparison.Ordinal) ? "***" : part))
+            : path;
+
     private protected override string NotConfiguredText(WebhookDelivery delivery) =>
-        Find(delivery) is null ? $"No hook named '{HookName(delivery)}'; check the name after /custom/." : base.NotConfiguredText(delivery);
+        Find(delivery) is null ? "No hook has the name in this address; check the name after /custom/." : base.NotConfiguredText(delivery);
 
     private protected override string NothingToDoText(WebhookDelivery delivery) =>
         Find(delivery) is { Enabled: false } hook ? $"Hook '{hook.Name}' is switched off." : base.NothingToDoText(delivery);
@@ -88,7 +93,7 @@ public sealed class CustomWebhookHandler(JsonFile<WebhooksSettings> settings, Ev
     {
         var hook = Find(delivery)!;
         if (!hook.Enabled) return [];
-        return [Map(hook.Name, delivery, isTest: false)];
+        return [Map(hook.Name, delivery with { Path = WithoutToken(delivery.Path, hook) }, isTest: false)];
     }
 
     private protected override IReadOnlyList<WebhookEvent>? Sample(string kind)

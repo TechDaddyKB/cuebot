@@ -114,7 +114,7 @@ public static class MediaEvents
 /// Queue, settings and the latest played are kept in media-requests.json; the state goes to overlays as
 /// <c>cuebot-media</c> (and in their hello as <c>media</c>).
 /// </summary>
-public sealed partial class MediaRequests : IDisposable
+public sealed partial class MediaRequests : Users.IViewerDataStore, IDisposable
 {
     public const string Listener = "cuebot-media";
     public const int HistorySize = 20;
@@ -142,7 +142,14 @@ public sealed partial class MediaRequests : IDisposable
         _chat = chat;
         _time = time ?? TimeProvider.System;
         if (paths is not null) _file = new JsonFile<MediaDocument>(paths.File("media-requests.json"), log);
+        if (points is not null) points.CollectRefundableCurrencies += HoldReset;
         _subscription = bus.Subscribe(OnEvent);
+    }
+
+    private void HoldReset(HashSet<string> held)
+    {
+        lock (_gate)
+            foreach (var item in Doc.Queue) if (item.Cost > 0) held.Add(item.Currency);
     }
 
     private MediaDocument Doc => _file?.Value ?? _memory;
@@ -452,7 +459,7 @@ public sealed partial class MediaRequests : IDisposable
     private void OnEvent(BotEvent e)
     {
         if (e.Type != ChatHub.MessageEvent || e.Args.GetValueOrDefault("isInternal") is true) return;
-        var text = e.Args.GetString("message").Trim();
+        var text = e.Args.CommandText().Trim();
         var words = text.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         if (words.Length == 0) return;
         var platform = e.Args.GetString("platform");
@@ -518,7 +525,7 @@ public sealed partial class MediaRequests : IDisposable
 
     private void Refund(MediaItem item)
     {
-        if (item.Cost > 0) _points?.Add(item.Platform, item.UserId, item.UserName, item.Cost, "media request refund", Currency(item.Currency));
+        if (item.Cost > 0 && item.UserId.Length > 0) _points?.Add(item.Platform, item.UserId, item.UserName, item.Cost, "media request refund", Currency(item.Currency));
     }
 
     private static Dictionary<string, object?> Args(MediaItem i) => new(StringComparer.OrdinalIgnoreCase)
@@ -546,6 +553,7 @@ public sealed partial class MediaRequests : IDisposable
 
     public void Dispose()
     {
+        if (_points is not null) _points.CollectRefundableCurrencies -= HoldReset;
         _subscription.Dispose();
         _file?.Dispose();
     }

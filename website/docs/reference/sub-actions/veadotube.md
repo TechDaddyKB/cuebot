@@ -9,11 +9,11 @@ Changes which avatar state veadotube shows, for example a surprised face when so
 
 | Setting | What to put in |
 | --- | --- |
-| **How** | Switch to this state, show it on top (and remember the one before), take it off, toggle it, pick a random state, or go back to the first state. Options: Switch to this state, Show on top (remember the one before), Take this state off (go back), Show on top, or take off if showing, Switch to a random state (from the list, or any), Back to the first state. Starts as: `Switch to this state`. |
-| **State** | The state's name exactly as in veadotube. Not needed for "Back to the first state". For Random, type several names separated by commas, or leave it empty to pick from all states. |
+| **How** | Switch to this state, show it on top (and remember the one before), take it off, show it or take it off when it is already on (also when another state is on top of it), pick a random state, or forget the states below the one showing. In full veadotube, forgetting can also leave no state at all. Options: Switch to this state, Show on top (remember the one before), Take this state off (go back), Show on top, or take off if it is already on, Switch to a random state (from the list, or any), Forget the states below. Starts as: `Switch to this state`. |
+| **State** | The state's name exactly as in veadotube. Not needed for "Forget the states below". For Random, type several names separated by commas, or leave it empty to pick from all states. |
 | **For (seconds)** | Seconds until the state goes back: a state shown on top is taken off, a switched or random state goes back to the one before. Leave empty to keep it. |
 | **Node** | Leave empty. Only full veadotube users with several State Events nodes type a node name here. |
-| **Which veadotube** | Leave empty for the connected veadotube. To control another open veadotube at the same time (for example veadotube and veadotube mini, or two minis), type its name or address. |
+| **Which veadotube** | Leave empty for the connected veadotube. To control another open veadotube at the same time (for example veadotube and veadotube mini, or two minis), type its name or address. If two have the same name, use the address: Which are open? on the veadotube card shows it. |
 
 **Variables it adds**
 

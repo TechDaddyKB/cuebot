@@ -26,6 +26,24 @@ public sealed record VtsPhysicsGroup(string Id, string Name, double StrengthMult
 /// <summary>The visual effects (post-processing) state (PostProcessingListResponse / PostProcessingUpdateResponse).</summary>
 public sealed record VtsVfxState(bool Supported, bool Active, bool PresetActive, string ActivePreset, int ActiveEffectCount);
 
+/// <summary>One effect setting as VTube Studio reported it, with its value as the text an update takes.</summary>
+internal sealed record VtsVfxValue(string Effect, string Id, string Value, bool IsDefault, bool Restricted);
+
+/// <summary>Every effect setting, and whether the user allows restricted effects in VTube Studio.</summary>
+internal sealed record VtsVfxValues(IReadOnlyList<VtsVfxValue> All, bool RestrictedAllowed);
+
+/// <summary>The visual effects before the first timed change.</summary>
+internal sealed class VtsVfxBefore(VtsVfxState state)
+{
+    public VtsVfxState State { get; } = state;
+
+    /// <summary>A timed change replaced the settings (not only turned the effects on or off).</summary>
+    public bool ValuesChanged { get; set; }
+
+    /// <summary>The settings before that change; null when a preset was active or they could not be read.</summary>
+    public VtsVfxValues? Values { get; set; }
+}
+
 /// <summary>Where an ArtMesh was clicked, usable to pin an item at that exact spot (ModelClickedEvent artMeshHits).</summary>
 public sealed record VtsArtMeshHit(string ModelId, string ArtMeshId, int Order, bool IsMasked, int VertexId1, int VertexId2, int VertexId3,
     double VertexWeight1, double VertexWeight2, double VertexWeight3);
@@ -62,6 +80,30 @@ internal static partial class VtsProtocol
     public static VtsVfxState ParseVfx(JsonElement data) => new(data.Bool("postProcessingSupported") ?? true,
         data.Bool("postProcessingActive") ?? false, data.Bool("presetIsActive") ?? false, data.Str("activePreset"),
         (int)(data.Num("activeEffectCount") ?? 0));
+
+    /// <summary>The effect settings of a PostProcessingListResponse; null when it has none, or one this cannot read.</summary>
+    public static VtsVfxValues? ParseVfxValues(JsonElement data)
+    {
+        var all = new List<VtsVfxValue>();
+        foreach (var effect in data.Array("postProcessingEffects"))
+        {
+            foreach (var config in effect.Array("configEntries"))
+            {
+                // Only the fields of the setting's own type are filled. The docs write the types as "Float" and as "color".
+                var kind = config.Str("type").ToLowerInvariant();
+                var id = config.Str("enumID");
+                // One unknown setting would be lost without a word, so then nothing counts as read.
+                if (kind is not ("float" or "int" or "bool" or "string" or "color" or "sceneitem") || id.Length == 0
+                    || config.Prop(kind + "Value") is null || config.Prop(kind + "Default") is null) return null;
+                var (value, @default) = (config.Str(kind + "Value"), config.Str(kind + "Default"));
+                var isDefault = kind is "float" or "int"
+                    ? config.Num(kind + "Value") == config.Num(kind + "Default")
+                    : string.Equals(value, @default, kind == "color" ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
+                all.Add(new VtsVfxValue(effect.Str("enumID"), id, value, isDefault, effect.Bool("effectIsRestricted") ?? false));
+            }
+        }
+        return all.Count == 0 ? null : new VtsVfxValues(all, data.Bool("restrictedEffectsAllowed") ?? false);
+    }
 
     public static string[] ParsePresets(JsonElement data) =>
         data.Array("postProcessingPresets").Select(p => p.GetString() ?? "").Where(p => p.Length > 0).ToArray();

@@ -62,6 +62,7 @@ public sealed partial class AccessibleNamesTests : IAsyncDisposable
         CardPump.Pump();
         var problems = new SortedSet<string>();
         var count = 0;
+        var rows = 0;
         foreach (var page in vm.Pages)
         {
             vm.SelectedPage = page;
@@ -76,10 +77,19 @@ public sealed partial class AccessibleNamesTests : IAsyncDisposable
                 CardPump.Pump();
                 count += window.GetVisualDescendants().OfType<Button>().Count(b => b.IsEffectivelyVisible);
                 foreach (var problem in Nameless(window)) problems.Add($"{page.Title}/{tab?.Header}: {problem}");
+                // A list row is named by the words in it, not by its data object ("Cuebot.App.ViewModels...").
+                foreach (var row in window.GetVisualDescendants().OfType<ListBoxItem>().Where(r => r.IsEffectivelyVisible && r.Content is not (null or string)))
+                {
+                    rows++;
+                    var name = Avalonia.Automation.Peers.ControlAutomationPeer.CreatePeerForElement(row).GetName();
+                    if (!HasWords(name) || name.Contains("ViewModel", StringComparison.Ordinal) || name.Contains(" { ", StringComparison.Ordinal))
+                        problems.Add($"{page.Title}/{tab?.Header}: row \"{name}\"");
+                }
             }
         }
         Assert.True(problems.Count == 0, string.Join("\n", problems));
         Assert.True(count > 1000, $"only {count} buttons");
+        Assert.True(rows > 100, $"only {rows} rows");
         window.Close();
 
         // Editors that only show once something is picked.

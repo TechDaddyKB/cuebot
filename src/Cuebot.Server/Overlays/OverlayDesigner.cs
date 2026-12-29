@@ -101,7 +101,7 @@ internal sealed class OverlayDesigner(Func<ServerSettings> settings, ServerServi
         {
             ["overlayId"] = overlay.Id.ToString("D"),
             ["editor"] = settings().Overlays.EditorToken,
-            ["preview"] = OverlayServer.PathFor(overlay),
+            ["preview"] = OverlayServer.PreviewPathFor(overlay),
             ["enterAnimations"] = new JsonArray([.. OverlayLayerTypes.EnterAnimations.Select(a => (JsonNode)a)]),
             ["exitAnimations"] = new JsonArray([.. OverlayLayerTypes.ExitAnimations.Select(a => (JsonNode)a)]),
         };
@@ -123,8 +123,10 @@ internal sealed class OverlayDesigner(Func<ServerSettings> settings, ServerServi
             ["width"] = overlay.Width,
             ["height"] = overlay.Height,
             ["layers"] = JsonSerializer.SerializeToNode(overlay.Layers, Json.Options),
-            ["preview"] = OverlayServer.PathFor(overlay),
+            ["preview"] = OverlayServer.PreviewPathFor(overlay),
         },
+        // Layers that stay empty until the streamer reads and approves their code.
+        ["needsApproval"] = new JsonArray([.. overlay.Layers.Where(l => services.Widgets?.MayRun(l) == false).Select(l => (JsonNode)l.Id.ToString("D"))]),
         ["elements"] = new JsonArray([.. (services.Widgets?.Library() ?? []).Select(entry => (JsonNode)new JsonObject
         {
             ["id"] = entry.Element.Id.ToString("D"),
@@ -175,7 +177,11 @@ internal sealed class OverlayDesigner(Func<ServerSettings> settings, ServerServi
         {
             return "The layers could not be read: " + ex.Message;
         }
-        var elements = (services.Elements?.All() ?? []).Select(e => e.Id).ToHashSet();
+        var library = services.Elements?.All() ?? [];
+        var elements = library.Select(e => e.Id).ToHashSet();
+        // Decided here, never by the page: a layer cannot be saved without the review its code needs.
+        var reviewed = library.Where(e => e.Review is not null).Select(e => e.Id)
+            .Concat(services.Overlays!.All().SelectMany(o => o.Layers).Where(l => l.CodeNeedsApproval).Select(l => l.ElementId ?? Guid.Empty)).ToHashSet();
         var clean = new List<OverlayLayer>();
         var seen = new HashSet<Guid>();
         foreach (var layer in layers)
@@ -193,6 +199,7 @@ internal sealed class OverlayDesigner(Func<ServerSettings> settings, ServerServi
             {
                 layer.ElementId = null;
             }
+            layer.CodeNeedsApproval = layer.ElementId is { } used && reviewed.Contains(used);
             layer.Name = string.IsNullOrWhiteSpace(layer.Name) ? layer.Type : layer.Name.Trim();
             layer.Width = Math.Clamp(layer.Width, 1, OverlayStore.MaxSize);
             layer.Height = Math.Clamp(layer.Height, 1, OverlayStore.MaxSize);
@@ -210,14 +217,47 @@ internal sealed class OverlayDesigner(Func<ServerSettings> settings, ServerServi
         var width = json["width"]?.GetValue<int>();
         var height = json["height"]?.GetValue<int>();
         var name = json["name"]?.GetValue<string>();
+        var opened = Base(json["base"]);
         services.Overlays!.Update(overlayId, o =>
         {
+            foreach (var layer in clean)
+                if (opened.GetValueOrDefault(layer.Id) is { } before && o.Layers.Find(l => l.Id == layer.Id) is { } now)
+                    KeepSaved(layer, before, now);
             o.Layers = clean;
             if (width is { } w) o.Width = w;
             if (height is { } h) o.Height = h;
             if (!string.IsNullOrWhiteSpace(name)) o.Name = name;
         });
         return null;
+    }
+
+    /// <summary>The layers as the page last had them from Cuebot; empty for a caller that does not say.</summary>
+    private static Dictionary<Guid, OverlayLayer> Base(JsonNode? json)
+    {
+        try
+        {
+            return (json.Deserialize<List<OverlayLayer?>>(Json.Options) ?? []).OfType<OverlayLayer>().DistinctBy(l => l.Id).ToDictionary(l => l.Id);
+        }
+        catch (JsonException)
+        {
+            return [];
+        }
+    }
+
+    /// <summary>
+    /// The page sends every layer whole. What a step can save (<see cref="LayerStep"/>) stays as it is in the design
+    /// unless the streamer changed it on this page.
+    /// </summary>
+    private static void KeepSaved(OverlayLayer layer, OverlayLayer before, OverlayLayer now)
+    {
+        if (layer.Visible == before.Visible) layer.Visible = now.Visible;
+        if (layer.X == before.X) layer.X = now.X;
+        if (layer.Y == before.Y) layer.Y = now.Y;
+        if (layer.Width == before.Width) layer.Width = now.Width;
+        if (layer.Height == before.Height) layer.Height = now.Height;
+        if (layer.Settings is not { } settings || now.Settings is not { } saved) return;
+        foreach (var key in (string[])["text", "color", "url"])
+            if (saved.ContainsKey(key) && JsonNode.DeepEquals(settings[key], before.Settings?[key])) settings[key] = saved[key]?.DeepClone();
     }
 
     private static LayerAnimation Animation(LayerAnimation? animation, IReadOnlyList<string> allowed) => new()
@@ -263,7 +303,7 @@ internal sealed class OverlayDesigner(Func<ServerSettings> settings, ServerServi
             copy.Position = 0;
             var code = WidgetImport.FromZip(copy);
             var name = Path.GetFileNameWithoutExtension(context.Request.Query["name"].ToString()).Replace('_', ' ').Trim();
-            var layer = services.Widgets?.AddCustomWidget(overlay.Id, name.Length > 0 ? name : "Widget", code);
+            var layer = services.Widgets?.AddCustomWidget(overlay.Id, name.Length > 0 ? name : "Widget", code, needsApproval: true);
             await OverlayEditor.JsonAsync(context, new JsonObject
             {
                 ["layer"] = layer?.Id.ToString("D"),

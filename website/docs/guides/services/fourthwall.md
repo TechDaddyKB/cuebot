@@ -49,7 +49,8 @@ You need a Fourthwall shop. Setting up the Open API needs the **SUPER ADMIN** ro
 4. **Send test notification** sends a test message (marked as a test).
 
 Fourthwall signs each message with that key (`X-Fourthwall-Hmac-SHA256`), and Cuebot checks it. Fourthwall wants an
-answer within 2 seconds and makes up to 5 attempts; the relay answers at once.
+answer within 5 seconds and tries 4 times in all when it gets none; an error answer is not sent again
+([retry policies](https://docs.fourthwall.com/webhooks/retry-policies)). The relay answers at once.
 
 **Open API user** (optional; [Fourthwall: authentication](https://docs.fourthwall.com/guides/authentication.md)):
 
@@ -94,7 +95,7 @@ refuses the user name or password, Cuebot stops asking and the card says so.
 | Setting | What it does | Default |
 | --- | --- | --- |
 | **Hide supporter names on stream** | Shows "A supporter" instead of anyone's name in the feed, speech, alerts and `%user%`. `%fw.username%` keeps the name for private use. | Off |
-| **Shop address** | Your shop's address (like `myshop.fourthwall.com`), for the gift claim links in `%fw.giftUrls%`. Filled in by the API. | Empty |
+| **Shop address** | Your shop's address (like `myshop.fourthwall.com`), for the gifts' own pages in `%fw.giftUrls%` (private, see [Stream gifts](#stream-gifts)). Filled in by the API. | Empty |
 | **API user name**, **API password** | The Open API user. Hidden as dots. | Empty |
 | **Connect** | Reads your shop, tiers, members and products. | — |
 | **Sync members** | Reads the member list now (Cuebot also does it every 6 hours). | — |
@@ -106,7 +107,8 @@ refuses the user name or password, Cuebot stops asking and the card says so.
 | **Catch up every (minutes)** | How often Cuebot checks for missed events. 0 to 240; 0 turns it off. | 10 |
 | **Showcase collection** | The collection (the end of its web address) the Products widget shows. Empty shows every public product. | Empty |
 | **Tell Fourthwall when I am live on Twitch** | Sets the shop's streaming status when your Twitch stream goes live or offline. Viewers can only buy stream gifts while the shop is streaming. | Off |
-| **Run gift draws from Twitch chat with** + command | Cuebot collects gift draw entries from Twitch chat. | Off, `!enter` |
+| **Run gift draws from Twitch chat with** + command | Cuebot collects gift draw entries from Twitch chat and picks the winners. | Off, `!enter` |
+| **Let Cuebot run gift draws** | Shows which platform runs your shop's gift draws, and gives that place to Cuebot after you confirm. | — |
 
 ## Triggers and variables
 
@@ -133,8 +135,8 @@ by default; untick it so tests do not run that action. **Tier name** takes names
 connected (otherwise use the tier id).
 
 Common variables: `%user%`, `%isAnonymous%`, `%fw.username%`, `%amount%`, `%currency%`, `%formattedAmount%`,
-`%message%`, `%isTest%`, `%isReplay%` and `%delaySeconds%`. Each trigger adds its own, like `%fw.giftUrls%`,
-`%fw.winners%`, `%tier%`, `%direction%` or `%fw.code%`. The full list: [Fourthwall triggers](../../reference/triggers/fourthwall.md)
+`%message%`, `%isTest%`, `%isReplay%` and `%delaySeconds%`. Each trigger adds its own, like `%fw.winners%`,
+`%fw.gifts[0].redeemUri%`, `%tier%`, `%direction%` or `%fw.code%`. The full list: [Fourthwall triggers](../../reference/triggers/fourthwall.md)
 and [Fourthwall sub-actions](../../reference/sub-actions/fourthwall.md).
 
 ## Overlay alerts
@@ -156,6 +158,9 @@ Only money that really arrived counts:
 - **Orders:** your own samples orders, and viewers claiming a stream gift or a giveaway link, are orders too. They
   have amount 0 and the **Order Placed** trigger skips them. A claimed gift shows in the feed as "redeemed a gift"
   (the gift itself already counted when it was bought). Pick another **Order kind** to run for them.
+- **Redone gift draws:** when a draw is redone, Fourthwall sends the gift purchase again. The second one has amount 0
+  and `%fw.isRepeatGift%` True, and shows no feed line or alert. When you start a gift giveaway yourself, Fourthwall
+  sends the same message as for a viewer's purchase, so Cuebot counts it as one.
 - **Cancelled orders** stay counted in top spenders: Cuebot does not take money back out. **Order Updated** with
   **Order status** `CANCELLED` lets you react to them.
 
@@ -183,29 +188,40 @@ filters take names. Cuebot remembers each member's last tier, so `%direction%` s
 
 Fourthwall's stream gifting lets viewers buy merch for other viewers while you are live.
 
-- **Gift Purchase** runs when someone buys gifts. `%fw.giftUrls%` holds the links where winners claim them: type your
-  shop's address into **Shop address** (Cuebot fills it in when the API is connected).
-- **Gift Draw Started** and **Gift Draw Ended** run around a draw. `%fw.winners%` lists the winners for a chat
-  message.
+- **Gift Purchase** runs when someone buys gifts.
+- **Gift Draw Started** and **Gift Draw Ended** run around a draw. For a chat message after a draw, use
+  `%fw.winners%` (the winners' names) and `%fw.gifts[0].redeemUri%` (the shop page where a winner signs in with
+  Twitch and claims the gift; it is the same for every winner).
+
+!!! warning "Never post `%fw.giftUrls%`"
+    `%fw.giftUrls%`, `%fw.giftUrl%`, `%fw.gifts[0].url%` and the gift ids are private. Each link opens one gift, and
+    whoever opens it first can take it, winner or not. If an action of yours posts them, change it to
+    `%fw.gifts[0].redeemUri%`.
 
 With the API connected, Cuebot can run the draws for you instead of another bot:
 
-1. In Fourthwall's gifting settings, choose Open API as the platform that runs draws. Fourthwall's help only describes
-   StreamElements as that platform, so this option could not be confirmed: look for the setting that picks which
-   platform or bot runs gift draws. When **Run gift draws** is ticked and Fourthwall still names another platform, the
-   card shows "Fourthwall's stream gifting is run by ..., not Open API".
+1. A shop has only one place for a platform that runs its gift draws. In **Fourthwall extras**, click **Let Cuebot run
+   gift draws**. Cuebot shows who has it now, for example Twitch or StreamElements, and what changes. Click **Yes, let
+   Cuebot run them** to go on: the other platform can then no longer run draws for your shop. Do this while you are not
+   streaming, because Fourthwall refuses the change while the shop is live. Cuebot never does this by itself.
 2. Tick **Run gift draws from Twitch chat with** and type the command (`!enter` by default).
 3. Tick **Tell Fourthwall when I am live on Twitch**, so viewers can buy gifts while you stream.
 
 When a draw starts, post the command in chat from the **Gift Draw Started** trigger (`%fw.entryCommand%`). Viewers
-type it in Twitch chat until the draw's time is up. Cuebot then hands Fourthwall everyone who entered, and Fourthwall
-picks the winners. **Gift Draw Ended** follows with the winners.
+type it in Twitch chat until the draw's time is up. Cuebot then picks the winners at random, at most one for each gift
+and nobody twice, and tells Fourthwall. When nobody entered, the draw ends without winners. **Gift Draw Ended** follows
+with the winners.
+
+If Fourthwall does not answer, Cuebot looks at the draw and sends the same winners again for up to a minute, which is
+as long as Fourthwall waits. If that fails, the card says that the draw was not finished: look at it in Fourthwall
+before you redo it. Keep Cuebot open during a draw, and your computer's clock right.
 
 ## Catch-up
 
 A message can get lost: Cuebot was closed while the shared relay was on, the relay was down, or the secret was wrong
 for a while. With the API connected, Cuebot asks Fourthwall every **Catch up every** minutes which events it sent, and
-runs the ones that never reached it. They are marked `%isReplay%`. Tick **Skip caught-up events** on a trigger to keep,
+runs the ones that never reached it. It only uses events of its own webhook, so click **Check webhook** or **Set up
+webhook** once if the card says that it does not know which one that is. Caught-up events are marked `%isReplay%`. Tick **Skip caught-up events** on a trigger to keep,
 for example, a late alert off the screen; the money still counts, and the alert box does not pop them up (see
 [Missed alerts](../overlays/alerts.md#missed-alerts-catch-up)). Catch-up only looks at events after you first
 connected, and at most 24 hours back.
@@ -240,12 +256,14 @@ Look at the **Last delivery** line on the Fourthwall card, or **Recent deliverie
 | **Ignored**: "Fourthwall is switched off." | Switch the Fourthwall card **On**. |
 | A donation did not run the Donation trigger | It was not completed (amount 0). Set **Donation status** to **Any** to see those. |
 | A sample order or claimed gift did not run Order Placed | Set **Order kind** to **Samples**, **Gift redemptions** or **Any**. |
-| The card warns that gifting is run by another platform | Change the draw platform in Fourthwall's gifting settings, or untick **Run gift draws**. |
+| The card says another platform runs the gift draws | Click **Let Cuebot run gift draws**, or untick **Run gift draws from Twitch chat with**. |
+| The card says the last gift draw was not finished | The reason follows it. Look at the draw in your Fourthwall admin and redo it there if it has no winners. |
+| "Cannot catch up: Cuebot does not know which Fourthwall webhook is its own." | Click **Check webhook**, or **Set up webhook** if there is none for Cuebot. |
 | Events made while Cuebot was closed are missing | Connect the API: catch-up runs them (up to 24 hours back). |
 
 ## Not checked with a real shop yet
 
 Everything here was tested against Fourthwall's published examples, not a real shop. These details can only be
 confirmed live: whether Fourthwall really sends unpaid donations, the exact shape of **Product Updated**, whether a
-blank name arrives empty, the order kinds of samples and claimed gifts, and the gift draw flow with the Open API
-platform. See [What's experimental](../help/experimental.md).
+blank name arrives empty, the order kinds of samples and claimed gifts, the gift draw flow (entries, winners and **Let
+Cuebot run gift draws**), and ending the streaming status. See [What's experimental](../help/experimental.md).

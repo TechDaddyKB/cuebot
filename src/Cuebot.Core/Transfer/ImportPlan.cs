@@ -153,6 +153,12 @@ public sealed record ImportOptions
 {
     /// <summary>Go on when the backup before an import that replaces data fails. Only after asking the user.</summary>
     public bool ContinueWithoutBackup { get; init; }
+
+    /// <summary>Makes a backup in every case, in place of <see cref="TransferService.BackupBeforeReplace"/>: the import writes more than the items.</summary>
+    internal Func<string?>? Backup { get; init; }
+
+    /// <summary>Written after the items. When it throws (having put back its own changes) the items are put back too.</summary>
+    internal Func<ImportChanges, Task>? Also { get; init; }
 }
 
 /// <summary>The backup before the import failed, so nothing was imported. Ask, then set <see cref="ImportOptions.ContinueWithoutBackup"/>.</summary>
@@ -172,6 +178,8 @@ public sealed class ImportChanges
     public List<QueueDefinition> Queues { get; } = [];
     public List<CommandDefinition> Commands { get; } = [];
     public List<TimerDefinition> Timers { get; } = [];
+    public List<ChatGames.ChatGame> ChatGames { get; } = [];
+    public List<TimerGroupDefinition> TimerGroups { get; } = [];
     public List<TransferGlobal> Globals { get; } = [];
     public int Added { get; set; }
     public int Overwritten { get; set; }
@@ -188,6 +196,9 @@ public sealed class ImportChanges
 
     /// <summary>Old name → new name for every item renamed by "add as new".</summary>
     public List<string> Renamed { get; } = [];
+
+    /// <summary>Id in the import → id in Cuebot. A skipped item that is already there leads to that one; other skipped ones are not in it.</summary>
+    public Dictionary<Guid, Guid> Ids { get; } = [];
 
     public string Summary =>
         $"{Added} added, {Overwritten} overwritten, {Skipped} skipped" + (Renamed.Count > 0 ? $", {Renamed.Count} renamed" : "")

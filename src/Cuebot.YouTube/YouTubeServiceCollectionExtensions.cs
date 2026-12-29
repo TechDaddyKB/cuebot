@@ -25,11 +25,14 @@ public static class YouTubeServiceCollectionExtensions
             sp.GetRequiredService<JsonFile<YouTubeSettings>>(),
             sp.GetRequiredService<HttpClient>(),
             sp.GetRequiredService<EventBus>(),
-            sp.GetRequiredService<AppLog>()));
+            sp.GetRequiredService<AppLog>(),
+            sp.GetRequiredService<AppPaths>().Shared));
+        services.AddSingleton<Cuebot.Core.Users.IViewerDataStore>(sp => sp.GetRequiredService<YouTubeService>().RecentChatters);
         services.AddSingleton<IConnectionStatus>(sp => sp.GetRequiredService<YouTubeService>());
         services.AddSingleton(sp => new Cuebot.Core.Transfer.ImportAccount("YouTube", () => sp.GetRequiredService<YouTubeService>().IsBroadcasterSignedIn, CanChat: true));
         services.AddSingleton(sp => new Cuebot.Core.Transfer.ImportAccount("YouTube bot", () => sp.GetRequiredService<YouTubeService>().IsBotSignedIn));
         services.AddSingleton<Cuebot.Core.Chat.IStreamLiveStatus>(sp => sp.GetRequiredService<YouTubeService>());
+        services.AddSingleton<Cuebot.Core.Transfer.Profile.Import.ISourceTextProvider, YouTubeSourceText>();
         services.AddSingleton<Cuebot.Core.Games.IStreamCategoryTarget>(sp => new YouTubeCategoryTarget(sp.GetRequiredService<YouTubeService>()));
         services.AddSingleton<IChatEventAdapter, YouTubeChatAdapter>();
         services.AddSingleton<Cuebot.Core.Overlays.Events.IOverlayEventAdapter, YouTubeOverlayAdapter>();
@@ -38,6 +41,7 @@ public static class YouTubeServiceCollectionExtensions
         services.AddSingleton<Cuebot.Core.Chat.Moderation.IPlatformQuota>(sp => YouTubeQuotaBudget.For(sp.GetRequiredService<YouTubeService>()));
         services.AddSingleton<Cuebot.Core.Chat.Moderation.IProtectedAccounts>(sp => new YouTubeProtectedAccounts(sp.GetRequiredService<YouTubeService>()));
         services.AddSingleton<Cuebot.Core.Users.IAccountLookup>(sp => new YouTubeAccountLookup(sp.GetRequiredService<YouTubeService>()));
+        services.AddSingleton<Cuebot.Core.Users.YouTube.IYouTubeChannelLookup>(sp => new YouTubeChannelLookup(sp.GetRequiredService<YouTubeService>()));
         services.AddSingleton<IChatSender, YouTubeChatSender>();
         services.AddSingleton<ITriggerProvider, YouTubeTriggers>();
         services.AddSingleton(sp => new SubActionSet(YouTubeSubActions.Create(sp.GetRequiredService<YouTubeService>()).ToArray()));

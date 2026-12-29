@@ -33,6 +33,13 @@ public static class CardCatalog
         new("dashboard.setup", "Dashboard", "", "Get ready for your first stream"),
         new("dashboard.readiness", "Dashboard", "", "Ready to stream?"),
         new("dashboard.pins", "Dashboard", "", "Pinned actions"),
+        new("timers.groups", "Timers", "", "Timer groups"),
+        new("automod.try", Chat.AutoModViewModel.PageTitle, "Overview", "Try a message"),
+        new("automod.platforms", Chat.AutoModViewModel.PageTitle, "Overview", "What works where"),
+        new("automod.limits", Chat.AutoModViewModel.PageTitle, "Overview", "Limits"),
+        new("automod.allowed-words", Chat.AutoModViewModel.PageTitle, "Rules", "Words that are always fine"),
+        new("automod.strikes", Chat.AutoModViewModel.PageTitle, "Strikes", "What strikes do"),
+        new("automod.people", Chat.AutoModViewModel.PageTitle, "Strikes", "Who has strikes"),
         new("assistant.setup", "Assistant", "", "AI, model and approvals"),
         new("settings.window", "Settings", "General", "Window and tray"),
         new("settings.appearance", "Settings", "General", "Appearance"),
@@ -197,7 +204,12 @@ public static class CardCatalog
         new("points.currency", "Points", "", "Names and symbol"),
         new("points.earning", "Points", "", "Earning"),
         new("points.multipliers", "Points", "", "Multipliers"),
+        new("points.ranks", "Points", "", "Ranks"),
+        new("points.extras", "Points", "", "Extra points for groups"),
+        new("points.reset", "Points", "", "Automatic reset"),
         new("points.game-rules", "Games & Commands", "Games", "Rules"),
+        new("queue.commands", "Viewer queue", "", "Chat commands"),
+        new("queue.settings", "Viewer queue", "", "Settings"),
         new("points.giveaway", "Giveaways & Store", "", "Giveaway"),
         new("points.store", "Giveaways & Store", "", "Store"),
     ];
@@ -205,7 +217,7 @@ public static class CardCatalog
     /// <summary>The cards the simple view keeps behind "Show more settings". Nothing that is needed to get something working belongs here.</summary>
     private static readonly HashSet<string> Extras =
     [
-        "scripting.packages", "scripting.api", "portal.roles", "points.multipliers",
+        "scripting.packages", "scripting.api", "portal.roles", "points.multipliers", "points.extras", "points.reset",
         "speech.speak-commands", "speech.voice-ignore", "speech.event-variables",
         "voice.answers", "voice.engine", "midi.new-device", "midi.out", "midi.monitor",
         "twitch.polling", "twitch.watched", "twitch.sub-counter", "youtube.own-app", "youtube.quota", "kick.events",

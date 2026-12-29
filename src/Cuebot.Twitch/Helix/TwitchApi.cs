@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using Cuebot.Core.Actions;
 using Cuebot.Core.Events;
 using Cuebot.Twitch.Auth;
 using Cuebot.Twitch.EventSub;
@@ -19,7 +20,7 @@ public sealed partial class TwitchApi
     /// <summary>Twitch's limit for a chat message (and an announcement).</summary>
     internal const int MaxChatMessageLength = 500;
 
-    /// <summary>Twitch's limit for a whisper (500 to someone not whispered before; Twitch reports that case itself).</summary>
+    /// <summary>Twitch's limit for a whisper (500 to someone who never whispered this account; Twitch cuts the rest off without an error).</summary>
     internal const int MaxWhisperLength = 10_000;
 
     /// <summary>Fails before calling Twitch, which would only answer "message too long" or truncate silently.</summary>
@@ -92,17 +93,30 @@ public sealed partial class TwitchApi
     /// commands that ignore internal messages still react to it (Streamer.bot's SendMessage <c>internal: false</c>).
     /// </summary>
     public async Task<TwitchSender> SendChatMessageAsync(string message, TwitchSender sender, string? replyToMessageId,
-        bool markInternal, CancellationToken ct)
+        bool markInternal, CancellationToken ct) =>
+        (await PostChatMessageAsync(message, sender, replyToMessageId, markInternal, ct).ConfigureAwait(false)).Sender;
+
+    /// <summary>Posts to the broadcaster's chat and returns the new message's id; "" when nothing was sent (blank text).</summary>
+    public async Task<string> SendChatMessageForIdAsync(string message, TwitchSender sender = TwitchSender.Default, CancellationToken ct = default) =>
+        (await PostChatMessageAsync(message, sender, null, markInternal: true, ct).ConfigureAwait(false)).MessageId;
+
+    /// <summary>Twitch sends and pins in one request. If the pin fails, the message never goes to chat.</summary>
+    internal async Task SendPinnedMessageAsync(string message, CancellationToken ct) =>
+        await PostChatMessageAsync(message, TwitchSender.Broadcaster, null, markInternal: true, ct, pin: true).ConfigureAwait(false);
+
+    private async Task<(TwitchSender Sender, string MessageId)> PostChatMessageAsync(string message, TwitchSender sender, string? replyToMessageId,
+        bool markInternal, CancellationToken ct, bool pin = false)
     {
-        if (!_isConnected()) throw new InvalidOperationException("Twitch is not connected.");
-        if (string.IsNullOrWhiteSpace(message)) return sender;
+        if (!_isConnected()) throw new InvalidOperationException("Twitch is not connected.").AsMiss(StepMiss.NotConnected);
+        if (string.IsNullOrWhiteSpace(message)) return (sender, "");
         CheckLength(message, MaxChatMessageLength, "Twitch chat messages");
         var chosen = Choose(sender, _settings().SendChatAsBot, TwitchScopes.WriteChat);
         var (helix, tokens) = Account(chosen);
         RequireScope(tokens, chosen, TwitchScopes.WriteChat);
-        var id = await helix.SendChatMessageAsync(BroadcasterId, tokens.UserId, message, ct, replyToMessageId).ConfigureAwait(false);
+        if (pin) RequireScope(tokens, chosen, TwitchScopes.ManageChatMessages);
+        var id = await helix.SendChatMessageAsync(BroadcasterId, tokens.UserId, message, ct, replyToMessageId, pin).ConfigureAwait(false);
         if (markInternal) _sent.Add(id);
-        return chosen;
+        return (chosen, id);
     }
 
     /// <summary>Whispers <paramref name="user"/> (login, or "id:..."). The sending account needs a verified phone number.</summary>
@@ -180,6 +194,9 @@ public sealed partial class TwitchApi
         return _helix.RequestAsync(method, "chat/pins", query, null, operation, ct);
     }
 
+    /// <summary>Where <see cref="GetChattersAsync"/> stops; the rest of a longer list is left out.</summary>
+    internal const int MaxChatters = 10_000;
+
     public async Task<IReadOnlyList<TwitchChatter>> GetChattersAsync(CancellationToken ct = default)
     {
         Require(TwitchScopes.ReadChatters);
@@ -189,11 +206,19 @@ public sealed partial class TwitchApi
         {
             var query = new List<KeyValuePair<string, string>>(Q(("broadcaster_id", BroadcasterId), ("moderator_id", BroadcasterId), ("first", "1000")));
             if (cursor is not null) query.Add(new("after", cursor));
-            var json = await _helix.RequestAsync(HttpMethod.Get, "chat/chatters", query, null, "Listing chatters", ct).ConfigureAwait(false);
+            JsonElement json;
+            try
+            {
+                json = await _helix.RequestAsync(HttpMethod.Get, "chat/chatters", query, null, "Listing chatters", ct).ConfigureAwait(false);
+            }
+            catch (TwitchApiException ex) when (ex.StatusCode == 400 && cursor is not null)
+            {
+                break;   // people left meanwhile and the list got shorter than where the next page starts: this was all
+            }
             chatters.AddRange(json.Items("data").Select(c => new TwitchChatter(c.Str("user_id"), c.Str("user_login"), c.Str("user_name"))));
             cursor = (json.Child("pagination") ?? default).Str("cursor") is { Length: > 0 } next ? next : null;
         }
-        while (cursor is not null && chatters.Count < 10_000);
+        while (cursor is not null && chatters.Count < MaxChatters);
         return chatters;
     }
 
@@ -440,7 +465,7 @@ public sealed partial class TwitchApi
 
     public async Task<TwitchAdSchedule> GetAdScheduleAsync(CancellationToken ct = default)
     {
-        Require(TwitchScopes.ReadAds, TwitchScopes.ManageAds);
+        Require(TwitchScopes.ReadAds);
         var json = await _helix.RequestAsync(HttpMethod.Get, "channels/ads", Q(("broadcaster_id", BroadcasterId)), null, "Getting ad schedule", ct)
             .ConfigureAwait(false);
         return AdSchedule(json.Items("data").FirstOrDefault());
@@ -470,7 +495,7 @@ public sealed partial class TwitchApi
     public async Task StartRaidAsync(string target, CancellationToken ct = default)
     {
         Require(TwitchScopes.ManageRaids);
-        var user = await GetUserAsync(target, ct).ConfigureAwait(false) ?? throw new TwitchApiException($"Twitch user '{target}' was not found.");
+        var user = await GetUserAsync(target, ct).ConfigureAwait(false) ?? throw new TwitchApiException($"Twitch user '{target}' was not found.").AsMiss(StepMiss.TargetNotFound);
         var json = await _helix.RequestAsync(HttpMethod.Post, "raids", Q(("from_broadcaster_id", BroadcasterId), ("to_broadcaster_id", user.Id)),
             null, "Starting raid", ct).ConfigureAwait(false);
         var result = json.Items("data").FirstOrDefault();
@@ -480,7 +505,7 @@ public sealed partial class TwitchApi
             ["userName"] = user.Login,
             ["userId"] = user.Id,
             ["profileImageUrl"] = user.ProfileImageUrl,
-            ["isMature"] = result.Bool("is_mature"),
+            ["isMature"] = result.Bool("is_mature"),   // Twitch stopped using it: always false, kept for actions that read it
             ["createdAt"] = result.Str("created_at"),
         }));
     }
@@ -892,7 +917,7 @@ public sealed partial class TwitchApi
         var rewards = await GetRewardsAsync(ct).ConfigureAwait(false);
         return rewards.FirstOrDefault(r => r.Id == key)
                ?? rewards.FirstOrDefault(r => r.Title.Equals(key, StringComparison.OrdinalIgnoreCase))
-               ?? throw new TwitchApiException($"No channel point reward '{key}' was found.");
+               ?? throw new TwitchApiException($"No channel point reward '{key}' was found.").AsMiss(StepMiss.TargetNotFound);
     }
 
     public async Task<TwitchReward> CreateRewardAsync(RewardUpdate reward, CancellationToken ct = default)
@@ -983,12 +1008,20 @@ public sealed partial class TwitchApi
         if (update.IsModeratorSendLiveEnabled is { } sendLive) body["is_moderator_send_live_enabled"] = sendLive;
         if (update.SlotCount is { } slots) body["slot_count"] = Math.Clamp(slots, 1, 6);
         if (update.IsBrowserSourceAudioEnabled is { } audio) body["is_browser_source_audio_enabled"] = audio;
-        if (update.GroupLayout is { Length: > 0 } layout) body["group_layout"] = layout.Trim().ToUpperInvariant();
+        if (update.GroupLayout is { Length: > 0 } layout) body["group_layout"] = GuestStarLayout(layout);
         if (update.RegenerateBrowserSources is true) body["regenerate_browser_sources"] = true;
         if (body.Count == 0) return Task.CompletedTask;
-        return _helix.RequestAsync(HttpMethod.Put, "guest_star/channel_settings", Q(("broadcaster_id", BroadcasterId)), body,
+        return _helix.RequestAsync(HttpMethod.Patch, "guest_star/channel_settings", Q(("broadcaster_id", BroadcasterId)), body,
             "Updating Guest Star settings", ct);
     }
+
+    /// <summary>Twitch's name for a layout. Cuebot's saved steps and Streamer.bot use the older names that end in _LAYOUT.</summary>
+    private static string GuestStarLayout(string layout) => layout.Trim().ToUpperInvariant() switch
+    {
+        "TILED" or "TILED_LAYOUT" => "TILED",
+        "SCREENSHARE" or "SCREENSHARE_LAYOUT" => "SCREENSHARE",
+        _ => throw new ArgumentException($"Twitch has no Guest Star layout \"{layout.Trim()}\" any more. Choose Tiled or Screen share."),
+    };
 
     /// <summary>The active Guest Star session; null when there is none.</summary>
     public async Task<TwitchGuestStarSession?> GetGuestStarSessionAsync(CancellationToken ct = default)
@@ -996,7 +1029,30 @@ public sealed partial class TwitchApi
         Require(TwitchScopes.ManageGuestStar);
         var json = await _helix.RequestAsync(HttpMethod.Get, "guest_star/session", Q(("broadcaster_id", BroadcasterId), ("moderator_id", BroadcasterId)),
             null, "Getting Guest Star session", ct).ConfigureAwait(false);
-        return json.Items("data").Select(GuestStarSession).FirstOrDefault(s => s.Id.Length > 0);
+        return await WithGuestNamesAsync(json.Items("data").Select(GuestStarSession).FirstOrDefault(s => s.Id.Length > 0), ct).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Twitch lists a session's guests by user id only, so their names are looked up. A guest whose name cannot be
+    /// found keeps the id as the name; the session itself is still right.
+    /// </summary>
+    private async Task<TwitchGuestStarSession?> WithGuestNamesAsync(TwitchGuestStarSession? session, CancellationToken ct)
+    {
+        if (session is null || session.Guests.Count == 0) return session;
+        Dictionary<string, TwitchUser> users;
+        try
+        {
+            users = (await GetUsersByIdAsync(session.Guests.Select(g => g.UserId), ct).ConfigureAwait(false)).ToDictionary(u => u.Id, StringComparer.Ordinal);
+        }
+        catch (Exception ex) when (ex is TwitchApiException or HttpRequestException)
+        {
+            users = [];
+        }
+        return session with
+        {
+            Guests = session.Guests.Select(g => users.TryGetValue(g.UserId, out var user)
+                ? g with { UserLogin = user.Login, UserDisplayName = user.DisplayName } : g).ToArray(),
+        };
     }
 
     public async Task<TwitchGuestStarSession> CreateGuestStarSessionAsync(CancellationToken ct = default)
@@ -1004,7 +1060,7 @@ public sealed partial class TwitchApi
         Require(TwitchScopes.ManageGuestStar);
         var json = await _helix.RequestAsync(HttpMethod.Post, "guest_star/session", Q(("broadcaster_id", BroadcasterId)), null,
             "Creating Guest Star session", ct).ConfigureAwait(false);
-        return GuestStarSession(json.Items("data").FirstOrDefault());
+        return (await WithGuestNamesAsync(GuestStarSession(json.Items("data").FirstOrDefault()), ct).ConfigureAwait(false))!;
     }
 
     /// <summary>Ends <paramref name="sessionId"/>, or the active session when it is empty.</summary>
@@ -1045,15 +1101,15 @@ public sealed partial class TwitchApi
         GuestStarCallAsync(HttpMethod.Delete, "guest_star/slot", sessionId,
             [("guest_id", guestId), ("slot_id", slotId), ("should_reinvite_guest", reinvite ? "true" : "false")], "Removing Guest Star guest", ct);
 
-    /// <summary>Changes a slot's audio, video, live state or volume (null leaves it unchanged).</summary>
-    public Task UpdateGuestStarSlotSettingsAsync(string slotId, bool? audio, bool? video, bool? live, int? volume, string? sessionId = null,
+    /// <summary>Changes a slot's audio, video or live state (null leaves it unchanged; Twitch wants at least one).</summary>
+    public Task UpdateGuestStarSlotSettingsAsync(string slotId, bool? audio, bool? video, bool? live, string? sessionId = null,
         CancellationToken ct = default)
     {
         var query = new List<(string, string)> { ("slot_id", slotId) };
         if (audio is { } a) query.Add(("is_audio_enabled", a ? "true" : "false"));
         if (video is { } v) query.Add(("is_video_enabled", v ? "true" : "false"));
         if (live is { } l) query.Add(("is_live", l ? "true" : "false"));
-        if (volume is { } vol) query.Add(("volume", Math.Clamp(vol, 0, 100).ToString(CultureInfo.InvariantCulture)));
+        if (query.Count == 1) throw new ArgumentException("Nothing to change: set Audio, Video or Live to On or Off. Twitch does not let apps change a guest's volume.");
         return GuestStarCallAsync(HttpMethod.Patch, "guest_star/slot_settings", sessionId, query, "Updating Guest Star slot settings", ct);
     }
 
@@ -1078,9 +1134,9 @@ public sealed partial class TwitchApi
     }
 
     private static TwitchGuestStarSession GuestStarSession(JsonElement s) => new(s.Str("id"), s.Items("guests").Select(g =>
-        new TwitchGuestStarGuest(g.Str("slot_id"), g.Bool("is_live"), g.Str("user_id"), g.Str("user_login"), g.Str("user_display_name"),
-            g.Int("volume"), (g.Child("audio_settings") ?? default).Bool("is_guest_enabled"),
-            (g.Child("video_settings") ?? default).Bool("is_guest_enabled"))).ToArray());
+        new TwitchGuestStarGuest(g.Str("slot_id"), g.Bool("is_live"), g.Str("user_id"), "", g.Str("user_id"),
+            g.Int("volume"), (g.Child("audio") ?? default).Bool("is_guest_enabled"),
+            (g.Child("video") ?? default).Bool("is_guest_enabled"))).ToArray());
 
     // ---------------------------------------------------------------- helpers
 
@@ -1090,7 +1146,7 @@ public sealed partial class TwitchApi
         var (key, value) = UserQuery(user);
         if (key == "id") return value;
         var found = await GetUserAsync(user, ct).ConfigureAwait(false);
-        return found?.Id ?? throw new TwitchApiException($"Twitch user '{value}' was not found.");
+        return found?.Id ?? throw new TwitchApiException($"Twitch user '{value}' was not found.").AsMiss(StepMiss.TargetNotFound);
     }
 
     internal static (string Key, string Value) UserQuery(string user)
@@ -1123,7 +1179,7 @@ public sealed partial class TwitchApi
     private void RequireSignedIn()
     {
         if (_tokens.ClientId.Length == 0 || !_tokens.HasToken || _tokens.UserId.Length == 0)
-            throw new InvalidOperationException("Sign in to Twitch first.");
+            throw new InvalidOperationException("Sign in to Twitch first.").AsMiss(StepMiss.NotConnected);
     }
 
     private static void RequireUser(string userId)

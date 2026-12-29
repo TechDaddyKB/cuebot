@@ -34,7 +34,7 @@ Sends text to Warudo: "On Stream Deck Message" nodes with this Receiver Name sta
 
 ## Send WebSocket message to Warudo
 
-Sends text to Warudo's own WebSocket port (19190): every "On WebSocket Message Received" node in the open scene starts with it. This needs no Stream Deck node and no Stream Deck connection, only Warudo running.
+Sends text to Warudo's own WebSocket port (19190): every "On WebSocket Raw Message" node in the open scene starts with it. This needs no Stream Deck node and no Stream Deck connection, only Warudo running.
 
 | Setting | What to put in |
 | --- | --- |

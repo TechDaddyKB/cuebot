@@ -1,3 +1,5 @@
+using Cuebot.Core.Actions;
+
 namespace Cuebot.Speech;
 
 /// <summary>How to speak one text. Everything is optional.</summary>
@@ -5,6 +7,8 @@ public sealed record SpeakOptions
 {
     /// <summary>Alias name; null or unknown uses the default voice.</summary>
     public string? Alias { get; init; }
+
+    internal Guid? ImportId { get; init; }
 
     /// <summary>Render the audio (and save it) without playing it; skips the queue.</summary>
     public bool Silent { get; init; }
@@ -18,9 +22,18 @@ public sealed record SpeakOptions
     public string UserName { get; init; } = "";
     public string MessageId { get; init; } = "";
 
+    /// <summary>
+    /// The text is an action's (or script's) own words, like "Bob loses this round". A ban, a timeout or a deleted
+    /// message leaves it alone, because it is not what the viewer wrote.
+    /// </summary>
+    public bool OwnWords { get; init; }
+
     /// <summary>Rate/pitch overrides (-10..10) replacing the alias values.</summary>
     public int? Rate { get; init; }
     public int? Pitch { get; init; }
+
+    /// <summary>Volume override (0..100) replacing the alias value.</summary>
+    public int? Volume { get; init; }
 
     /// <summary>Speaking style replacing the alias's, for voices that have styles (Azure, VoxCPM2).</summary>
     public string Style { get; init; } = "";
@@ -36,6 +49,32 @@ public sealed record SpeakOptions
 
     /// <summary>"chat", "event", "action", "script", "api"...; published with the speech events.</summary>
     public string Source { get; init; } = "api";
+
+    /// <summary>
+    /// These options with the viewer an action runs for, so "Stop user's speech" and moderation find the text. The text of
+    /// an action that reports a ban, timeout or deletion stays without a viewer: it must not be stopped by that same event.
+    /// </summary>
+    internal SpeakOptions For(IReadOnlyDictionary<string, object?> args, string text)
+    {
+        string Get(string key) => VariableResolver.Format(args.GetValueOrDefault(key)).Trim();
+        var eventType = Get("eventType");
+        if (ModerationEvents.Any(m => eventType.EndsWith(m, StringComparison.OrdinalIgnoreCase))) return this;
+        var user = Get("user") is { Length: > 0 } name ? name : Get("userName");
+        var quotes = ViewerTextArgs.Select(Get).Any(t => t.Length > 0 && text.Contains(t, StringComparison.OrdinalIgnoreCase));
+        return this with
+        {
+            Platform = Get("platform"),
+            UserId = Get("userId"),
+            UserName = user,
+            MessageId = !quotes ? "" : Get("messageId") is { Length: > 0 } id ? id : Get("msgId"),
+            OwnWords = !quotes,
+        };
+    }
+
+    private static readonly string[] ModerationEvents = ["userBanned", "userTimedOut", "messageDeleted"];
+
+    /// <summary>Arguments holding what the viewer wrote: a command's or reward's text, or the chat or tip message.</summary>
+    private static readonly string[] ViewerTextArgs = ["rawInput", "message"];
 }
 
 /// <summary>What happened to one spoken text.</summary>

@@ -39,6 +39,9 @@ public enum DispatchOutcome
 
     /// <summary>Another trigger of the same action already started it for this event.</summary>
     AlreadyStarted,
+
+    /// <summary>The action, or one it runs, waits for approval (<see cref="ActionReadiness"/>).</summary>
+    Locked,
 }
 
 /// <summary>
@@ -114,7 +117,7 @@ internal sealed class TriggerEvaluator(Registry registry, StreamLiveState live, 
     /// made and written down.
     /// </summary>
     public DispatchOutcome Evaluate(ActionDefinition action, TriggerDefinition trigger, ITriggerType type, BotEvent e, bool commit,
-        List<TriggerCheck>? report, out TriggerMatch? match, out string? detail, ExplainLimit? limit = null)
+        List<TriggerCheck>? report, out TriggerMatch? match, out string? detail, ExplainLimit? limit = null, ActionBlock? block = null)
     {
         match = null;
         detail = null;
@@ -123,6 +126,14 @@ internal sealed class TriggerEvaluator(Registry registry, StreamLiveState live, 
         if (!action.Enabled) failed = DispatchOutcome.ActionOff;
         if (report is null && failed is not null) return failed.Value;
         report?.Add(new(TriggerCheckKind.Action, action.Enabled, action.Enabled ? "The action is on." : "The action is turned off."));
+
+        if (block is not null)
+        {
+            if (failed is null) detail = block.Message;
+            failed ??= DispatchOutcome.Locked;
+            if (report is null) return failed.Value;
+            report.Add(new(TriggerCheckKind.Action, false, block.Message));
+        }
 
         if (!trigger.Enabled) failed ??= DispatchOutcome.TriggerOff;
         if (report is null && failed is not null) return failed.Value;
@@ -142,6 +153,7 @@ internal sealed class TriggerEvaluator(Registry registry, StreamLiveState live, 
         try
         {
             matched = Ask(type, e, trigger, settings, args, commit, out heldBack);
+            if (matched && trigger.Imported is { } imported) matched = Transfer.Profile.Import.ImportedEvents.Matches(imported, trigger.Settings, args);
         }
         catch (Exception ex)
         {
@@ -154,7 +166,7 @@ internal sealed class TriggerEvaluator(Registry registry, StreamLiveState live, 
         {
             report?.Add(new(TriggerCheckKind.Filter, true, trigger.Settings.Count == 0 ? "It has no settings to match." : "Its settings match this event."));
             if (failed is not null) return failed.Value;
-            match = new TriggerMatch(action, trigger, type, args, RangeTriggers.Width(type, settings));
+            match = new TriggerMatch(action, trigger, type, args, trigger.Imported is null ? RangeTriggers.Width(type, settings) : null);
             return DispatchOutcome.Ran;
         }
         if (heldBack is not null)
@@ -190,9 +202,16 @@ internal sealed class TriggerEvaluator(Registry registry, StreamLiveState live, 
         if (matches.Count == 0) yield break;
         var narrowest = RangeTriggers.Narrowest(matches);
         var started = new HashSet<Guid>();
+        var winners = matches.Where(m => m.Trigger.Imported?.SmallestRange == true).GroupBy(m => m.Trigger.Type)
+            .ToDictionary(g => g.Key, g => g.MinBy(m => Transfer.Profile.Import.ImportedEvents.Width(m.Trigger)));
+        var known = matches.Any(Transfer.Profile.Import.ImportedEvents.ById);
+        var personal = matches.Any(m => Transfer.Profile.Import.ImportedEvents.IsWelcome(m, personal: true));
         foreach (var m in matches)
         {
-            yield return !RangeTriggers.IsMostSpecific(m, narrowest) ? (m, DispatchOutcome.LessSpecific)
+            yield return known && Transfer.Profile.Import.ImportedEvents.OnlyByTitle(m) ? (m, DispatchOutcome.LessSpecific)
+                : personal && Transfer.Profile.Import.ImportedEvents.IsWelcome(m, personal: false) ? (m, DispatchOutcome.LessSpecific)
+                : m.Trigger.Imported?.SmallestRange == true && winners[m.Trigger.Type] != m ? (m, DispatchOutcome.LessSpecific)
+                : !RangeTriggers.IsMostSpecific(m, narrowest) ? (m, DispatchOutcome.LessSpecific)
                 : started.Add(m.Action.Id) ? (m, DispatchOutcome.Ran)
                 : (m, DispatchOutcome.AlreadyStarted);
         }
@@ -232,6 +251,7 @@ internal sealed class TriggerEvaluator(Registry registry, StreamLiveState live, 
         DispatchOutcome.Failed => "Checking the trigger failed.",
         DispatchOutcome.LessSpecific => "A trigger of the same type with a narrower range took this event.",
         DispatchOutcome.AlreadyStarted => "Another trigger already started this action for this event.",
+        DispatchOutcome.Locked => "The action is locked until you approve it.",
         _ => outcome.ToString(),
     };
 }

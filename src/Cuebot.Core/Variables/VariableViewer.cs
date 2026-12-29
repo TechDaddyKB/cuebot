@@ -23,6 +23,7 @@ public sealed class VariableViewer : IDisposable
         _users = users;
         _globals.VariableChanged += OnGlobal;
         _users.Changed += OnUser;
+        _users.BulkChanged += OnBulk;
     }
 
     public event Action<VariableViewerChange>? Changed;
@@ -40,9 +41,30 @@ public sealed class VariableViewer : IDisposable
     public void SetGlobal(string name, string value, bool persisted, bool autoType = true) =>
         _globals.SetValue(name.Trim(), autoType ? VariableValues.AutoType(value) : value, persisted);
 
-    public bool DeleteGlobal(string name) => _globals.Remove(name);
+    /// <summary>Deletes a global, and its counter extras with it.</summary>
+    public bool DeleteGlobal(string name)
+    {
+        if (!_globals.Remove(name)) return false;
+        _globals.SetCounterOptions(name, new CounterOptions());
+        return true;
+    }
 
-    public int DeleteAllGlobals(bool persisted) => _globals.Clear(persisted);
+    public int DeleteAllGlobals(bool persisted)
+    {
+        var names = _globals.Snapshot(persisted).Select(v => v.Name).ToArray();
+        var count = _globals.Clear(persisted);
+        foreach (var name in names) _globals.SetCounterOptions(name, new CounterOptions());
+        return count;
+    }
+
+    public CounterOptions CounterOptions(string name) => _globals.GetCounterOptions(name);
+
+    public bool CounterFileNeedsApproval(string name) => _globals.CounterFileNeedsApproval(name.Trim());
+
+    /// <summary>Why this path cannot be a counter's text file; null when it can.</summary>
+    public string? TextFileProblem(string path, string name) => _globals.TextFileProblem(path, name);
+
+    public void SetCounterOptions(string name, CounterOptions options) => _globals.SetCounterOptions(name, options);
 
     public void SetUserVariable(string platform, string userId, string? userName, string name, string value, bool persisted, bool autoType = true) =>
         _users.Set(platform, userId, userName, name.Trim(), autoType ? VariableValues.AutoType(value) : value, persisted);
@@ -60,9 +82,13 @@ public sealed class VariableViewer : IDisposable
     private void OnUser(UserVariableChange c) =>
         Changed?.Invoke(new VariableViewerChange(VariableScope.User, c.Kind, c.Name, c.Platform, c.UserId));
 
+    private void OnBulk() =>
+        Changed?.Invoke(new VariableViewerChange(VariableScope.User, VariableChangeKind.Updated, "", null, null));
+
     public void Dispose()
     {
         _globals.VariableChanged -= OnGlobal;
         _users.Changed -= OnUser;
+        _users.BulkChanged -= OnBulk;
     }
 }

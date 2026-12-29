@@ -19,6 +19,41 @@ public sealed class TransferService(ProfileService profile, CommandStore command
     public const string MappingFileName = "streamerbot-mapping.json";
 
     private readonly SemaphoreSlim _applying = new(1, 1);
+    private readonly ImportWaiting _waiting = new(paths, log);
+
+    /// <summary>What earlier imports brought in that is still switched off, also after a restart. Ones that are on or gone by now are forgotten.</summary>
+    public IReadOnlyList<ImportedOffItem> Waiting()
+    {
+        var all = _waiting.Items(ActiveProfile?.Invoke().Id);
+        if (all.Count == 0) return all;
+        var now = profile.Snapshot;
+        var off = now.Actions.Where(a => !a.Enabled).Select(a => a.Id).Concat(now.Timers.Where(t => !t.Enabled).Select(t => t.Id))
+            .Concat((now.TimerGroups ?? []).Where(g => !g.Enabled).Select(g => g.Id)).Concat(commands.Snapshot.Where(c => !c.Enabled).Select(c => c.Id)).ToHashSet();
+        _waiting.Remove(all.Where(i => !off.Contains(i.Id)).Select(i => i.Id));
+        return [.. all.Where(i => off.Contains(i.Id))];
+    }
+
+    /// <summary>The user wants these to stay off, so they are not offered again.</summary>
+    public void LeaveOff(IEnumerable<ImportedOffItem> items) => _waiting.Remove(items.Select(i => i.Id));
+
+    /// <summary>What an import left for the user, like signing in; kept until they say it is done.</summary>
+    public IReadOnlyList<string> ToDo => _waiting.ToDo;
+    internal void KeepToDo(IEnumerable<string> tasks) => _waiting.SetToDo(tasks);
+    public void ToDoDone(string task) => _waiting.SetToDo(_waiting.ToDo.Where(t => t != task));
+
+    /// <summary>The actions a command or timer starts, by its id: without one of them switched on it does nothing.</summary>
+    public ILookup<Guid, Guid> StartedBy(IReadOnlyCollection<ImportedOffItem> items)
+    {
+        var starters = items.Where(i => i.Kind is TransferKind.Command or TransferKind.Timer).ToList();
+        return (from action in profile.Snapshot.Actions
+                from trigger in action.Triggers
+                where trigger.Enabled && TransferReferences.TriggerRefs.ContainsKey(trigger.Type)
+                let reference = TransferReferences.TriggerRefs[trigger.Type]
+                let value = trigger.Settings.GetValueOrDefault(reference.Key)?.Trim() ?? ""
+                from starter in starters
+                where starter.Kind == reference.Kind && (Guid.TryParse(value, out var id) ? id == starter.Id : value.Equals(starter.Name, StringComparison.OrdinalIgnoreCase))
+                select (starter.Id, Action: action.Id)).Distinct().ToLookup(s => s.Id, s => s.Action);
+    }
 
     public TransferBundle Export(ExportSelection selection) =>
         BundleExporter.Create(profile.Snapshot, commands.Snapshot, globals.Snapshot(), selection);
@@ -31,7 +66,9 @@ public sealed class TransferService(ProfileService profile, CommandStore command
     /// <summary>Decodes a pasted string or file content and builds the preview. Throws <see cref="TransferFormatException"/>.</summary>
     public ImportPlan Preview(string text)
     {
+        if (Profile.SourceProfileText.IsBackup(text)) throw Profile.SourceProfileText.NotHere();
         var payload = TransferCodec.Decode(text);
+        if (payload.Kind == PayloadKind.StreamerBot && Profile.SourceProfileText.IsSettings(payload.Json)) throw Profile.SourceProfileText.NotHere();
         TransferBundle bundle;
         ImportReport report;
         if (payload.Kind == PayloadKind.Cuebot)
@@ -43,7 +80,22 @@ public sealed class TransferService(ProfileService profile, CommandStore command
         {
             (bundle, report) = new StreamerBotImporter(MappingTable()).Convert(payload.Json);
         }
-        var plan = BundleImporter.Preview(bundle, CurrentTarget(), payload.Kind, report);
+        return Preview(bundle, payload.Kind, report);
+    }
+
+    /// <summary>The same for the JSON of a Streamer.bot folder.</summary>
+    internal ImportPlan PreviewStreamerBot(string json)
+    {
+        var (bundle, report) = new StreamerBotImporter(MappingTable()).Convert(json);
+        return Preview(bundle, PayloadKind.StreamerBot, report);
+    }
+
+    /// <summary>A plan without items, for an import that only has other data.</summary>
+    internal ImportPlan Empty() => Preview(new TransferBundle(), PayloadKind.StreamerBot, new ImportReport());
+
+    private ImportPlan Preview(TransferBundle bundle, PayloadKind kind, ImportReport report)
+    {
+        var plan = BundleImporter.Preview(bundle, CurrentTarget(), kind, report);
         if (registry?.Invoke() is { } known) FlagUnknownTypes(plan, known);
         plan.ProfileId = ActiveProfile?.Invoke().Id;
         return plan;
@@ -109,11 +161,11 @@ public sealed class TransferService(ProfileService profile, CommandStore command
         {
             ThrowIfOtherProfile(plan.ProfileId);
             var replaces = plan.Items.Any(i => i.Include && i.HasConflict && i.Mode == ImportMode.Overwrite);
-            var backup = replaces && options?.ContinueWithoutBackup != true ? await BackUpAsync().ConfigureAwait(false) : null;
+            var backup = (replaces || options?.Backup is not null) && options?.ContinueWithoutBackup != true ? await BackUpAsync(options?.Backup ?? BackupBeforeReplace).ConfigureAwait(false) : null;
             var changes = BundleImporter.Resolve(plan, CurrentTarget());   // after the backup, which can take a while
             changes.Backup = backup;
             ThrowIfOtherProfile(plan.ProfileId);   // the backup can take a while
-            await WriteAsync(changes).ConfigureAwait(false);
+            await WriteAsync(changes, options?.Also).ConfigureAwait(false);
             ReportUnresolved(changes, plan.ProfileId);
             log?.Info("Import", $"Imported '{plan.Bundle.Header.Name}': {changes.Summary}");
             return changes;
@@ -129,6 +181,7 @@ public sealed class TransferService(ProfileService profile, CommandStore command
     {
         var ids = changes.Actions.Select(a => a.Id).ToHashSet();
         foreach (var item in changes.SwitchedOff) (item.ImportedActions, item.ProfileId) = (ids, profileId);
+        _waiting.Add(changes.SwitchedOff);
         try
         {
             changes.Unresolved = Check(ids);
@@ -151,7 +204,7 @@ public sealed class TransferService(ProfileService profile, CommandStore command
         foreach (var item in items) ThrowIfOtherProfile(item.ProfileId);
         if (!evenUnresolved && Recheck(items) is { Count: > 0 } unresolved) throw new ImportUnresolvedException(unresolved);
         var count = 0;
-        var ids = items.Where(i => i.Kind is TransferKind.Action or TransferKind.Timer).Select(i => (i.Kind, i.Id)).ToHashSet();
+        var ids = items.Where(i => i.Kind is TransferKind.Action or TransferKind.Timer or TransferKind.TimerGroup).Select(i => (i.Kind, i.Id)).ToHashSet();
         if (ids.Count > 0)
         {
             await profile.EditAsync(p =>
@@ -166,6 +219,11 @@ public sealed class TransferService(ProfileService profile, CommandStore command
                     timer.Enabled = true;
                     count++;
                 }
+                foreach (var group in (p.TimerGroups ?? []).Where(g => !g.Enabled && ids.Contains((TransferKind.TimerGroup, g.Id))))
+                {
+                    group.Enabled = true;
+                    count++;
+                }
             }).ConfigureAwait(false);
         }
         foreach (var item in items.Where(i => i.Kind == TransferKind.Command))
@@ -174,9 +232,9 @@ public sealed class TransferService(ProfileService profile, CommandStore command
         return count;
     }
 
-    private async Task<string?> BackUpAsync()
+    private async Task<string?> BackUpAsync(Func<string?>? make)
     {
-        if (BackupBeforeReplace is not { } backup) return null;
+        if (make is not { } backup) return null;
         try
         {
             return await Task.Run(() =>
@@ -197,7 +255,7 @@ public sealed class TransferService(ProfileService profile, CommandStore command
     /// Commands, then globals, then the profile (whose actions use them), each saved to disk before the next. When one
     /// fails, that one and the earlier ones are put back.
     /// </summary>
-    private async Task WriteAsync(ImportChanges changes)
+    private async Task WriteAsync(ImportChanges changes, Func<ImportChanges, Task>? also)
     {
         var undo = new Stack<(string Store, Func<Task<Exception?>> Undo)>();
         var store = "";
@@ -223,7 +281,7 @@ public sealed class TransferService(ProfileService profile, CommandStore command
             }
 
             store = "actions, queues and timers";
-            if (changes.Queues.Count + changes.Timers.Count + changes.Actions.Count > 0)
+            if (changes.Queues.Count + changes.Timers.Count + changes.TimerGroups.Count + changes.ChatGames.Count + changes.Actions.Count > 0)
             {
                 List<Action<BotProfile>> putBack = [];
                 undo.Push((store, () => PutBackProfile(putBack)));
@@ -231,14 +289,31 @@ public sealed class TransferService(ProfileService profile, CommandStore command
                 {
                     putBack.Add(Upsert(p, x => x.Queues, changes.Queues, q => q.Id));
                     putBack.Add(Upsert(p, x => x.Timers, changes.Timers, t => t.Id));
+                    if (changes.TimerGroups.Count > 0)
+                    {
+                        var wasMissing = p.TimerGroups is null;
+                        var undoGroups = Upsert(p, x => x.TimerGroups ??= [], changes.TimerGroups, g => g.Id);
+                        putBack.Add(wasMissing ? x => x.TimerGroups = null : undoGroups);
+                    }
+                    if (changes.ChatGames.Count > 0)
+                    {
+                        var wasMissing = p.ChatGames is null;
+                        var undoGames = Upsert(p, x => x.ChatGames ??= [], changes.ChatGames, g => g.Id);
+                        putBack.Add(wasMissing ? x => x.ChatGames = null : undoGames);
+                    }
+                    KeepReviews(p, changes.Actions);
                     putBack.Add(Upsert(p, x => x.Actions, changes.Actions, a => a.Id));
                 }).ConfigureAwait(false);
                 ThrowIfUnsaved(profile.TrySave());
             }
+
+            store = "viewers, counters and settings";
+            if (also is not null) await also(changes).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
             var kept = new List<string>();
+            if (ex is StreamerBot.Folder.ImportPartsNotPutBackException) kept.Add(store);
             var saving = "";
             while (undo.TryPop(out var step))
             {
@@ -367,6 +442,13 @@ public sealed class TransferService(ProfileService profile, CommandStore command
                 if (!plan.Report.Warnings.Contains(message)) plan.Report.Warnings.Add(message);
             }
         }
+    }
+
+    /// <summary>Replacing a reviewed action from a file does not lift its review: what came in has to be approved.</summary>
+    private static void KeepReviews(BotProfile profile, IEnumerable<ActionDefinition> incoming)
+    {
+        foreach (var action in incoming.Where(a => a.Review is null))
+            action.Review = ActionReview.Unapproved(profile.Actions.FirstOrDefault(a => a.Id == action.Id)?.Review);
     }
 
     /// <summary>Adds or replaces the items and returns what undoes it (the replaced objects themselves go back).</summary>

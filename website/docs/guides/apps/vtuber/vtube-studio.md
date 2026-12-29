@@ -71,6 +71,11 @@ steps; **Load item** has **Unload after (seconds)** instead.
 If the same thing is changed again before the time is up, the timer starts over, and it still goes back to how it was
 before the first change. A change without a timer cancels the pending undo.
 
+**Visual effects** go back to your own settings too, also the ones you set by hand in VTube Studio. **Turn visual
+effects on or off** never touches the settings. Two cases cannot go back fully, and then Cuebot's log says so: when
+VTube Studio does not tell Cuebot the settings (only on or off goes back), and when restricted effects were in use but
+are not allowed in VTube Studio (only the other effects go back).
+
 ## Ideas
 
 - **Hat for a channel point reward:** **Load item** with your hat, **Pin to the model** on **The middle of an ArtMesh**
@@ -107,6 +112,12 @@ VTube Studio has 22 triggers and 42 steps in Cuebot. The ones not named above in
   between model layers**, **Item look and animation**, **Pick ArtMeshes in VTube Studio**, **Move model parts
   (advanced)**, and "Get" steps that read things into variables (current model, hotkeys, expressions, items,
   statistics, tracking status, scene lighting color, physics).
+
+Two things to know about the item triggers:
+
+- A picture of your own (a file or web address) gets a made-up name in VTube Studio, like `api_temp_item_….png`. So a
+  trigger that only reacts to `star.png` does not run for your own `star.png` file. Leave **Item files** empty instead.
+- **Item added** always says position 0, 0, also when the picture is placed somewhere else.
 
 Every trigger's variables and every step's settings: [VTube Studio triggers](../../../reference/triggers/vtube-studio.md),
 [VTube Studio sub-actions](../../../reference/sub-actions/vtube-studio.md). From a script:

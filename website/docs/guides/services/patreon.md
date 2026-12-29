@@ -42,8 +42,8 @@ You need a Patreon creator account with a campaign.
    old `pledges:*` events: Patreon retired API v1 on 2026-10-07 (creators with an extension keep them until
    2027-01-20), and Cuebot ignores them.
 4. Copy the webhook's **secret**.
-5. Patreon lets you send test messages from the same webhook page. Patreon's docs do not name the button, so look for a
-   test or "send test" control next to each event. Post publishing (`posts:publish`) cannot be test-sent.
+5. To check it, click **Send test** next to an event on the same page. Cuebot sees that it is a test: `%isTest%` is True
+   and your totals stay as they are.
 
 Patreon's docs: [Webhooks](https://docs.patreon.com/#webhooks). Patreon signs each message with your secret
 (`X-Patreon-Signature`), and Cuebot checks it.
@@ -220,8 +220,8 @@ Look at the **Last delivery** line on the Patreon card, or **Recent deliveries**
 
 ## What is not checked yet
 
-No real Patreon message has reached Cuebot yet; everything was built from Patreon's documentation and example
-messages. These need a real campaign to confirm:
+Patreon's own test button was tried for real, and every kind of its test messages reached Cuebot. No message about a
+real member has come in yet. These need a real campaign to confirm:
 
 - whether webhook messages name the campaign's currency;
 - whether a free trial also sends a "pledge created";

@@ -9,7 +9,7 @@ Swaps your model for another one from nizima LIVE's model list, for example a di
 
 | Setting | What to put in |
 | --- | --- |
-| **Change to** | The model to change to, as in nizima LIVE's model list. |
+| **Change to** | The model to change to, as in nizima LIVE's model list. It must be downloaded there. |
 | **Instead of** | Which model on screen to swap. Leave empty for the selected one. |
 
 <small>Type id: `nizima.changeModel`</small>
@@ -20,13 +20,13 @@ Takes an item off the screen again. Every item with that name goes.
 
 | Setting | What to put in |
 | --- | --- |
-| **Item** | The item's name. |
+| **Item** | The item's name. With or without the ending of its file, like .png. |
 
 **Variables it adds**
 
 | Variable | What it holds |
 | --- | --- |
-| `%nizima.removed%` | How many items were taken off |
+| `%nizima.removed%` | How many items were taken off (0 when none with that name was on screen) |
 
 <small>Type id: `nizima.removeItem`</small>
 
@@ -36,7 +36,7 @@ Turns one of your nizima LIVE effects on or off, like sparkles or a colour filte
 
 | Setting | What to put in |
 | --- | --- |
-| **Effect** | The effect's name, as in nizima LIVE's effect list. |
+| **Effect** | The effect's name. nizima LIVE has the same effects for the background, the model and everything together: pick the right one from the list. |
 | **State** | On, Off, or Toggle (the opposite of now). Options: On, Off, Toggle. Starts as: `Toggle`. |
 
 **Variables it adds**
@@ -100,7 +100,7 @@ Presses one of the hotkeys you set up for your model in nizima LIVE, so anything
 | Setting | What to put in |
 | --- | --- |
 | **Model** | Which model on screen. Leave empty for the selected one. |
-| **Hotkey** | The hotkey written the way nizima LIVE shows it, for example F1 or Ctrl+A. |
+| **Hotkey** | The hotkey written the way nizima LIVE shows it, for example F1 or Ctrl+A. nizima LIVE does not say so when the model has no such hotkey: then nothing happens. |
 
 <small>Type id: `nizima.hotkey`</small>
 

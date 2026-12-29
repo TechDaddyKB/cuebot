@@ -159,7 +159,7 @@ public sealed partial class VnyanCardViewModel(VnyanService vnyan) : StreamAppCa
         set { S.WebSocketPort = (int)(value ?? 8000); vnyan.SaveSettings(); OnPropertyChanged(); }
     }
 
-    /// <summary>VNyan's OSC receiver port; empty until set (VNyan's docs give no default).</summary>
+    /// <summary>VNyan's OSC receiver port; empty when not set (settings from before Cuebot knew the default).</summary>
     public decimal? OscPort
     {
         get => S.OscPort > 0 ? S.OscPort : null;
@@ -199,16 +199,13 @@ public sealed partial class VnyanCardViewModel(VnyanService vnyan) : StreamAppCa
     /// <summary>The address to type into VNyan's "Websocket Message" node.</summary>
     public string ListenAddress => $"ws://127.0.0.1:{(S.ListenPort is > 0 and < 65536 ? S.ListenPort : 8070)}/";
 
-    /// <summary>Action names used in "Send to VNyan" steps, and a warning about names that differ only in capital letters.</summary>
+    /// <summary>Action names used in "Send to VNyan" steps.</summary>
     public string UsedNames
     {
         get
         {
             var names = vnyan.UsedActionNames().ToList();
-            if (names.Count == 0) return "";
-            var text = $"Names used in your actions: {string.Join(", ", names)}.";
-            var clashes = VnyanService.CaseClashes(names);
-            return clashes.Count == 0 ? text : $"{text} Check {string.Join("; ", clashes)}: VNyan treats different capital letters as different nodes.";
+            return names.Count == 0 ? "" : $"Names used in your actions: {string.Join(", ", names)}.";
         }
     }
 
@@ -223,7 +220,7 @@ public sealed partial class VnyanCardViewModel(VnyanService vnyan) : StreamAppCa
     private Task SendTest() => RunAsync(async () =>
     {
         await vnyan.SendAsync(TestAction, new Dictionary<string, string> { ["user"] = "Cuebot" });
-        return $"VNyan got '{TestAction.Trim()}'. If nothing happened, check the API Message node's name (capital letters matter).";
+        return $"VNyan got '{TestAction.Trim()}'. If nothing happened, check the API Message node's name.";
     });
 
     [RelayCommand]
@@ -273,7 +270,7 @@ public sealed partial class VrchatCardViewModel : StreamAppCardViewModel
     public string Heard => !_vrchat.IsConnected
         ? ""
         : _vrchat.AvatarId.Length == 0 && _vrchat.Parameters.Count == 0
-            ? "Nothing heard from VRChat yet (it sends when you change avatar or a parameter changes)."
+            ? $"Nothing heard from VRChat yet (it sends when you change avatar or a parameter changes). {_vrchat.OtherPcHint}".TrimEnd()
             : $"Avatar {(_vrchat.AvatarId.Length > 0 ? _vrchat.AvatarId : "not reported yet")} · {_vrchat.Parameters.Count} parameters heard";
 
     [ObservableProperty] private string _chatText = "Hello from Cuebot!";
@@ -348,7 +345,7 @@ public sealed partial class WarudoCardViewModel : StreamAppCardViewModel
     private Task TestWebSocket() => RunAsync(async () =>
     {
         await _warudo.SendWebSocketMessageAsync("Hello from Cuebot");
-        return $"Sent \"Hello from Cuebot\" to Warudo's WebSocket port {_warudo.WebSocketPort} (On WebSocket Message Received nodes).";
+        return $"Sent \"Hello from Cuebot\" to Warudo's WebSocket port {_warudo.WebSocketPort} (On WebSocket Raw Message nodes).";
     });
 
     private void RefreshData()

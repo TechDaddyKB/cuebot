@@ -36,6 +36,18 @@ public sealed class SingleInstanceTests : IDisposable
     }
 
     [Fact]
+    public async Task Shutdown_request_waits_for_an_instance_that_is_still_starting()
+    {
+        using var first = SingleInstance.TryAcquire(_root);
+        Assert.NotNull(first);
+        var asked = SingleInstance.ShutdownExistingAsync(_root, TimeSpan.FromSeconds(10));
+        await Task.Delay(500, TestContext.Current.CancellationToken);
+        Assert.False(asked.IsCompleted);
+        first.ShutdownRequested += () => { };
+        Assert.True(await asked);
+    }
+
+    [Fact]
     public async Task Folder_can_be_claimed_again_after_the_first_instance_exits()
     {
         var first = SingleInstance.TryAcquire(_root);

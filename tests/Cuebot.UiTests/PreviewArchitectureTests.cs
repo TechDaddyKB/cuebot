@@ -38,13 +38,14 @@ public sealed class PreviewArchitectureTests : IAsyncLifetime
         "Cuebot.Core.Actions.ActionDefinition", "Cuebot.Core.Actions.SubActionDefinition", "Cuebot.Core.Actions.Conditions",
         "Cuebot.Core.Actions.VariableResolver",
         "Cuebot.Core.BuiltIn.IfSubAction", "Cuebot.Core.BuiltIn.SwitchSubAction", "Cuebot.Core.BuiltIn.ParallelSubAction",
-        "Cuebot.Core.BuiltIn.PickColorSubAction",
+        "Cuebot.Core.BuiltIn.PickColorSubAction", "Cuebot.Core.BuiltIn.SendSignalSubAction",
         "Cuebot.Core.Variables.BuiltInVariables", "Cuebot.Core.Variables.FunctionNode", "Cuebot.Core.Variables.LiteralNode",
         "Cuebot.Core.Variables.TemplateNode", "Cuebot.Core.Variables.VariableNode", "Cuebot.Core.Variables.MathConstants",
         "Cuebot.Core.Variables.MathEvaluator", "Cuebot.Core.Variables.MathException", "Cuebot.Core.Variables.MathSpecialFunctions",
         "Cuebot.Core.Variables.TextFunction", "Cuebot.Core.Variables.TextFunctionException", "Cuebot.Core.Variables.TextFunctions",
         "Cuebot.Core.Variables.TextTemplate", "Cuebot.Core.Variables.ValueFormatter", "Cuebot.Core.Variables.VariableNames",
         "Cuebot.Core.Variables.VariableValues",
+        "Cuebot.Core.Transfer.Profile.Import.SourceTextPieces", "Cuebot.Core.Transfer.Profile.Import.SourceTextPiece",
     ];
 
     /// <summary>The framework types a preview may use: values, collections, text, search patterns, a stopwatch.</summary>
@@ -62,7 +63,7 @@ public sealed class PreviewArchitectureTests : IAsyncLifetime
 
     /// <summary>Single members of types that could do more.</summary>
     private static readonly HashSet<string> PlainMembers =
-        ["System.Type.GetTypeFromHandle", "System.Type.op_Equality", "System.AppContext.TryGetSwitch", "System.AppContext.GetData", "System.Uri.EscapeDataString"];
+        ["System.Environment.get_CurrentManagedThreadId", "System.Type.GetTypeFromHandle", "System.Type.op_Equality", "System.AppContext.TryGetSwitch", "System.AppContext.GetData", "System.Uri.EscapeDataString"];
 
     private static string Name(Type type)
     {
@@ -155,7 +156,7 @@ public sealed class PreviewArchitectureTests : IAsyncLifetime
                 Assert.True(real.TryGetValue(s.Key, out var d), $"{id} has no setting '{s.Key}'");
                 Assert.True(d.DefaultValue == s.Default, $"{id}.{s.Key} starts with '{d.DefaultValue}', its preview with '{s.Default}'");
                 Assert.True(s.OpenList ? d.Kind == ParameterKind.Choice : d.Choices.SequenceEqual(s.Choices), $"{id}.{s.Key} offers {string.Join("/", d.Choices)}");
-                Assert.True(d.ResolveVariables && d.Kind != ParameterKind.Code, $"{id}.{s.Key} is not filled in by the engine");
+                Assert.True(d.ResolveVariables != s.Raw && d.Kind != ParameterKind.Code, $"{id}.{s.Key} is not filled in by the engine");
             }
             Assert.True(real.Count == StepPreviews.Settings(id).Count, $"{id}: its preview misses a setting");
         }
@@ -175,7 +176,7 @@ public sealed class PreviewArchitectureTests : IAsyncLifetime
             Assert.DoesNotContain(id, StepPreviews.TypeIds);
         }
         // The same for planned effects, except those that declare what they fill.
-        string[] fills = ["chat.send", "kick.sendMessage", "kick.replyToMessage", "obs.randomSceneSource", "obs.randomGroupSource", "obs.setSourceOrder",
+        string[] fills = ["wheel.spin", "wheel.get", "wheel.cancelPending", "wheel.resetOdds", "overlays.layer", "overlays.showOnce", "chatGame.cancel", "chatGame.close", "chatGame.status", "viewerQueue.clear", "viewerQueue.open", "chat.send", "twitch.sendMessage", "kick.sendMessage", "kick.replyToMessage", "obs.randomSceneSource", "obs.randomGroupSource", "obs.setSourceOrder",
             "obs.addSceneItem", "obs.duplicateSceneItem", "obs.setRandomFilterState"];
         foreach (var id in StepPreviews.EffectTypeIds.Except(fills))
             Assert.True(inert.Contains(id), $"{id} is previewed as if it changed no variable, but {WhyNotInert(registry.GetSubAction(id)!)}");
@@ -189,7 +190,8 @@ public sealed class PreviewArchitectureTests : IAsyncLifetime
         Assert.NotNull(WhyNotInert(registry.GetSubAction("obs.getCurrentScene")!));
     }
 
-    private static readonly HashSet<string> RunMembers = ["get_Action", "get_Log", "get_Depth", "get_RunId"];
+    /// <summary>What a step may use of its run: these only read, or write to the log and the run history (NoteStep).</summary>
+    private static readonly HashSet<string> RunMembers = ["get_Action", "get_Log", "get_Depth", "get_RunId", "NoteStep"];
     private static readonly Type[] CanChangeVariables = [typeof(GlobalVariables), typeof(ActionEngine), typeof(EventBus), typeof(ActionRunContext), typeof(IServiceProvider)];
 
     private static string? WhyNotInert(ISubActionHandler handler)

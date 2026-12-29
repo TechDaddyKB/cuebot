@@ -138,7 +138,7 @@ internal static class EventSubSubscriptions
         // Version 2: only public blocked terms, and the reason (automod, blocked_term or blocked_link).
         WithModerator("automod.message.hold", "2", TwitchScopes.ManageAutomod),
         WithModerator("automod.message.update", "2", TwitchScopes.ManageAutomod),
-        WithModerator("automod.settings.update", "1", TwitchScopes.ManageAutomodSettings),
+        WithModerator("automod.settings.update", "1", TwitchScopes.ReadAutomodSettings),   // the manage scope is not accepted
         WithModerator("automod.terms.update", "1", TwitchScopes.ManageAutomod),
         // Only its shared_chat_* actions are used (bans, timeouts and deletions in the other shared chat channels).
         new("channel.moderate", "2", [TwitchScopes.ReadModerators],

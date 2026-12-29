@@ -3,13 +3,35 @@
 
 ![Adding a trigger: on the Actions page, click + Trigger and search for it](../../assets/screens/actions-trigger-picker.png)
 
+## Became a regular
+
+Runs when a viewer has watched long enough to be a regular. Set the hours on the Users & Groups page, under Watch time. Runs again only if they drop below the hours and reach them once more.
+
+| Setting | What to put in |
+| --- | --- |
+| **Platform** | Only react to viewers on this site. All means every site you are connected to. Options: All, Twitch, Rumble, YouTube, Kick, Streamlabs, StreamElements, TipeeeStream, DonorDrive, TreatStream, Pally.gg, StreamLoots, Crowd Control, Ko-fi, Patreon, Shopify, Fourthwall, Throne, Buy Me a Coffee. Starts as: `All`. |
+
+**Variables you get**
+
+| Variable | What it holds |
+| --- | --- |
+| `%user%` | The viewer who became a regular |
+| `%platform%` | The site they were watching on |
+| `%regularHours%` | The hours you set for a regular |
+| `%watchTime%` | Their time in words, like "12 hours 5 minutes" |
+| `%watchHours%` | Their whole hours, like 12 |
+| `%watchMinutes%` | All their time in minutes, like 725 |
+
+<small>Type id: `users.becameRegular`</small>
+
 ## First words
 
 Runs when a viewer writes in chat for the first time of the stream. Great for a welcome message. It starts over each time you go live, or when you reset it.
 
 | Setting | What to put in |
 | --- | --- |
-| **Platform** | Only react to chat on this site. All means every site you are connected to. Options: All, Twitch, Rumble, YouTube, Kick, Streamlabs, StreamElements, TipeeeStream, DonorDrive, TreatStream, Pally.gg, StreamLoots, Crowd Control, Ko-fi, Patreon, Shopify, Fourthwall, Throne. Starts as: `All`. |
+| **Platform** | Only react to chat on this site. All means every site you are connected to. Options: All, Twitch, Rumble, YouTube, Kick, Streamlabs, StreamElements, TipeeeStream, DonorDrive, TreatStream, Pally.gg, StreamLoots, Crowd Control, Ko-fi, Patreon, Shopify, Fourthwall, Throne, Buy Me a Coffee. Starts as: `All`. |
+| **Imported welcome ID** | Leave blank for everyone. A personal welcome from another bot fills this in for you. Keep its ID to greet only viewers linked to that welcome by their exact account ID. |
 
 **Variables you get**
 
@@ -30,7 +52,7 @@ Runs every few minutes with the viewers who chatted recently. Good for giving po
 
 | Setting | What to put in |
 | --- | --- |
-| **Platform** | Only react to viewers on this site. All means every site you are connected to. Options: All, Twitch, Rumble, YouTube, Kick, Streamlabs, StreamElements, TipeeeStream, DonorDrive, TreatStream, Pally.gg, StreamLoots, Crowd Control, Ko-fi, Patreon, Shopify, Fourthwall, Throne. Starts as: `All`. |
+| **Platform** | Only react to viewers on this site. All means every site you are connected to. Options: All, Twitch, Rumble, YouTube, Kick, Streamlabs, StreamElements, TipeeeStream, DonorDrive, TreatStream, Pally.gg, StreamLoots, Crowd Control, Ko-fi, Patreon, Shopify, Fourthwall, Throne, Buy Me a Coffee. Starts as: `All`. |
 
 **Variables you get**
 

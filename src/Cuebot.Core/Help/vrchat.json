@@ -1,7 +1,7 @@
 {
   "triggers": {
     "vrchat.avatarChanged": {
-      "description": "Runs when you switch to another avatar in VRChat.",
+      "description": "Runs when you switch to another avatar in VRChat. If VRChat runs on another computer, it must be started with a launch option that names this computer (see the VRChat guide).",
       "fields": {
         "avatar": "Only react to these avatars, typed as their ids (they start with avtr_). Leave empty for any avatar."
       },
@@ -11,7 +11,7 @@
       }
     },
     "vrchat.parameterChanged": {
-      "description": "Runs when one of your avatar's parameters changes, for example when you turn on a hat from your Action Menu. Movement and voice values that change many times a second are left out.",
+      "description": "Runs when one of your avatar's parameters changes, for example when you turn on a hat from your Action Menu. Movement and voice values that change many times a second are left out. If VRChat runs on another computer, it must be started with a launch option that names this computer (see the VRChat guide).",
       "fields": {
         "parameter": "Only react to these parameters, typed exactly as in your avatar. Separate several with commas. Leave empty for any.",
         "value": "Only react when it becomes this value, for example true or 3. Leave empty for any value."
@@ -56,7 +56,7 @@
       "variables": {}
     },
     "vrchat.getParameter": {
-      "description": "Finds out a parameter's value that VRChat last reported, so later steps can use it.",
+      "description": "Finds out a parameter's value that VRChat last reported, so later steps can use it. If VRChat runs on another computer, it must be started with a launch option that names this computer (see the VRChat guide).",
       "fields": {
         "parameter": "The parameter's name exactly as in your avatar."
       },

@@ -154,6 +154,21 @@
         "pronounAltSubject": "The first word of a second set, if they have one",
         "pronounAltObject": "The second word of a second set, if they have one"
       }
+    },
+    "chat.moderate": {
+      "description": "Times out, bans, unbans, deletes a message or clears chat on the platform the action came from. The broadcaster, moderators and VIPs are left alone, and it shows in the moderation log. If a platform cannot do something (for example only Twitch can clear the whole chat from here), the step fails and says why.",
+      "fields": {
+        "action": "What to do.",
+        "platform": "Leave %platform% to use the platform the action came from, or type one, like Twitch or Kick.",
+        "user": "Leave %user% for the viewer who started the action, or give a known viewer’s name or ID. Cuebot must know their ID on the selected platform.",
+        "duration": "How long a time out lasts, in seconds. 1 is enough to clear someone's messages.",
+        "reason": "Why, shown in the moderation log. Can be left empty.",
+        "messageId": "Leave %messageId%. Only the message that started the action can be deleted, and it must include the viewer’s ID."
+      },
+      "variables": {
+        "moderationSuccess": "True when the platform accepted it",
+        "moderationMessage": "A short line about what happened"
+      }
     }
   }
 }

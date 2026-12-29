@@ -34,6 +34,13 @@ internal static class Chat
         if (extra is not null) foreach (var (k, v) in extra) args[k] = v;
         return new BotEvent(ChatHub.MessageEvent, args);
     }
+
+    /// <summary>A Twitch reply to "Cool_User": Twitch puts "@Cool_User " in front of the text.</summary>
+    public static BotEvent Reply(string text, string user = "alice", string userId = "1") =>
+        Message("@Cool_User " + text, user, userId, extra: new()
+        {
+            [ChatHub.PlatformArgsKey] = new Dictionary<string, object?> { ["isReply"] = true, ["replyParentUser"] = "Cool_User" },
+        });
 }
 
 /// <summary>Records the events published on a bus (optionally only some types).</summary>

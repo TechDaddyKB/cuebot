@@ -175,7 +175,7 @@ Runs when an item (a prop or picture) is added to your VTube Studio scene.
 
 | Setting | What to put in |
 | --- | --- |
-| **Item files** | Only react to these item files (the picture or prop file names, like "star.png"). Separate several with commas. Leave empty for any item. |
+| **Item files** | Only react to these item files (the picture or prop file names, like "star.png"). Separate several with commas. Leave empty for any item. A picture of your own that Cuebot put in gets a made-up name from VTube Studio, so its own file name does not work here. |
 
 **Variables you get**
 
@@ -184,8 +184,8 @@ Runs when an item (a prop or picture) is added to your VTube Studio scene.
 | `%itemEventType%` | What happened to the item: Added, Removed, Clicked and so on |
 | `%itemInstanceId%` | The id of this copy of the item |
 | `%itemFileName%` | The item's file name |
-| `%itemX%` | Where the item is, left to right |
-| `%itemY%` | Where the item is, bottom to top |
+| `%itemX%` | Where the item is, left to right (0 just after it was added) |
+| `%itemY%` | Where the item is, bottom to top (0 just after it was added) |
 
 <small>Type id: `vtubestudio.itemAdded`</small>
 
@@ -196,7 +196,7 @@ Runs when something happens to an item (a prop or picture in your VTube Studio s
 | Setting | What to put in |
 | --- | --- |
 | **Item event** | Which kind of thing to react to. Pick Any to react to all of them. Options: Any, Added, Removed, DroppedPinned, DroppedUnpinned, Clicked, Locked, Unlocked. Starts as: `Any`. |
-| **Item files** | Only react to these item files (the picture or prop file names, like "star.png"). Separate several with commas. Leave empty for any item. |
+| **Item files** | Only react to these item files (the picture or prop file names, like "star.png"). Separate several with commas. Leave empty for any item. A picture of your own that Cuebot put in gets a made-up name from VTube Studio, so its own file name does not work here. |
 
 **Variables you get**
 
@@ -216,7 +216,7 @@ Runs when an item (a prop or picture) is removed from your VTube Studio scene.
 
 | Setting | What to put in |
 | --- | --- |
-| **Item files** | Only react to these item files (the picture or prop file names, like "star.png"). Separate several with commas. Leave empty for any item. |
+| **Item files** | Only react to these item files (the picture or prop file names, like "star.png"). Separate several with commas. Leave empty for any item. A picture of your own that Cuebot put in gets a made-up name from VTube Studio, so its own file name does not work here. |
 
 **Variables you get**
 

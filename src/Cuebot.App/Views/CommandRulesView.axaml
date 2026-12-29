@@ -1,0 +1,107 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Cuebot.App.ViewModels"
+             x:Class="Cuebot.App.Views.CommandRulesView"
+             x:DataType="vm:CommandRulesEditor">
+  <Expander IsExpanded="{Binding IsExpanded}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" AutomationProperties.Name="Extra rules">
+    <Expander.Header>
+      <StackPanel Spacing="2" Margin="0,8">
+        <TextBlock Classes="h2" Text="Extra rules" />
+        <TextBlock Classes="muted" TextWrapping="Wrap" Text="Prices, shared waits and more checks. Most commands don't need these." />
+      </StackPanel>
+    </Expander.Header>
+    <StackPanel Spacing="10">
+      <TextBlock Classes="muted" TextWrapping="Wrap"
+                 Text="These changes take effect together when you click Apply extra rules. Other commands keep working as before." />
+      <CheckBox Content="Pick one winning command per message" IsChecked="{Binding OneWinner}" />
+      <StackPanel IsVisible="{Binding OneWinner}" Spacing="5" Margin="16,0,0,0">
+        <TextBlock Classes="muted" TextWrapping="Wrap"
+                   Text="Only commands with this box ticked compete. A personal command wins first. Start and Exact beat Anywhere. The longest matching phrase wins unless you choose shortest." />
+        <CheckBox Content="Add ! before a plain command word" IsChecked="{Binding Routing.AutoPrefix}" />
+        <CheckBox Content="Prefer the shortest phrase" IsChecked="{Binding Routing.ShortestFirst}" />
+        <CheckBox Content="Only one viewer can use this command" IsChecked="{Binding Personal}" />
+        <Grid ColumnDefinitions="*,10,*" IsVisible="{Binding Personal}">
+          <TextBox Text="{Binding Routing.OwnerPlatform}" PlaceholderText="Platform, like Twitch" AutomationProperties.Name="Platform of the viewer" />
+          <TextBox Grid.Column="2" Text="{Binding Routing.OwnerId}" PlaceholderText="Viewer ID from that platform" AutomationProperties.Name="Viewer ID from that platform" />
+        </Grid>
+      </StackPanel>
+      <TextBlock Text="Check in this order" FontWeight="SemiBold" />
+      <TextBlock Classes="muted" TextWrapping="Wrap" Text="Everyone must pass, even the broadcaster. Cuebot takes points and starts the waits only after all checks pass." />
+      <ItemsControl ItemsSource="{Binding Rows}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:CommandRuleRow">
+            <StackPanel Spacing="6" Margin="0,4,0,12">
+              <Separator />
+              <WrapPanel ItemSpacing="6" LineSpacing="4">
+                <TextBlock VerticalAlignment="Center" FontWeight="SemiBold" Text="{Binding Title}" Margin="0,0,8,0" />
+                <Button Content="Up" AutomationProperties.Name="{Binding UpName}" Command="{Binding UpCommand}" />
+                <Button Content="Down" AutomationProperties.Name="{Binding DownName}" Command="{Binding DownCommand}" />
+                <Button Content="Remove" AutomationProperties.Name="{Binding RemoveName}" Command="{Binding RemoveCommand}" />
+              </WrapPanel>
+              <StackPanel IsVisible="{Binding IsRoles}" Spacing="4">
+                <TextBlock Classes="muted" TextWrapping="Wrap"
+                           Text="Any one group is enough. Put one per line, like @VIPs, @Subscribers, @Moderators, @Broadcasters or a group you made." />
+                <TextBox Text="{Binding GroupsText}" AcceptsReturn="True" MinHeight="54" PlaceholderText="@Subscribers" AutomationProperties.Name="Allowed groups, one per line" />
+              </StackPanel>
+              <ComboBox IsVisible="{Binding IsCost}" ItemsSource="{x:Static vm:CommandRuleRow.Costs}" SelectedIndex="{Binding Cost}" AutomationProperties.Name="How the price is set" />
+              <ComboBox IsVisible="{Binding IsCooldown}" ItemsSource="{x:Static vm:CommandRuleRow.Timers}" SelectedIndex="{Binding Cooldown}" AutomationProperties.Name="Who has to wait" />
+              <ComboBox IsVisible="{Binding IsRank}" ItemsSource="{x:Static vm:CommandRuleRow.Comparisons}" SelectedIndex="{Binding Comparison}" AutomationProperties.Name="How the rank is compared" />
+              <StackPanel IsVisible="{Binding IsArgument}" Spacing="4">
+                <ComboBox ItemsSource="{x:Static vm:CommandRuleRow.Inputs}" SelectedIndex="{Binding Input}" AutomationProperties.Name="What the word must be" />
+                <CheckBox Content="This word may be left out" IsChecked="{Binding Rule.Optional}" />
+              </StackPanel>
+              <TextBlock IsVisible="{Binding Unsupported}" Classes="warning" TextWrapping="Wrap" Text="This command cannot run while it needs a feature Cuebot does not have." />
+              <TextBlock IsVisible="{Binding IsRank}" Classes="muted" TextWrapping="Wrap" Text="Type a rank from the Ranks card on the Points page. If there is no such rank, the command cannot run." />
+              <StackPanel IsVisible="{Binding HasName}" Spacing="4">
+                <TextBlock Text="{Binding NameLabel}" />
+                <TextBox Text="{Binding Rule.Name}" AutomationProperties.Name="{Binding NameLabel}" />
+              </StackPanel>
+              <TextBox IsVisible="{Binding HasCurrency}" Text="{Binding Rule.Currency}" PlaceholderText="Points name (empty uses your main points)" AutomationProperties.Name="Points name" />
+              <WrapPanel ItemSpacing="12" LineSpacing="6">
+                <StackPanel IsVisible="{Binding HasAmount}">
+                  <TextBlock Text="{Binding AmountLabel}" />
+                  <NumericUpDown Value="{Binding Rule.Amount}" AutomationProperties.Name="{Binding AmountLabel}" Minimum="0" Maximum="9223372036854775807" Width="150" />
+                </StackPanel>
+                <StackPanel IsVisible="{Binding HasMaximum}">
+                  <TextBlock Text="Highest cost" />
+                  <NumericUpDown Value="{Binding Rule.Maximum}" AutomationProperties.Name="Highest cost" Minimum="0" Maximum="9223372036854775807" Width="150" />
+                </StackPanel>
+                <StackPanel IsVisible="{Binding HasWord}">
+                  <TextBlock Text="Word number" />
+                  <NumericUpDown Value="{Binding Rule.Word}" AutomationProperties.Name="Word number" Minimum="0" Maximum="2147483647" Width="130"
+                                 ToolTip.Tip="1 means the first word after the command. 0 tries the first two words and uses the minimum if there are no words." />
+                </StackPanel>
+                <StackPanel IsVisible="{Binding HasTime}">
+                  <TextBlock Text="Seconds" />
+                  <NumericUpDown Value="{Binding Rule.Seconds}" AutomationProperties.Name="Seconds" Minimum="0" Maximum="2147483647" Width="130" />
+                </StackPanel>
+              </WrapPanel>
+              <StackPanel IsVisible="{Binding IsViewers}">
+                <TextBlock Classes="muted" TextWrapping="Wrap" Text="Zero seconds means no time limit. Everyone pays together when enough different viewers join. Normally only the last viewer runs it. People who are early get the reply below, or are told how many are missing." />
+                <CheckBox Content="Run once for each viewer in turn" IsChecked="{Binding Rule.RunForEachViewer}" />
+              </StackPanel>
+              <TextBox Text="{Binding Rule.FailureReply}" PlaceholderText="Reply if this check fails (optional), like Not yet, %user%" AutomationProperties.Name="{Binding ReplyName}" />
+            </StackPanel>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <WrapPanel ItemSpacing="8" LineSpacing="6">
+        <ComboBox ItemsSource="{x:Static vm:CommandRulesEditor.Choices}" SelectedIndex="{Binding Selection}" AutomationProperties.Name="Rule to add" />
+        <Button Content="Add rule" Command="{Binding AddCommand}" />
+      </WrapPanel>
+      <CheckBox Content="Also refund points and clear waits if a run fails later" IsChecked="{Binding RefundOnFailure}" />
+      <TextBlock Text="Replies when a check fails" FontWeight="SemiBold" />
+      <TextBox Text="{Binding Feedback.DefaultReply}" PlaceholderText="Default reply (empty lets Cuebot explain)" AutomationProperties.Name="Default reply" />
+      <WrapPanel ItemSpacing="8" LineSpacing="6">
+        <ComboBox ItemsSource="{x:Static vm:CommandRulesEditor.Scopes}" SelectedIndex="{Binding Scope}" AutomationProperties.Name="What shares the wait between replies" />
+        <TextBlock VerticalAlignment="Center" Text="Seconds between replies" />
+        <NumericUpDown Value="{Binding Feedback.Seconds}" AutomationProperties.Name="Seconds between replies" Minimum="1" Maximum="2147483647" Width="110" />
+      </WrapPanel>
+      <CheckBox Content="Start the reply with the viewer's name" IsChecked="{Binding Feedback.MentionViewer}" />
+      <WrapPanel ItemSpacing="12" LineSpacing="4">
+        <Button Classes="accent" Content="Apply extra rules" Command="{Binding ApplyCommand}" />
+        <TextBlock Text="{Binding Status}" TextWrapping="Wrap" VerticalAlignment="Center" />
+      </WrapPanel>
+    </StackPanel>
+  </Expander>
+</UserControl>

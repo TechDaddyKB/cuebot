@@ -64,7 +64,19 @@ public sealed partial class VariablesViewModel : PageViewModel
     [ObservableProperty] private string _status = "";
     [ObservableProperty] private bool _isConfirmingDeleteAll;
 
+    // Counter extras of a saved variable
+    [ObservableProperty] private bool _editResetOnStart;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CounterFileNotice))]
+    private string _editTextFile = "";
+    private CounterOptions _loadedCounter = new();
+
     public VariableTab Tab => (VariableTab)Math.Clamp(SelectedTabIndex, 0, 2);
+    public bool ShowsCounterOptions => Tab == VariableTab.Persisted && EditPersisted;
+    public string CounterFileNotice => ShowsCounterOptions && EditTextFile == _loadedCounter.TextFile && _viewer.CounterFileNeedsApproval(EditName)
+        ? "Check the file path. Press Set to let Cuebot write to it on this computer."
+        : "";
+
     public bool IsUsersTab => Tab == VariableTab.Users;
 
     public string DeleteAllText => Tab switch
@@ -76,8 +88,32 @@ public sealed partial class VariablesViewModel : PageViewModel
             : $"Delete every user variable on {PlatformFilter}?",
     };
 
+    partial void OnEditPersistedChanged(bool value)
+    {
+        OnPropertyChanged(nameof(ShowsCounterOptions));
+        OnPropertyChanged(nameof(CounterFileNotice));
+    }
+
+    /// <summary>Shows the extras of the named counter, unless the streamer already typed others.</summary>
+    partial void OnEditNameChanged(string value)
+    {
+        var saved = value.Trim().Length == 0 ? new CounterOptions() : _viewer.CounterOptions(value);
+        var untouched = EditResetOnStart == _loadedCounter.ResetOnStart && EditTextFile == (_loadedCounter.TextFile ?? "");
+        if (untouched || !saved.IsDefault) Show(saved);
+    }
+
+    private void Show(CounterOptions options)
+    {
+        _loadedCounter = options;
+        EditResetOnStart = options.ResetOnStart;
+        EditTextFile = options.TextFile ?? "";
+        OnPropertyChanged(nameof(CounterFileNotice));
+    }
+
     partial void OnSelectedTabIndexChanged(int value)
     {
+        OnPropertyChanged(nameof(ShowsCounterOptions));
+        OnPropertyChanged(nameof(CounterFileNotice));
         IsConfirmingDeleteAll = false;
         if (Tab != VariableTab.Users) EditPersisted = Tab == VariableTab.Persisted;
     }
@@ -167,22 +203,45 @@ public sealed partial class VariablesViewModel : PageViewModel
                 Status = "Enter the user's platform and id.";
                 return;
             }
-            _viewer.SetUserVariable(EditPlatform.Trim(), EditUserId.Trim(), EditUserName.Trim() is { Length: > 0 } n ? n : null,
-                name, EditValue, EditPersisted, AutoType);
-            Status = $"Set {name} for {EditUserId.Trim()}.";
+            Status = Try(() =>
+            {
+                _viewer.SetUserVariable(EditPlatform.Trim(), EditUserId.Trim(), EditUserName.Trim() is { Length: > 0 } n ? n : null,
+                    name, EditValue, EditPersisted, AutoType);
+                return $"Set {name} for {EditUserId.Trim()}.";
+            });
         }
         else
         {
+            var counter = ShowsCounterOptions;
+            var path = EditTextFile.Trim();
+            if (counter && path.Length > 0 && _viewer.TextFileProblem(path, name) is { } problem)
+            {
+                Status = problem;
+                return;
+            }
             _viewer.SetGlobal(name, EditValue, EditPersisted, AutoType);
+            if (counter)
+            {
+                _viewer.SetCounterOptions(name, _viewer.CounterOptions(name) with { ResetOnStart = EditResetOnStart, TextFile = path.Length > 0 ? path : null });
+                Show(_viewer.CounterOptions(name));
+            }
             Status = $"Set ~{name}~ ({(EditPersisted ? "persisted" : "temporary")}).";
         }
         Refresh();
+    }
+
+    /// <summary>Points held by an open chat game can refuse a change, or need a save that fails. The page says so.</summary>
+    private static string Try(Func<string> change)
+    {
+        try { return change(); }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException) { return ex.Message; }
     }
 
     [RelayCommand]
     private void New()
     {
         EditName = EditValue = "";
+        Show(new CounterOptions());
         EditPersisted = Tab != VariableTab.Temporary;
         SelectedPersisted = SelectedTemporary = SelectedUserVariable = null;
         Status = "";
@@ -191,10 +250,13 @@ public sealed partial class VariablesViewModel : PageViewModel
     [RelayCommand]
     private void Delete(VariableRow row)
     {
-        var deleted = row.Platform.Length > 0
-            ? _viewer.DeleteUserVariable(row.Platform, row.UserId, row.Name)
-            : _viewer.DeleteGlobal(row.Name);
-        Status = deleted ? $"Deleted {row.Name}." : $"{row.Name} was already gone.";
+        Status = Try(() =>
+        {
+            var deleted = row.Platform.Length > 0
+                ? _viewer.DeleteUserVariable(row.Platform, row.UserId, row.Name)
+                : _viewer.DeleteGlobal(row.Name);
+            return deleted ? $"Deleted {row.Name}." : $"{row.Name} was already gone.";
+        });
         Refresh();
     }
 
@@ -206,8 +268,7 @@ public sealed partial class VariablesViewModel : PageViewModel
     {
         if (SelectedUserVariable is not { } row) return;
         var filter = string.Equals(PlatformFilter, ChatHub.AllPlatforms, StringComparison.OrdinalIgnoreCase) ? null : PlatformFilter;
-        var count = _viewer.DeleteUserVariableForAllUsers(row.Name, filter);
-        Status = $"Deleted {row.Name} from {count} user(s).";
+        Status = Try(() => $"Deleted {row.Name} from {_viewer.DeleteUserVariableForAllUsers(row.Name, filter)} user(s).");
         Refresh();
     }
 
@@ -221,14 +282,17 @@ public sealed partial class VariablesViewModel : PageViewModel
     private void ConfirmDeleteAll()
     {
         IsConfirmingDeleteAll = false;
-        var count = Tab switch
+        Status = Try(() =>
         {
-            VariableTab.Persisted => _viewer.DeleteAllGlobals(persisted: true),
-            VariableTab.Temporary => _viewer.DeleteAllGlobals(persisted: false),
-            _ => _viewer.DeleteAllUserVariables(
-                string.Equals(PlatformFilter, ChatHub.AllPlatforms, StringComparison.OrdinalIgnoreCase) ? null : PlatformFilter),
-        };
-        Status = $"Deleted {count} variable(s).";
+            var count = Tab switch
+            {
+                VariableTab.Persisted => _viewer.DeleteAllGlobals(persisted: true),
+                VariableTab.Temporary => _viewer.DeleteAllGlobals(persisted: false),
+                _ => _viewer.DeleteAllUserVariables(
+                    string.Equals(PlatformFilter, ChatHub.AllPlatforms, StringComparison.OrdinalIgnoreCase) ? null : PlatformFilter),
+            };
+            return $"Deleted {count} variable(s).";
+        });
         Refresh();
     }
 }

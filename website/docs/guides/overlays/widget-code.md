@@ -243,6 +243,7 @@ window.addEventListener("onEventReceived", function (obj) {
   overlay: { isEditorMode: false, muted: false, paused: false },
   polls: [ /* the latest poll and prediction from each place */ ],              // Cuebot only
   giveaway: null,                                                                // Cuebot only: the giveaway, or null
+  queue: null,                                                                   // Cuebot only: the viewer queue, like cuebot-queue below
   media: null,                                                                   // Cuebot only: media requests
   emulated: false                                                                // true in the editor preview
 }
@@ -294,7 +295,11 @@ Other parts of Cuebot add their own keys:
 | `fourthwall` | `{ shop, memberCount, tiers, products, … }` |
 | `shopify` | `{ shop, sales: { revenue, orders, items, refunded, currency, since, products }, goal, … }` |
 
-A kind only shows up after Cuebot has seen at least one of it. So check before you use it:
+The keys StreamElements documents (follower, subscriber, tip, cheer, host, raid, merch, superchat, sponsor, kicks and
+charity) are always there. Until Cuebot has seen one, they hold empty values: a `name` of `""`, a `count` and `amount` of
+0, or an empty list. Some StreamElements keys stay empty because Cuebot does not count them, like
+`subscriber-new-latest`, `subscriber-points` and `hypetrain-latest`. Cuebot's other kinds (like `jewels`) only show up after
+the first one. So check before you use a name:
 
 ```js
 var latest = data["follower-latest"];
@@ -324,7 +329,7 @@ These are the `listener` names that come with `onEventReceived`.
 | `jewels-latest` | YouTube Jewels (Cuebot only). | Yes |
 | `redemption-latest` | Channel points, or something bought in Cuebot's points store (Cuebot only). | Yes |
 | `charityCampaignDonation-latest` | A charity donation. | Yes |
-| `merch-latest` | Merch bought (StreamElements, Streamlabs, Ko-fi shop and commissions, Fourthwall, Shopify). | Yes |
+| `merch-latest` | Merch bought (StreamElements, Streamlabs, Ko-fi shop and commissions, Fourthwall, Shopify, Buy Me a Coffee). | Yes |
 | `cuebot-alert` | An alert from the **Show alert** sub-action (see [below](#send-your-own-data-to-a-widget)). | Yes |
 | `event` | The raw form of each alert above: `{ type, provider, data }`. It comes right after the alert. | No |
 | `kvstore:update` | A widget saved something with `SE_API.store.set`. | No |
@@ -335,6 +340,7 @@ These are the `listener` names that come with `onEventReceived`.
 | `widget-button` | The same click, in the form StreamElements' documentation shows: `{ field, value }`. | No |
 | `cuebot-poll` | A poll or prediction changed (Cuebot only). | No |
 | `cuebot-giveaway` | A giveaway changed (Cuebot only). | No |
+| `cuebot-queue` | The [viewer queue](../chat/viewer-queue.md) changed (Cuebot only): `{ open, total, viewers }`. Each viewer has an `id`, `name` and `platform`, the next one first. At most 100 are sent. | No |
 | `cuebot-media` | The media request list changed (Cuebot only). | No |
 | `cuebot-charity` | A charity campaign started, moved or ended (Cuebot only): `{ campaignId, charity, description, logo, website, raised, target, currency, status, service }`. A raw `event` follows it. | No |
 
@@ -370,7 +376,8 @@ These are the `listener` names that come with `onEventReceived`.
 - `renderedText` is the message as safe HTML, with emotes as pictures.
 - `tags.emotes` is only filled for Twitch; the `emotes` list works for every platform. Each emote's `urls` has a small
   (`1`), medium (`2`) and big (`4`) picture where the emote site has them.
-- `isAction` is always `false`.
+- `isAction` is `true` for a Twitch message sent with `/me`. `text` holds only the message itself. On other platforms
+  it is always `false`.
 - `source` is only there for Twitch shared chat.
 - A chatter without a name colour gets one of Twitch's usual colours. The same chatter always gets the same one.
 
@@ -384,13 +391,14 @@ These are the `listener` names that come with `onEventReceived`.
   type: "follower",
   providerId: "…", avatar: "…", _id: "…",
   createdAt: "2026-11-01T18:30:00.0000000Z",
-  service: "twitch",      // where it came from: twitch, kick, rumble, youtube, donations, kofi, patreon, fourthwall, shopify
+  service: "twitch",      // where it came from: twitch, kick, rumble, youtube, donations, kofi, patreon, fourthwall, shopify, buymeacoffee
   isCatchUp: false        // Cuebot only: true when it did not just happen (see below)
 }
 ```
 
 Some kinds add more: subs have `tier` (`"1000"`, `"2000"`, `"3000"` or `"prime"`), `gifted`, `sender`, `bulkGifted`
-and `isCommunityGift`. Money has `currency`. Channel points have `redemption` (the reward's name). Merch has `items`.
+and `isCommunityGift`. Money has `currency`. Channel points have `redemption` (the reward's name). Merch has `items`,
+a list of `{ name, quantity, … }` as on StreamElements; put in a text, it reads like `2x Hoodie, Mug`.
 Ko-fi and Patreon memberships have `tierName` and `price` (per month); a Patreon upgrade has `upgrade: true`,
 `previousTier` and `previousAmount`; a free Patreon member (a follow) has `isGifted` and `isFreeTrial`. Kick Kicks and
 YouTube Jewels have `giftName`. Channel points have `rewardId`, and `message` is what the viewer typed. Charity
@@ -606,6 +614,7 @@ Your live overlays in OBS never see them.
 | Patreon | Follow (a free member), Membership (a new pledge), Upgrade |
 | Fourthwall | Tip, Order, Stream gifts |
 | Shopify | Order |
+| Buy Me a Coffee | Tip, Membership, Shop order |
 
 Emulated events go through the same steps as real ones, so they look exactly like the real thing.
 

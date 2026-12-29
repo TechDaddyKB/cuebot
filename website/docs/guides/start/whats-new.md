@@ -5,22 +5,85 @@ What changed in each version of Cuebot, newest first. Each line links to the gui
 To get the newest version, see [Updating Cuebot](updating.md). For every place to download Cuebot and the phone app, see
 [Where to get Cuebot](get-cuebot.md).
 
-## Next version
+## 1.2.0
 
-Not out yet: it comes soon. The other guides already describe it.
+Bring your whole setup from another bot, find your way more easily, and use phone apps made for every screen. Everything you made
+keeps working, and nothing was taken out. Update Cuebot, and update the phone app from Google Play or the App Store.
 
-Cuebot is easier to find your way in. Everything you made keeps working, and nothing was taken out.
+- **YouTube viewers are kept longer.** Viewers with points, notes or other saved values used to be erased 30 days after you last saw them. Cuebot now checks them with YouTube about once a month and keeps them for up to 12 months. You can shorten this or switch it off. See [YouTube viewers who stay away](../chat/users-and-groups.md#youtube-viewers-who-stay-away).
 
+- **Bring everything from Streamer.bot.** Choose your Streamer.bot folder, or one of its backup zips. Besides actions, commands and timers, Cuebot now brings what Streamer.bot's export leaves out, like viewers, counters and settings. You see it all first, and a list tells you what is still to do. See [Moving from Streamer.bot](moving-from-streamer-bot.md#bring-everything-across).
+- **Fixed: Streamer.bot commands for YouTube chat** came in for every chat, with a warning. They now listen to the chat they had in Streamer.bot. See [Moving from Streamer.bot](moving-from-streamer-bot.md).
+- **Fixed: more of a Streamer.bot import works straight away.** Commands for moderators, VIPs or subscribers work for them. An action goes on after a step that fails, as it does in Streamer.bot. A chat message set to fall back to your own account does so while no bot account is signed in. To fix actions and commands you imported before, import again and choose **Overwrite all**, then switch them on again. See [Moving from Streamer.bot](moving-from-streamer-bot.md).
 - **A menu in the order you need it.** **Connect** has your platforms, OBS and your other apps. **Chat** has commands and reminders. **On stream** is what viewers see, **Audio** is what they hear. Looking for a page by its old name? Type it in the box at the top (++ctrl+k++): it still finds it. See [Finding your way around](finding-your-way.md#the-left-rail).
 - **A simple view.** A new Cuebot shows only what most streamers need. **Show … more** and the box **Show everything** bring the rest. Did you use Cuebot already? Then you go on seeing everything, until you untick that box. See [The simple view](finding-your-way.md#the-simple-view).
 - **Make an action from nothing.** A new action asks when it should run and what it should do, with the common choices one click away. This works on the **Flowchart** too, which now has its own **Add trigger** and **Add step** buttons and shows the settings of the box you click. See [Start from nothing](../actions/action-editor.md#start-from-nothing).
 - **Your first command, reminder and overlay in one step.** **Chat Commands**, **Timers** and **Overlays & Widgets** ask only what they need: the word and the answer, the reminder, or what you want on your stream.
+- **Import reports** now follow changes to your choices, including when you keep your own edits. Repeated quote numbers no longer cause the first quote to be skipped.
+- **Moving from another bot?** Bring over [moderation rules and strikes](../chat/auto-moderation.md#bringing-rules-over-from-another-bot), [chat games](../chat/chat-games.md#bringing-games-over-from-another-bot) and [personal welcomes](../chat/users-and-groups.md#personal-welcomes). New rules only watch. Games and actions start off. Check **Not brought over** under each item for options that stay in the backup. The report also explains how duplicate viewer balances and strikes are counted.
+- **[Chat games](../chat/chat-games.md)** let viewers play Spin, Slots, Duel, Steal and Heist for fictional channel points. You choose which games to add.
+- **[Read imported widget code](../overlays/widget-editor.md#approve-imported-code)** before it runs. If the code changes, Cuebot asks again.
+- **[Carried on](../actions/history.md#the-steps-of-a-run)** in History tells you when an imported step missed a viewer, file or program and later steps still ran. You can turn this off in the step’s settings.
+- **[Viewer queue](../chat/viewer-queue.md)**: viewers type `!join` to play with you, and you pick who is next. Show the line on stream with the new widget. If you charge points, viewers who cannot get a place get their points back.
+- **[Prize wheels](../overlays/overlays.md#prize-wheel)** let viewers spin for a prize on your overlay. Set the chances, try a test spin and choose what happens when the wheel stops.
+- **Change an overlay in an action.** Show or hide layers, change their content or play something once. See [Overlay steps](../overlays/overlays.md#change-an-overlay-from-an-action).
+- **Timer groups** take turns posting reminders and running actions on a shared clock. See [Timer groups](../actions/timers.md#take-turns-with-a-timer-group).
 - **Read chat aloud** is a switch at the top of **Text to Speech**.
+- **Connect a Stream Deck with one click.** Click **Connect** in the plugin and **Allow** in Cuebot. No more copying a token. See [Connect the plugin](../apps/stream-deck.md#step-3-connect-the-plugin-to-cuebot).
+- **[Buy Me a Coffee](../services/buy-me-a-coffee.md)** joins Ko-fi and the other webhook services: donations, shop orders, commissions, wishlist payments and memberships can start your actions, alerts and timers.
+- **PolyPop starts with the plugin's own port,** `38031`, so there is nothing to change. A port you already saved stays. See [PolyPop](../apps/polypop.md).
+- **Recent deliveries say why.** The list on the webhooks' **Relay** tab now shows the reason when a message was refused or skipped. It no longer shows the Throne URL token. Patreon's own **Send test** now counts as a test, not as money.
+- **Fixed: text from a Speak step kept talking.** **Stop user's speech** now also stops texts from actions that viewer started. A ban, a timeout or a deleted message stops them too, when they repeat what the viewer wrote.
+- **Fixed: a new Stream Deck plugin was not installed over the old one.** The Stream Deck app skipped it because both had the same version number. The plugin now has Cuebot's version.
+- **Fixed: screen readers** read program names for the rows of some lists. They now read the words in the row.
+- **Fixed: eSpeak NG left out the last character** of a text without a full stop at the end: "It costs 25" was read as "It costs two".
+- **Fixed: Now Playing** did not start on Windows.
+- **Fixed: Kokoro voices** could not be downloaded any more, because the voice package changed. See [free voices on your computer](../sound/text-to-speech.md#the-voice-library-free-voices-on-your-computer).
+- **Fixed: the Stream Deck plugin lost a pasted API token** when you clicked another key right after pasting. It is now saved at once.
 - **Cards you need first are open.** A sign-in card is open until you are signed in, and folds away after that.
 - **Plainer words.** "Live readiness" is now **Ready to stream?**, sub-actions are called **steps**, "Input" is **MIDI & Controllers**, "Stream Data" is **Totals & Corrections**.
 - **A short tray menu.** The menu of the tray icon no longer lists every app and service. Want to see what is connected, or what you set up that is not? Tick it on **Settings › Settings › General**, card **Window and tray**. See [The tray icon](../help/linux.md#the-tray-icon).
+- **[Importing viewers](../chat/users-and-groups.md#importing-viewers).** Bring over points, ranks, watch time, quotes and private notes. Each balance goes to one account. [Restoring a backup](../help/backups.md) clears the private copy used to undo the last import.
+- **Extra rules for chat commands.** Charge points, share a wait, check words or let several viewers start an action together. See [Extra rules](../chat/commands.md#extra-rules).
 - **Top spenders for the dates you choose.** Pick **Since date** or **Date range** and a calendar opens, on the computer and in the phone apps. See [Choose the dates yourself](../chat/top-spenders.md#choose-the-dates-yourself).
+- **Watch time and regulars.** Turn on watch time to give regulars their own commands, extra points or a points multiplier.
+  The viewer list scrolls sideways in small windows. See [Watch time and regulars](../chat/users-and-groups.md#watch-time-and-regulars).
+- **Your own notes about viewers.** Click a viewer on **Users & Groups** and write a title or a private note. See [Notes about a viewer](../chat/users-and-groups.md#notes-about-a-viewer).
+- **Auto-moderation.** Rules for bad words, links, capitals, spam and more, with strikes that bring a warning, a timeout or an
+  action. It is off until you turn it on, and it only watches first. Imported steps that change moderation need your approval.
+  See [Auto-moderation](../chat/auto-moderation.md).
+- **Points are saved during busy streams too.** Changes to points and viewer variables reach the disk within about five seconds, even when
+  chat never goes quiet, and Cuebot no longer pauses them while it saves.
+- **Reminders stay quiet in an empty chat.** Cuebot's own posts counted as chat, so a reminder could go on posting with nobody
+  there. Now someone else must have written since the last one.
 - **No more overlapping parts.** Pages keep their margins, and text no longer runs over buttons in a small window.
+- **Carry on after a failed step.** Later steps can still run after a failure. History marks the run and any action waiting for it as failed. It is a tick box in the **More** menu, and off until you tick it. See [When a step fails](../actions/logic-and-branches.md#when-a-step-fails).
+- **Counters with extras.** A saved variable can start at 0 each time Cuebot starts, or be kept in a text file for OBS after you approve the path on this computer. See [A counter that starts over, or shows in a file](../actions/variables.md#a-counter-that-starts-over-or-shows-in-a-file).
+- **Get last quote.** A new step gives the quote with the highest number. See [Quotes](../chat/quotes.md#triggers-and-sub-actions).
+- **More for the Run action step.** Pass your own values or words to the other action, check the rules of its command first, skip it when it is switched off, or let it wait in its own queue. See [Logic and branches](../actions/logic-and-branches.md).
+- **A lock for actions from others.** An action can wait until you have read its risky steps and approved it. See [Locked: approve an imported action](../actions/action-editor.md#locked-approve-an-imported-action).
+- **Send and pin a Twitch message.** Imported commands can send a message as the broadcaster and pin it for 20 minutes. If Twitch cannot pin it, nothing is sent. **Send chat message** can also save the message id for later steps. See [Twitch sub-actions](../../reference/sub-actions/twitch.md#send-and-pin-chat-message).
+- **More counters can move from another bot.** Counters with decimals, counters that start over and counters written to a text file keep doing that. You allow each text file first. See [A counter that starts over, or shows in a file](../actions/variables.md#a-counter-that-starts-over-or-shows-in-a-file).
+- **Stop everything with one step.** **Cancel running actions** can now stop all actions, running or waiting in a queue. When you move from another bot, its "cancel all" step comes over this way. See [Logic and branches](../actions/logic-and-branches.md).
+- **Pause welcome commands together.** Imported commands can pause and resume a shared queue for welcomes. Resuming all queues or restarting Cuebot ends the pause. If any welcome needs to wait, they run one at a time.
+- **Speed, pitch and volume for one line.** The **Speak** step can change them without a second voice alias. See [Make an action talk](../sound/text-to-speech.md#3-make-an-action-talk).
+- **Bring your setup from another bot.** Choose a backup and see what works in Cuebot, then import it. Your commands, points, watch time and quotes come in, and everything that could start by itself stays off until you have read it. When you import again, choose which of your changes to replace. The list of things ready to switch on survives a restart. You can undo the import and say when you have switched. See [Moving from Mix It Up](moving-from-mix-it-up.md).
+
+Cuebot's connections were checked against each service's own documentation, and many small faults are gone. These ones need
+something from you:
+
+- **OBS 33: "only you hear it" could be heard on stream.** OBS 33 no longer has **MonitorOnly** and sends that sound to your stream too. Cuebot now switches off the source's audio tracks first. Do you use OBS 33 and **Set audio monitoring** with **MonitorOnly**? Run that step once more. See [OBS](../apps/obs.md#something-wrong).
+- **Fourthwall gift links are private.** Never post `%fw.giftUrls%` in chat: whoever opens a link first can take the gift. Use `%fw.gifts[0].redeemUri%`. To let Cuebot pick the winners, click **Let Cuebot run gift draws** while you are not live. See [Stream gifts](../services/fourthwall.md#stream-gifts).
+- **Shopify may hide your buyers' names.** Ask Shopify for **Protected customer data access**. Do you have more than one stock location? Connect the Shopify API, or **Sold Out** may not run. See [Connect the Shopify API](../services/shopify.md#connect-the-shopify-api-optional).
+- **YouTube timeouts end by themselves.** YouTube has no way to end one early and allows at most 24 hours, so Cuebot no longer offers it. A ban can still be lifted. YouTube also no longer says who deleted a message, so `%moderator%` is empty there. See [Moderation](../chat/moderation.md).
+- **Signing out of Google keeps your other sign-ins.** Signing out of Google Drive could also sign out YouTube. See [Signing in to YouTube](../platforms/youtube.md#signing-in).
+- **Twitch: commands in a reply work,** and `/me` messages are read correctly. For the **AutoMod settings changed** trigger, sign in to Twitch once more. If you chose your own permissions, tick the new one first. See [Permissions](../platforms/twitch.md#permissions).
+- **VRChat on another PC** needs a launch option before Cuebot hears it. See [VRChat on another PC](../apps/vtuber/vrchat.md#vrchat-on-another-pc).
+- **VNyan:** is **OSC port** empty on the VNyan card? Type 28569. See [VNyan](../apps/vtuber/vnyan.md).
+- **OBSBOT:** **Toggle** in **Wake / sleep camera** only works for the camera that is selected in OBSBOT Center. For another one, choose **Wake** or **Sleep**. See [OBSBOT](../apps/obsbot.md#something-wrong).
+- **StreamElements contests and giveaways:** steps without an id use the active one. If there is none, fill in the id. See [Steps you can use in actions](../services/streamelements.md#steps-you-can-use-in-actions).
+- **Streamlabs widgets you made yourself:** for a Super Chat, `amount` is now in millionths, as on Streamlabs. See [Streamlabs widgets](../overlays/streamlabs-widgets.md).
+- **Old backups can hold readable logins:** the nizima LIVE token, the Linux keyboard token and the Fourthwall webhook address. New backups leave them out. Keep old ones to yourself, or delete them. See [Backups](../help/backups.md).
 
 The phone apps, for Android, iPhone and iPad:
 

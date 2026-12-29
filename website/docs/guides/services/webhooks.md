@@ -1,7 +1,7 @@
 # Webhooks
 
-Ko-fi, Patreon, Throne, Fourthwall, Shopify and Kick can tell Cuebot about tips, memberships, gifts and orders, and
-each one becomes a trigger. Example: someone tips $5 on Ko-fi, and Cuebot thanks them in chat and shows an alert. This
+Ko-fi, Patreon, Throne, Fourthwall, Shopify, Buy Me a Coffee and Kick can tell Cuebot about tips, memberships, gifts and
+orders, and each one becomes a trigger. Example: someone tips $5 on Ko-fi, and Cuebot thanks them in chat and shows an alert. This
 page explains how those messages reach Cuebot, and links to each service's own page. For Streamlabs, StreamElements and
 the other tip sites, see [Tips and donations](tips-and-donations.md).
 
@@ -15,8 +15,8 @@ Some services do not "call" Cuebot directly. Instead they send a **webhook**: a 
 computer has no public web address, so these services need a helper in between, called a **relay**. You can use
 Cuebot's shared relay, which needs no setup, or set up your own.
 
-- Tab **Services**: one card per service (**Ko-fi**, **Patreon**, **Fourthwall**, **Shopify**, **Throne**), each with
-  an **On/Off** switch in its header. Below them: **Ko-fi extras**, **Patreon extras**, **Fourthwall extras**,
+- Tab **Services**: one card per service (**Ko-fi**, **Patreon**, **Fourthwall**, **Shopify**, **Throne**, **Buy Me a
+  Coffee**), each with an **On/Off** switch in its header. Below them: **Ko-fi extras**, **Patreon extras**, **Fourthwall extras**,
   **Shopify extras**, **IFTTT key**, **Custom webhooks** (for IFTTT, Zapier and your own scripts) and **Last events**.
 - Tab **Relay**: **The easy way: Cuebot's shared relay**, **Or your own relay**, **Webhook URLs** (the address to give
   each service) and **Recent deliveries**.
@@ -30,6 +30,7 @@ Cuebot's shared relay, which needs no setup, or set up your own.
 | **Fourthwall** | Donations, orders, memberships, stream gifts | The **Webhook secret** (the shop's webhook secret key) | [Fourthwall](fourthwall.md) |
 | **Shopify** | Paid orders, cancellations, refunds, stock changes | The **Webhook signing key** | [Shopify](shopify.md) |
 | **Throne** | Wishlist gifts, contributions, crowdfunded gifts | Nothing (an optional URL token) | [Throne](throne.md) |
+| **Buy Me a Coffee** | Donations, shop orders, commissions, wishlist payments, memberships | The **Signing secret** | [Buy Me a Coffee](buy-me-a-coffee.md) |
 | **Kick** | Kick events, when you use your own Kick developer app | Set up on the Kick page | [Kick](../platforms/kick.md) |
 | **Custom webhook** | Anything another program sends | A hook name (Cuebot makes the token) | [Custom webhooks](custom-webhooks.md) |
 
@@ -146,6 +147,7 @@ webhook** step in [Discord bot](discord-bot.md).
     stream.
 
 !!! warning "Partly checked"
-    The relay was tried for real: a message sent to it reached Cuebot. The services' own documented example messages
-    were checked too, but no real message from Ko-fi, Patreon, Throne, Fourthwall or Shopify has come in yet. See
+    The test buttons of Ko-fi, Patreon and Throne were tried for real, through the shared relay, and reached Cuebot.
+    Fourthwall and Shopify were only checked with their documented example messages. No real payment, pledge, gift or
+    order has come in yet. See
     [What's experimental](../help/experimental.md).

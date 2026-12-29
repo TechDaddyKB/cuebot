@@ -66,7 +66,7 @@ internal static class ObsbotSubActions
     {
         ParameterDescriptor Device() => new(DeviceKey, "Camera")
         {
-            Help = "1-4 (OBSBOT Center's device order); empty = the camera selected in OBSBOT Center",
+            Help = "1 is the first camera in OBSBOT Center's device order; empty = the camera selected in OBSBOT Center",
             Suggestions = () => obsbot.Current.Devices.Where(d => d.Connected).Select(d => (d.Index + 1).ToString(CultureInfo.InvariantCulture)),
         };
         ParameterDescriptor Series() => new("series", "Camera series", ParameterKind.Choice)
@@ -81,7 +81,7 @@ internal static class ObsbotSubActions
         [
             Make("obsbot.selectDevice", "Select camera",
                 [new(DeviceKey, "Camera") { DefaultValue = "1", Help = "1-4 in OBSBOT Center's device list" }],
-                (_, v, ct) => SendPlain(P.General + "SelectDevice", ct, DeviceIndex(v[DeviceKey]) ?? 0)),
+                (_, v, ct) => SendPlain(P.General + "SelectDevice", ct, SelectableIndex(v[DeviceKey]))),
             Make("obsbot.wakeSleep", "Wake / sleep camera", [Switch("Wake", "Sleep"), Device()], async (ctx, v, ct) =>
                 ctx.Args["obsbot.awake"] = await WakeSleepAsync(obsbot, v, ct).ConfigureAwait(false)),
             Make("obsbot.resetGimbal", "Reset gimbal", [Device()], (_, v, ct) => Send(P.General + "ResetGimbal", v, ct, 0)),
@@ -206,22 +206,55 @@ internal static class ObsbotSubActions
     private static async Task<bool> WakeSleepAsync(ObsbotService obsbot, ParameterValues v, CancellationToken ct)
     {
         var mode = ParseWake(v[StateKey]);
-        var awake = mode == SwitchMode.Toggle
-            ? !((obsbot.Current.Awake ?? (await obsbot.RefreshAsync(ct).ConfigureAwait(false)).Awake) ?? true)
-            : mode == SwitchMode.On;
+        var awake = mode == SwitchMode.Toggle ? !await IsAwakeAsync(obsbot, v, ct).ConfigureAwait(false) : mode == SwitchMode.On;
         await SendToDevice(obsbot, P.General + "WakeSleep", v, ct, awake ? 1 : 0).ConfigureAwait(false);
         return awake;
+    }
+
+    // DeviceInfo has the run state of the camera selected in OBSBOT Center only, and the sheet has no query for another one.
+    // It is asked for now, because the last poll may be about the camera that was selected before.
+    private static async Task<bool> IsAwakeAsync(ObsbotService obsbot, ParameterValues v, CancellationToken ct)
+    {
+        if (obsbot.IsDirect) return true;   // SendChecked refuses the command: a Tail reached directly has none
+        var device = DeviceIndex(v[DeviceKey]);
+        var answered = await AskSelectedAsync(obsbot, ct).ConfigureAwait(false);
+        var state = obsbot.Current;
+        if (device is null) return state.Awake ?? true;
+        if (answered && state.SelectedDevice == device && state.Awake is { } awake) return awake;
+        throw new StreamAppRequestException(answered
+            ? $"Toggle cannot be used for camera {device + 1} now: OBSBOT Center only tells if the selected camera is awake, and camera {device + 1} is not selected. Choose Wake or Sleep, or select the camera first."
+            : "OBSBOT Center did not answer, so Cuebot does not know if the camera is awake. Choose Wake or Sleep instead of Toggle.");
     }
 
     private static async Task<bool> AiLockAsync(ObsbotService obsbot, ParameterValues v, CancellationToken ct)
     {
         var mode = ParseLock(v[StateKey]);
-        var locked = mode == SwitchMode.Toggle
-            ? !((obsbot.Current.AiLocked ?? (await obsbot.RefreshAsync(ct).ConfigureAwait(false)).AiLocked) ?? false)
-            : mode == SwitchMode.On;
+        var locked = mode == SwitchMode.Toggle ? !await IsAiLockedAsync(obsbot, v, ct).ConfigureAwait(false) : mode == SwitchMode.On;
         await SendToDevice(obsbot, P.Tiny + "ToggleAILock", v, ct, locked ? 1 : 0).ConfigureAwait(false);
         return locked;
     }
+
+    private static async Task<bool> IsAiLockedAsync(ObsbotService obsbot, ParameterValues v, CancellationToken ct)
+    {
+        if (obsbot.IsDirect) return false;   // SendChecked refuses the command
+        var query = P.Tiny + "GetAiTrackingInfo";
+        if (DeviceIndex(v[DeviceKey]) is not { } device)
+        {
+            await obsbot.AskAsync(new OscMessage(query, 0), m => m.Address == P.AiTrackingInfo, keepOutOfState: false, ct).ConfigureAwait(false);
+            return obsbot.Current.AiLocked ?? false;
+        }
+        // An answer without a camera number is about the selected camera.
+        var selected = await AskSelectedAsync(obsbot, ct).ConfigureAwait(false) && obsbot.Current.SelectedDevice == device;
+        var answer = await obsbot.AskAsync(new OscMessage(query, device, 0),
+            m => m.Address == P.AiTrackingInfo && (m.Args.Count == 2 ? m.Int(0) == device : selected), keepOutOfState: !selected, ct).ConfigureAwait(false);
+        return answer?.Int(answer.Args.Count - 1) is { } locked
+            ? locked == 1
+            : throw new StreamAppRequestException($"OBSBOT Center did not tell if AI tracking of camera {device + 1} is locked. Choose Lock or Unlock instead of Toggle.");
+    }
+
+    /// <summary>Reads which camera is selected in OBSBOT Center, and its state, now. False when OBSBOT Center did not answer.</summary>
+    private static async Task<bool> AskSelectedAsync(ObsbotService obsbot, CancellationToken ct) =>
+        await obsbot.AskAsync(new OscMessage(P.General + "GetDeviceInfo", 0), m => m.Address == P.DeviceInfo, keepOutOfState: false, ct).ConfigureAwait(false) is not null;
 
     private static Task SetZoomAsync(ObsbotService obsbot, ParameterValues v, CancellationToken ct)
     {
@@ -330,15 +363,20 @@ internal static class ObsbotSubActions
         return SendChecked(obsbot, P.Tail2 + "SetAiEnable", null, ct, on);
     }
 
-    /// <summary>"1"-"4" → 0-3 (DeviceInfo and SelectDevice cover four cameras); empty → null (the camera selected in Center).</summary>
+    /// <summary>"1" → 0, "2" → 1 and so on (OBSBOT's sheet sets no limit for the camera number of a command); empty → null (the camera selected in Center).</summary>
     internal static int? DeviceIndex(string text)
     {
         var t = text.Trim();
         if (t.Length == 0) return null;
-        return int.TryParse(t, NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) && n is >= 1 and <= 4
+        return int.TryParse(t, NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) && n >= 1
             ? n - 1
-            : throw new ArgumentException($"Camera must be a number from 1 to 4 (got '{text}').");
+            : throw new ArgumentException($"Camera must be a number: 1 for the first camera, 2 for the second and so on (got '{text}').");
     }
+
+    // SelectDevice (and DeviceInfo) only have room for four cameras.
+    private static int SelectableIndex(string text) => DeviceIndex(text) is var index && index is null or <= 3
+        ? index ?? 0
+        : throw new ArgumentException($"OBSBOT Center can only select camera 1 to 4 (got '{text}'). The other steps take a higher number in Camera.");
 
     /// <summary>
     /// Sends a device command: Center's Tail prefix becomes the camera's own when it is reached directly (no device index
@@ -446,7 +484,7 @@ internal sealed class ObsbotScriptFunctions(ObsbotService obsbot) : IScriptFunct
             await obsbot.SendAsync(new OscMessage(Require(a.GetString("address"), "address"), args), ct).ConfigureAwait(false);
             return true;
         }),
-        new("obsbot.setZoom", "Zoom 0-100 (device 1-4 optional)", ["zoom", ObsbotSubActions.DeviceKey], async (_, a, ct) =>
+        new("obsbot.setZoom", "Zoom 0-100 (device number optional)", ["zoom", ObsbotSubActions.DeviceKey], async (_, a, ct) =>
         {
             await ObsbotSubActions.SendChecked(obsbot, P.General + "SetZoom", ObsbotSubActions.DeviceIndex(a.GetString(ObsbotSubActions.DeviceKey)), ct,
                 (int)Math.Clamp(Math.Round(Num(a, "zoom")), 0, 100)).ConfigureAwait(false);

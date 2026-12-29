@@ -3,6 +3,7 @@
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
     <PackageReference Include="System.Security.Cryptography.ProtectedData" />
     <PackageReference Include="Microsoft.Data.Sqlite" />
+    <PackageReference Include="LiteDB" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Cuebot.Tests" />
@@ -13,6 +14,12 @@
     <!-- The session-bus client (Desktop/DBus) for MPRIS now playing, and its tests. -->
     <InternalsVisibleTo Include="Cuebot.Integrations" />
     <InternalsVisibleTo Include="Cuebot.Integrations.Tests" />
+    <!-- The check that can keep a chat message back (EventBus.Allows). -->
+    <InternalsVisibleTo Include="Cuebot.Twitch.Tests" />
+    <!-- A made-up Streamer.bot folder with Kick rewards (StreamerBotSource.Of). -->
+    <InternalsVisibleTo Include="Cuebot.Kick.Tests" />
+    <!-- Brings speech steps of a made-up source profile over with the real voice aliases. -->
+    <InternalsVisibleTo Include="Cuebot.Speech.Tests" />
   </ItemGroup>
   <ItemGroup>
     <!-- Widgets Cuebot ships (e.g. the chat box), as Cuebot.Core.Widgets.{Folder}.{file}. -->
@@ -21,6 +28,8 @@
     <EmbeddedResource Include="Help\*.json" LogicalName="Cuebot.Core.Help.%(Filename)%(Extension)" />
     <!-- What was tried with the real thing (IntegrationStatuses); the docs build reads the same file. -->
     <EmbeddedResource Include="Status\integrations-status.json" LogicalName="Cuebot.Core.Status.integrations-status.json" />
+    <!-- Destination tables for profile transfer (ProfileDestinationCatalog). -->
+    <EmbeddedResource Include="Transfer\Profile\Destinations\*.json" LogicalName="Cuebot.Core.Transfer.Profile.Destinations.%(Filename)%(Extension)" />
   </ItemGroup>
 
   <!--

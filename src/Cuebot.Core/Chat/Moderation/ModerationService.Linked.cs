@@ -455,13 +455,17 @@ public sealed partial class ModerationService
     /// <summary>The rows of an incident, oldest first.</summary>
     public IReadOnlyList<ModLogEntry> IncidentRows(string incidentId) => Log?.ForIncident(incidentId) ?? [];
 
-    /// <summary>True when some ban or timeout of the incident is still in force.</summary>
+    /// <summary>True when some ban or timeout of the incident is still in force and can be lifted.</summary>
     public bool CanUndoIncident(string incidentId)
     {
         var now = _time.GetUtcNow();
         return IncidentRows(incidentId).Any(r => r.Action is "ban" or "timeout" && r.Result is ModResult.Ok or ModResult.Manual && r.UndoneBy is null
-                                                 && (r.Action == "ban" || r.At.AddSeconds(r.DurationAppliedSeconds ?? r.DurationRequestedSeconds ?? 0) > now));
+                                                 && (r.Action == "ban" || r.At.AddSeconds(r.DurationAppliedSeconds ?? r.DurationRequestedSeconds ?? 0) > now)
+                                                 && CanLift(r));
     }
+
+    /// <summary>False for a timeout on a platform that cannot end one early (YouTube).</summary>
+    public bool CanLift(ModLogEntry row) => row.Action != "timeout" || Capability(row.Platform, ModerationAction.Unban).WhyTimeoutsStay is null;
 
     /// <summary>The "Undo" on the toast after a linked action is offered for 24 hours; the mod log offers it at any time.</summary>
     public bool UndoStillOffered(DateTimeOffset madeAt) => _time.GetUtcNow() - madeAt < UndoToastWindow;

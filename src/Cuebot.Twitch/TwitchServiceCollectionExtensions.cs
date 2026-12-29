@@ -25,6 +25,10 @@ public static class TwitchServiceCollectionExtensions
         services.AddSingleton(sp => new Cuebot.Core.Transfer.ImportAccount("Twitch", () => sp.GetRequiredService<TwitchService>().IsAuthorized, CanChat: true));
         services.AddSingleton(sp => new Cuebot.Core.Transfer.ImportAccount("Twitch bot", () => sp.GetRequiredService<TwitchService>().IsBotAuthorized));
         services.AddSingleton<Cuebot.Core.Chat.IStreamLiveStatus>(sp => sp.GetRequiredService<TwitchService>());
+        services.AddSingleton<Cuebot.Core.Users.WatchTime.IViewerListSource>(sp => sp.GetRequiredService<TwitchService>());
+        services.AddSingleton<Cuebot.Core.Transfer.Profile.Import.ISourceTextProvider, TwitchSourceText>();
+        services.AddSingleton<Cuebot.Core.Transfer.StreamerBot.Folder.IStreamerBotPart, Transfer.StreamerBotTwitchRewardsPart>();
+        services.AddSingleton<Cuebot.Core.Transfer.StreamerBot.Folder.IStreamerBotPart, Transfer.StreamerBotSubCounterPart>();
         services.AddSingleton<Cuebot.Core.Games.IStreamCategoryTarget>(sp => new TwitchCategoryTarget(sp.GetRequiredService<TwitchService>()));
         services.AddSingleton<Cuebot.Core.Rewards.IChannelRewards>(sp => new TwitchChannelRewards(sp.GetRequiredService<TwitchService>()));
         services.AddSingleton<ITriggerProvider>(sp =>
@@ -56,6 +60,7 @@ public static class TwitchServiceCollectionExtensions
             new TwitchChannelRoles(() => sp.GetRequiredService<TwitchService>().Api, sp.GetRequiredService<AppLog>()));
         services.AddSingleton<Cuebot.Core.Commands.IViewerStatusSource>(sp => new TwitchViewerStatus(() => sp.GetRequiredService<TwitchService>().Api));
         services.AddSingleton<Cuebot.Core.Chat.IBanListSource>(sp => new TwitchViewerStatus(() => sp.GetRequiredService<TwitchService>().Api));
+        services.AddSingleton<Cuebot.Core.Chat.AutoModeration.IAccountAgeSource>(sp => new TwitchViewerStatus(() => sp.GetRequiredService<TwitchService>().Api));
         return services;
     }
 }

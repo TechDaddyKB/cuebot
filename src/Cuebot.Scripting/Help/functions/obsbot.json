@@ -37,7 +37,7 @@
       "description": "Zooms your OBSBOT camera in or out.",
       "parameters": {
         "zoom": "How far to zoom, 0 (all the way out) to 100 (all the way in).",
-        "device": "Optional. Which camera in OBSBOT Center, 1 to 4. Leave it out for the selected one."
+        "device": "Optional. Which camera in OBSBOT Center: 1 is the first one in its list. Leave it out for the selected one."
       },
       "returns": "true when sent.",
       "example": { "zoom": 50 }
@@ -48,7 +48,7 @@
         "pan": "Optional. Left/right in degrees, -129 to 129 (a Tail 2 reached directly: -159 to 159). Default 0 (straight ahead).",
         "pitch": "Optional. Up/down in degrees, -59 to 59 (a Tail 2 reached directly: -62 to 62). Default 0.",
         "speed": "Optional. How fast it turns, 0 to 90. Default 50.",
-        "device": "Optional. Which camera in OBSBOT Center, 1 to 4. Leave it out for the selected one."
+        "device": "Optional. Which camera in OBSBOT Center: 1 is the first one in its list. Leave it out for the selected one."
       },
       "returns": "true when sent.",
       "example": { "pan": 30, "pitch": -10, "speed": 40 }
@@ -57,7 +57,7 @@
       "description": "Moves your OBSBOT camera to one of its saved positions (presets).",
       "parameters": {
         "preset": "Optional. Which preset, 1 to 3. Default 1.",
-        "device": "Optional. Which camera in OBSBOT Center, 1 to 4. Leave it out for the selected one."
+        "device": "Optional. Which camera in OBSBOT Center: 1 is the first one in its list. Leave it out for the selected one."
       },
       "returns": "true when sent.",
       "example": { "preset": 2 }

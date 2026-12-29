@@ -66,6 +66,9 @@ public sealed class ThroneWebhookHandler : WebhookServiceBase
     protected override string SecretName => "Throne signature (or the Cuebot URL token)";
     public override IReadOnlyList<string> TestEventKinds => ["giftPurchased", "contributionPurchased", "giftCrowdfunded"];
 
+    /// <summary>The path is the Cuebot URL token.</summary>
+    public override string PublicPath(WebhookDelivery delivery) => "";
+
     private protected override bool Verify(WebhookDelivery delivery)
     {
         if (!CheckSignature(_publicKey, delivery)) return false;

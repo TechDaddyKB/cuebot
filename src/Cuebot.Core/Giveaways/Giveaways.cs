@@ -93,7 +93,7 @@ public static class GiveawayEvents
 /// tickets (and luck), never the same viewer twice; a redraw adds one more; cancelling refunds every ticket. The
 /// running giveaway is kept in giveaways.json. States go to overlay pages as <c>cuebot-giveaway</c>.
 /// </summary>
-public sealed class Giveaways : IPeriodicService, IDisposable
+public sealed partial class Giveaways : IPeriodicService, Users.IViewerDataStore, IDisposable
 {
     public const string OpenStatus = "open";
     public const string ClosedStatus = "closed";
@@ -126,7 +126,14 @@ public sealed class Giveaways : IPeriodicService, IDisposable
         _time = time ?? TimeProvider.System;
         _random = random ?? Random.Shared;
         if (paths is not null) _file = new JsonFile<GiveawayDocument>(paths.File("giveaways.json"), log);
+        if (points is not null) points.CollectRefundableCurrencies += HoldReset;
         _subscription = bus.Subscribe(OnEvent);
+    }
+
+    private void HoldReset(HashSet<string> held)
+    {
+        lock (_gate)
+            if (Doc.Current is { Status: OpenStatus or ClosedStatus, Options.TicketCost: > 0 } run) held.Add(run.Options.Currency);
     }
 
     private GiveawayDocument Doc => _file?.Value ?? _memory;
@@ -317,7 +324,7 @@ public sealed class Giveaways : IPeriodicService, IDisposable
     private void OnEvent(BotEvent e)
     {
         if (e.Type != ChatHub.MessageEvent || e.Args.GetValueOrDefault("isInternal") is true) return;
-        var words = e.Args.GetString("message").Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var words = e.Args.CommandText().Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
         if (words.Length is 0 or > 2) return;
         var platform = e.Args.GetString("platform");
         var user = e.Args.GetString("user");
@@ -416,6 +423,7 @@ public sealed class Giveaways : IPeriodicService, IDisposable
 
     public void Dispose()
     {
+        if (_points is not null) _points.CollectRefundableCurrencies -= HoldReset;
         _subscription.Dispose();
         _file?.Dispose();
     }

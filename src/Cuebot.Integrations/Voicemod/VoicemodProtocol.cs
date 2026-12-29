@@ -11,6 +11,9 @@ internal static class VoicemodProtocol
 {
     public const int DefaultPort = 59129;
 
+    /// <summary>The id of the voice without an effect.</summary>
+    public const string NoEffectVoice = "nofx";
+
     /// <summary>Ports Voicemod may listen on; the docs ask clients to cycle through them.</summary>
     public static readonly int[] Ports = [59129, 20000, 39273, 42152, 43782, 46667, 35679, 37170, 38501, 33952, 30546];
 

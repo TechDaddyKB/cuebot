@@ -12,7 +12,8 @@ internal static class ObsEventMapper
 
     private const string OutputStarted = "OBS_WEBSOCKET_OUTPUT_STARTED";
     private const string OutputStopped = "OBS_WEBSOCKET_OUTPUT_STOPPED";
-    private const string OutputPaused = "OBS_WEBSOCKET_OUTPUT_PAUSED";
+    internal const string OutputReconnecting = "OBS_WEBSOCKET_OUTPUT_RECONNECTING";
+    internal const string OutputPaused = "OBS_WEBSOCKET_OUTPUT_PAUSED";
     private const string OutputResumed = "OBS_WEBSOCKET_OUTPUT_RESUMED";
     private const string MediaActionPrefix = "OBS_WEBSOCKET_MEDIA_INPUT_ACTION_";
 

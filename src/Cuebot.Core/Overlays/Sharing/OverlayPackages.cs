@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Cuebot.Core.Overlays.Widgets;
+using Cuebot.Core.Overlays.Wheels;
 
 namespace Cuebot.Core.Overlays.Sharing;
 
@@ -107,6 +108,9 @@ public sealed partial class OverlayPackages(OverlayStore overlays, ElementStore 
                     ["builtIn"] = BuiltInWidgets.KindOf(element),
                     ["cuebot"] = cuebots,
                 };
+                // Whoever opens the package approves the code for themselves, whatever was approved here.
+                if (element?.Review is not null || layer.CodeNeedsApproval) widgets[id]!["needsApproval"] = true;
+                if (Wheel.From(element) is { } wheel) widgets[id]!["wheel"] = WithoutActions(wheel);
                 node["widget"] = id;
                 foreach (var (_, get) in Panes) Collect(get(widget), assetNames);
             }
@@ -233,6 +237,13 @@ public sealed partial class OverlayPackages(OverlayStore overlays, ElementStore 
         }
     }
 
+    // Shared wheels carry their design only. Never let a package point at an action, or decide about points, on the receiving profile.
+    private static JsonNode WithoutActions(Wheel design)
+    {
+        design.Validate();
+        return (design with { Fallback = null, Refund = false, Prizes = design.Prizes.Select(p => p with { Action = null }).ToArray() }).Settings();
+    }
+
     private OverlayLayer? AddWidget(Overlay overlay, ZipArchive zip, string id, JsonObject info, string layerName)
     {
         string Pane(string file) =>
@@ -243,19 +254,33 @@ public sealed partial class OverlayPackages(OverlayStore overlays, ElementStore 
         };
         var builtIn = Str(info["builtIn"]);
         JsonObject? settings = null;
+        WidgetCode? shipped = null;
         if (builtIn.Length > 0)
         {
-            var shipped = builtIn == BuiltInWidgets.AlertBoxKind ? BuiltInWidgets.AlertBox() : BuiltInWidgets.For(builtIn);
+            shipped = builtIn == BuiltInWidgets.AlertBoxKind ? BuiltInWidgets.AlertBox() : BuiltInWidgets.For(builtIn);
             if (shipped is null) builtIn = "";   // a kind this Cuebot does not know: an ordinary widget
             else
             {
                 settings = new JsonObject { ["builtIn"] = builtIn };
+                if (builtIn == "wheel")
+                {
+                    widget = shipped;
+                    try { settings["wheel"] = WithoutActions(info["wheel"]?.Deserialize<Wheel>(JsonSerializerOptions.Web) ?? Wheel.Sample()); }
+                    catch (Exception ex) when (ex is JsonException or InvalidOperationException)
+                    {
+                        throw new PackageFormatException("Check the prize wheel in this package.", ex);
+                    }
+                }
                 // The alert box and media player keep Cuebot's own code; their settings and CSS come from the package.
                 if (Privileged.Contains(builtIn)) widget = shipped with { Data = widget.Data, CssOverride = widget.CssOverride };
             }
         }
         var name = Str(info["name"]) is { Length: > 0 } n ? n : layerName;
-        return library.AddCustomWidget(overlay.Id, name, widget, settings);
+        // Only Cuebot's own panes with ordinary settings can travel without another review.
+        shipped ??= BuiltInWidgets.ChatBox();
+        var needsApproval = widget != (shipped with { Data = widget.Data })
+            || info["needsApproval"] is JsonValue v && v.TryGetValue<bool>(out var needs) && needs;
+        return library.AddCustomWidget(overlay.Id, name, widget, settings, needsApproval);
     }
 
     /// <summary>Copies a packaged layer's place, size and look onto the layer just made.</summary>

@@ -10,6 +10,12 @@ namespace Cuebot.Webhooks.Services;
 /// <summary>Fourthwall refused the API user (HTTP 401/403): the user has to check the credentials.</summary>
 public sealed class FourthwallAuthException(string message) : Exception(message);
 
+/// <summary>Fourthwall answered with an error; <see cref="Code"/> is its error code (like GIVEAWAY_DRAW_ALREADY_FINISHED), "" when it named none.</summary>
+public sealed class FourthwallApiException(string message, HttpStatusCode status, string code) : HttpRequestException(message, null, status)
+{
+    public string Code { get; } = code;
+}
+
 /// <summary>The shop the API user belongs to.</summary>
 public sealed record FourthwallShopInfo(string Id, string Name, string Domain, string PublicDomain, string Status);
 
@@ -28,7 +34,8 @@ public sealed record FourthwallProductInfo(string Id, string Name, string Slug, 
 public sealed record FourthwallWebhookConfig(string Id, string Url, IReadOnlyList<string> AllowedTypes);
 
 /// <summary>One event Fourthwall sent (or tried to send), with the body it sent.</summary>
-public sealed record FourthwallWebhookEventInfo(string Id, string Type, DateTimeOffset? CreatedAt, string Body, string State, string Error, bool TestMode);
+public sealed record FourthwallWebhookEventInfo(string Id, string Type, DateTimeOffset? CreatedAt, string Body, string State, string Error, bool TestMode,
+    string Url = "");
 
 /// <summary>A promotion (discount code).</summary>
 public sealed record FourthwallPromotionInfo(string Id, string Type, string Code, string Status, int UsageCount, int MaxUses);
@@ -37,13 +44,16 @@ public sealed record FourthwallPromotionInfo(string Id, string Type, string Code
 public sealed record FourthwallThankYouInfo(string Id, string OrderId, string Name, string Products, string Message, double Amount, string Currency,
     string State, DateTimeOffset? CreatedAt);
 
-/// <summary>The stream gifting setup (platform TWITCH, STREAMELEMENTS, OPEN_API or NOT_SELECTED).</summary>
-public sealed record FourthwallGiftingConfig(bool Enabled, int EntryTimeLimitSeconds, string Platform);
+/// <summary>
+/// The stream gifting setup (platform TWITCH, STREAMELEMENTS, OPEN_API or NOT_SELECTED). The shipping and product rules are
+/// kept as Fourthwall sent them (JSON, "" when missing), so taking the slot can send them back unchanged.
+/// </summary>
+public sealed record FourthwallGiftingConfig(bool Enabled, int EntryTimeLimitSeconds, string Platform, string Shipping = "", string Products = "");
 
 /// <summary>An order or donation for totals.</summary>
 public sealed record FourthwallSale(string Id, DateTimeOffset? CreatedAt, double Amount, string Currency, string Status, string Source);
 
-/// <summary>A gift draw entrant from Twitch chat.</summary>
+/// <summary>A gift draw entrant (or winner) from Twitch chat.</summary>
 public sealed record FourthwallDrawEntrant(string UserId, string UserName);
 
 /// <summary>Giveaway links made for one product.</summary>
@@ -142,11 +152,9 @@ public sealed class FourthwallApi(HttpClient http, Func<FourthwallOptions> optio
         return SendAsync(HttpMethod.Put, "/open-api/v1.0/streaming/start", [], new JsonObject { ["services"] = new JsonArray(service) }, ct);
     }
 
-    public Task EndStreamingAsync(string broadcasterId, string broadcasterLogin, CancellationToken ct) =>
-        SendAsync(HttpMethod.Put, "/open-api/v1.0/streaming/end", [], new JsonObject
-        {
-            ["services"] = new JsonArray(new JsonObject { ["type"] = "TWITCH", ["broadcasterId"] = broadcasterId, ["broadcasterLogin"] = broadcasterLogin }),
-        }, ct);
+    /// <summary>PUT /streaming/end: only the service's name, not the objects the start call takes.</summary>
+    public Task EndStreamingAsync(CancellationToken ct) =>
+        SendAsync(HttpMethod.Put, "/open-api/v1.0/streaming/end", [], new JsonObject { ["services"] = new JsonArray("TWITCH") }, ct);
 
     /// <summary>"ONLINE" / "OFFLINE" for the Twitch service, "" when none is listed.</summary>
     public async Task<string> StreamingStatusAsync(CancellationToken ct)
@@ -155,17 +163,37 @@ public sealed class FourthwallApi(HttpClient http, Func<FourthwallOptions> optio
         return doc.Items("services").FirstOrDefault(s => s.Str("type") == "TWITCH") is { ValueKind: JsonValueKind.Object } t ? t.Str("status") : "";
     }
 
-    public async Task<FourthwallGiftingConfig> GiftingConfigAsync(CancellationToken ct)
+    public async Task<FourthwallGiftingConfig> GiftingConfigAsync(CancellationToken ct) =>
+        Gifting(await SendAsync(HttpMethod.Get, "/open-api/v1.0/gifting/config", [], null, ct).ConfigureAwait(false));
+
+    /// <summary>
+    /// PUT /gifting/config with <c>enabled</c> true and the other rules as they are. This gives the Open API (Cuebot) the
+    /// shop's only gifting slot and takes it from whoever had it, so only do it when the user confirmed it.
+    /// </summary>
+    public async Task<FourthwallGiftingConfig> TakeGiftingSlotAsync(FourthwallGiftingConfig current, CancellationToken ct) =>
+        Gifting(await SendAsync(HttpMethod.Put, "/open-api/v1.0/gifting/config", [], new JsonObject
+        {
+            ["enabled"] = true, ["entryTimeLimitSeconds"] = Math.Clamp(current.EntryTimeLimitSeconds, 20, 180),
+            ["shipping"] = JsonNode.Parse(current.Shipping), ["products"] = JsonNode.Parse(current.Products),
+        }, ct).ConfigureAwait(false));
+
+    private static FourthwallGiftingConfig Gifting(JsonElement doc) =>
+        new(doc.Bool("enabled"), (int)doc.Number("entryTimeLimitSeconds"), doc.Str("platform"),
+            doc.Child("shipping") is { ValueKind: JsonValueKind.Object } s ? s.GetRawText() : "",
+            doc.Child("products") is { ValueKind: JsonValueKind.Object } p ? p.GetRawText() : "");
+
+    /// <summary>GET /gifting/draw/{id}: whether any of the draw's gifts has a winner.</summary>
+    public async Task<bool> DrawHasWinnersAsync(string drawId, CancellationToken ct)
     {
-        var doc = await SendAsync(HttpMethod.Get, "/open-api/v1.0/gifting/config", [], null, ct).ConfigureAwait(false);
-        return new FourthwallGiftingConfig(doc.Bool("enabled"), (int)doc.Number("entryTimeLimitSeconds"), doc.Str("platform"));
+        var doc = await SendAsync(HttpMethod.Get, $"/open-api/v1.0/gifting/draw/{Uri.EscapeDataString(drawId)}", [], null, ct).ConfigureAwait(false);
+        return doc.Items("gifts").Any(g => g.Child("winner") is { ValueKind: JsonValueKind.Object });
     }
 
-    /// <summary>PUT /gifting/draw/{id}/finish with the entrants; Fourthwall picks the winners from them.</summary>
-    public Task FinishDrawAsync(string drawId, IReadOnlyList<FourthwallDrawEntrant> entrants, CancellationToken ct) =>
+    /// <summary>PUT /gifting/draw/{id}/finish with the winners (Fourthwall does not pick them), at most one per gift.</summary>
+    public Task FinishDrawAsync(string drawId, IReadOnlyList<FourthwallDrawEntrant> winners, CancellationToken ct) =>
         SendAsync(HttpMethod.Put, $"/open-api/v1.0/gifting/draw/{Uri.EscapeDataString(drawId)}/finish", [], new JsonObject
         {
-            ["participants"] = new JsonArray([.. entrants.Select(e => (JsonNode)new JsonObject
+            ["participants"] = new JsonArray([.. winners.Select(e => (JsonNode)new JsonObject
             {
                 ["service"] = "TWITCH", ["userId"] = e.UserId, ["userName"] = e.UserName,
             })]),
@@ -290,13 +318,21 @@ public sealed class FourthwallApi(HttpClient http, Func<FourthwallOptions> optio
     private static FourthwallWebhookConfig Webhook(JsonElement w) =>
         new(w.Str("id"), w.Str("url"), [.. w.Items("allowedTypes").Select(JsonReaders.Text)]);
 
-    /// <summary>The newest events Fourthwall sent (one page).</summary>
-    public async Task<IReadOnlyList<FourthwallWebhookEventInfo>> WebhookEventsAsync(int size, CancellationToken ct)
+    /// <summary>At most this many pages of 100 events are read at once.</summary>
+    internal const int EventPages = 100;
+
+    /// <summary>
+    /// The events of every webhook in the shop, of the types Cuebot handles. Fourthwall promises no order and an event can
+    /// be on two pages, so every page is read and repeats are dropped by id.
+    /// </summary>
+    public async Task<IReadOnlyList<FourthwallWebhookEventInfo>> WebhookEventsAsync(CancellationToken ct)
     {
-        var doc = await SendAsync(HttpMethod.Get, "/open-api/v1.0/webhook-events",
-            [("page", "0"), ("size", size.ToString(CultureInfo.InvariantCulture))], null, ct).ConfigureAwait(false);
-        return [.. doc.Items("results").Select(e => new FourthwallWebhookEventInfo(e.Str("id"), e.Str("type"), Time(e.Str("createdAt")),
-            e.Child("body") is { ValueKind: JsonValueKind.Object } o ? o.GetRawText() : e.Str("body"), e.Str("state"), e.Str("error"), e.Bool("testMode")))];
+        var events = new Dictionary<string, FourthwallWebhookEventInfo>(StringComparer.Ordinal);
+        await foreach (var e in PagesAsync("/open-api/v1.0/webhook-events", [("type", string.Join(',', WebhookTypes))], 100, ct, EventPages).ConfigureAwait(false))
+            events.TryAdd(e.Str("id"), new FourthwallWebhookEventInfo(e.Str("id"), e.Str("type"), Time(e.Str("createdAt")),
+                e.Child("body") is { ValueKind: JsonValueKind.Object } o ? o.GetRawText() : e.Str("body"), e.Str("state"), e.Str("error"), e.Bool("testMode"),
+                e.Str("url")));
+        return [.. events.Values];
     }
 
     // ---- thank-yous ----
@@ -421,9 +457,13 @@ public sealed class FourthwallApi(HttpClient http, Func<FourthwallOptions> optio
                     : "Fourthwall refused the API user (401). Check the Open API user name and password.");
             var text = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
             if (response.StatusCode == HttpStatusCode.TooManyRequests)
-                throw new HttpRequestException("Fourthwall is rate limiting Cuebot (too many requests); try again in a minute.");
+                throw new HttpRequestException("Fourthwall is rate limiting Cuebot (too many requests); try again in a minute.", null, response.StatusCode);
             if (!response.IsSuccessStatusCode)
-                throw new HttpRequestException($"Fourthwall answered {(int)response.StatusCode} {response.ReasonPhrase}{ErrorCode(text)}");
+            {
+                var code = ErrorCode(text);
+                throw new FourthwallApiException($"Fourthwall answered {(int)response.StatusCode} {response.ReasonPhrase}{(code.Length > 0 ? $" ({code})" : "")}",
+                    response.StatusCode, code);
+            }
             return text.Trim().Length == 0 ? JsonReaders.ParseBody("{}") : JsonReaders.TryParse(text) ?? JsonReaders.ParseBody("{}");
         }
     }
@@ -432,8 +472,7 @@ public sealed class FourthwallApi(HttpClient http, Func<FourthwallOptions> optio
     private static string ErrorCode(string text)
     {
         if (JsonReaders.TryParse(text) is not { ValueKind: JsonValueKind.Object } e) return "";
-        var code = e.Str("code").Length > 0 ? e.Str("code") : e.Str("error");
-        return code.Length > 0 ? $" ({code})" : "";
+        return e.Str("code").Length > 0 ? e.Str("code") : e.Str("error");
     }
 
     internal static DateTimeOffset? Time(string text) =>

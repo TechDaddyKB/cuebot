@@ -66,7 +66,7 @@ Runs when someone donates to you on Fourthwall. Great for a thank-you. By defaul
 
 ## Gift Draw Ended
 
-Runs when a Fourthwall gift draw ends and the winners are known. Post the winners and their claim links in chat. Needs your Fourthwall webhook set up on the Webhooks page.
+Runs when a Fourthwall gift draw ends and the winners are known. Post the winners in chat with fw.gifts[0].redeemUri, the page where they sign in and claim. Never post fw.giftUrls: those links are private. Needs your Fourthwall webhook set up on the Webhooks page.
 
 | Setting | What to put in |
 | --- | --- |
@@ -84,9 +84,9 @@ Runs when a Fourthwall gift draw ends and the winners are known. Post the winner
 | `%fw.winners%` | The winners' names joined with commas ("Anonymous" for a blank name) |
 | `%fw.winnerCount%` | How many winners there are |
 | `%fw.gifts[0].winner%` | The first winner (use 1, 2... for the next ones) |
-| `%fw.gifts[0].redeemUri%` | The first winner's claim link from Fourthwall |
+| `%fw.gifts[0].redeemUri%` | The shop page where a winner signs in with Twitch and claims the gift. Safe to post in chat (it is the same for every winner) |
 | `%fw.gifts[0].selectedAt%` | When the first winner was picked |
-| `%fw.giftUrls%` | Claim links for every gift, separated by spaces (needs the shop address or the API) |
+| `%fw.giftUrls%` | Private: each gift's own page, separated by spaces. Whoever opens one can take the gift, so never post them (needs the shop address or the API) |
 | `%isTest%` | True when this is a test event, not a real one |
 | `%isReplay%` | True when Cuebot found this event later in Fourthwall's event list (catch-up) instead of receiving it |
 | `%delaySeconds%` | For a caught-up event: about how many seconds late it is |
@@ -110,9 +110,9 @@ Runs when a Fourthwall gift draw starts, where winners get picked. When Cuebot r
 | `%fw.offer.name%` | The name of the gift item |
 | `%fw.drawId%` | Fourthwall's id for the draw |
 | `%fw.durationSeconds%` | How long the draw lasts, in seconds |
-| `%fw.cuebotRunsDraw%` | True when Cuebot collects entries for this draw from Twitch chat |
+| `%fw.cuebotRunsDraw%` | True when Cuebot collects entries for this draw from Twitch chat. False when the draw reached Cuebot too late to enter |
 | `%fw.entryCommand%` | What viewers type to enter, like !enter |
-| `%fw.giftUrls%` | Where winners will claim the gifts (needs the shop address or the API) |
+| `%fw.giftUrls%` | Private: each gift's own page. Whoever opens one can take the gift, so never post them (needs the shop address or the API) |
 | `%isTest%` | True when this is a test event, not a real one |
 | `%isReplay%` | True when Cuebot found this event later in Fourthwall's event list (catch-up) instead of receiving it |
 | `%delaySeconds%` | For a caught-up event: about how many seconds late it is |
@@ -121,7 +121,7 @@ Runs when a Fourthwall gift draw starts, where winners get picked. When Cuebot r
 
 ## Gift Purchase
 
-Runs when someone buys gifts on Fourthwall for viewers to win. Shows as a merch alert (with gift set) in overlays. Needs your Fourthwall webhook set up on the Webhooks page.
+Runs when someone buys gifts on Fourthwall for viewers to win. Shows as a merch alert (with gift set) in overlays. It runs again when a gift's draw is redone, with amount 0. Needs your Fourthwall webhook set up on the Webhooks page.
 
 | Setting | What to put in |
 | --- | --- |
@@ -145,12 +145,13 @@ Runs when someone buys gifts on Fourthwall for viewers to win. Shows as a merch 
 | `%fw.quantity%` | How many gifts were bought |
 | `%fw.offer.name%` | The name of the gift item |
 | `%fw.offer.imageUrl%` | A picture of the gift item (web link) |
-| `%fw.giftUrls%` | Where winners claim each gift (links separated by spaces; needs the shop address on the Webhooks page or the Fourthwall API) |
-| `%fw.giftUrl%` | The first claim link |
-| `%fw.gifts[0].id%` | The first gift's id (use 1, 2... for the next ones) |
+| `%fw.giftUrls%` | Private: each gift's own page (links separated by spaces). Whoever opens one can take the gift, so never post them. Needs the shop address on the Webhooks page or the Fourthwall API |
+| `%fw.giftUrl%` | Private: the first gift's own page. Never post it |
+| `%fw.gifts[0].id%` | Private: the first gift's id (use 1, 2... for the next ones). It is part of the gift's own page, so never post it |
 | `%fw.profit%` | What you earn from the gifts |
 | `%fw.donation%` | Always 0: gifts have no donation (kept for Streamer.bot) |
 | `%fw.discount%` | Always 0: gifts have no discount (kept for Streamer.bot) |
+| `%fw.isRepeatGift%` | True when Fourthwall sent a gift purchase again because its draw was redone. Nobody paid again, so amount is 0 |
 | `%isTest%` | True when this is a test event, not a real one |
 | `%isReplay%` | True when Cuebot found this event later in Fourthwall's event list (catch-up) instead of receiving it |
 | `%delaySeconds%` | For a caught-up event: about how many seconds late it is |

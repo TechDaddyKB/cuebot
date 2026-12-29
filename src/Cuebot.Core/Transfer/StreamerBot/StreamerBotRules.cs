@@ -327,9 +327,10 @@ public sealed partial class StreamerBotMappingTable
         return [("device", ""), ("tag", Str(s, "soundName") ?? ""), ("useFileName", Flag(Bool(s, "useFileNameAsName") ?? false))];
     }
 
-    /// <summary>"useBot" (newer exports) picks the account; "preferredAccount" (older ones) is not decoded, so Default.</summary>
+    /// <summary>"useBot" (newer exports) picks the account; "preferredAccount" (older ones) is not decoded, so Default.
+    /// "fallback" sends with the streamer's account while there is no bot, which is what Default does.</summary>
     private static string SendAs(JsonObject s) =>
-        Bool(s, "useBot", "bot", "sendAsBot") switch { true => "Bot", false => "Broadcaster", _ => "Default" };
+        Bool(s, "useBot", "bot", "sendAsBot") switch { true when Bool(s, "fallback") != true => "Bot", false => "Broadcaster", _ => "Default" };
 
     /// <summary>
     /// A "User Login" field. Older exports sometimes hold a bare argument name ("user"); those become %user%.
@@ -374,18 +375,22 @@ public sealed partial class StreamerBotMappingTable
 
     private static string DeckState(JsonObject s) => Str(s, "state") is { Length: > 0 } state and ("0" or "1") ? state : "Current";
 
-    /// <summary>OBS connections are referenced by id, which a Cuebot profile cannot resolve; the default one is used.</summary>
+    /// <summary>What a whole folder calls the thing an id stands for; null in an export text, which has only the id.</summary>
+    private static string? Named(JsonObject s) => Str(s, Folder.StreamerBotNames.Field);
+
     private static SubActionDefinition Obs(SubActionDefinition step, JsonObject s, ISbMapContext c)
     {
-        ObsConnection(s, c);
-        step.Parameters["connection"] = "";
+        step.Parameters["connection"] = ObsConnection(s, c);
         return step;
     }
 
-    private static void ObsConnection(JsonObject s, ISbMapContext c)
+    /// <summary>The connection's name. OBS connections are referenced by id, which an export text does not explain; then the default one is used.</summary>
+    private static string ObsConnection(JsonObject s, ISbMapContext c)
     {
+        if (Named(s) is { } name) return name;
         if (IsRealId(Str(s, "connectionId", "obsId")))
             c.Warn($"'{c.ActionName}': uses a specific OBS connection (id {Str(s, "connectionId", "obsId")}); it was set to the default connection.");
+        return "";
     }
 
     private static SubActionDefinition MapDelay(JsonObject s, ISbMapContext c)

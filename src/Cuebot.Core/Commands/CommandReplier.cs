@@ -34,24 +34,43 @@ public sealed class CommandReplier : IPeriodicService, IDisposable
 
     private void OnEvent(BotEvent e)
     {
+        if (e.FailureReply is { Length: > 0 } reply)
+        {
+            _ = SendFailureAsync(reply, e.Args);
+            return;
+        }
         if (e.Type != CommandService.TriggeredEvent) return;
         if (!Guid.TryParse(e.Args.GetString("commandId"), out var id) || _store.Get(id) is not { } command) return;
         if (string.IsNullOrWhiteSpace(command.Reply)) return;
-        _ = SendAsync(command, e.Args);
+        var sent = SendAsync(command, e.Args);
+        if (e.RunSelected is not null) e.Reply = sent;
     }
 
-    private async Task SendAsync(CommandDefinition command, IReadOnlyDictionary<string, object?> args)
+    private async Task SendFailureAsync(string template, IReadOnlyDictionary<string, object?> args)
+    {
+        try
+        {
+            var text = VariableResolver.Resolve(template, args, _globals).Trim();
+            if (text.Length == 0) return;
+            if (BlockReason(template, text, _store.Snapshot) is { } reason)
+                _log.Warn(Source, $"Hint of '{args.GetString("commandName")}' not sent: {reason}");
+            else await _chat.SendAsync(args.GetString("platform"), text).ConfigureAwait(false);
+        }
+        catch (Exception ex) { _log.Warn(Source, $"Could not send a command hint: {ex.Message}"); }
+    }
+
+    private async Task<bool> SendAsync(CommandDefinition command, IReadOnlyDictionary<string, object?> args)
     {
         try
         {
             var template = PickLine(command);
-            if (template.Length == 0) return;
+            if (template.Length == 0) return false;
             var text = VariableResolver.Resolve(template, args, _globals).Trim();
-            if (text.Length == 0) return;
+            if (text.Length == 0) return false;
             if (BlockReason(template, text, _store.Snapshot) is { } reason)
             {
                 _log.Warn(Source, $"Reply of '{command.Name}' not sent: {reason}");
-                return;
+                return false;
             }
             var platform = command.ReplyTo == CommandReplyTarget.AllPlatforms ? ChatHub.AllPlatforms : args.GetString("platform");
             var options = command.ReplyAs switch
@@ -61,10 +80,12 @@ public sealed class CommandReplier : IPeriodicService, IDisposable
                 _ => ChatSendOptions.Default,
             };
             await _chat.SendAsync(platform, text, options).ConfigureAwait(false);
+            return true;
         }
         catch (Exception ex)
         {
             _log.Warn(Source, $"Reply of '{command.Name}' could not be sent: {ex.Message}");
+            return false;
         }
     }
 
@@ -94,7 +115,9 @@ public sealed class CommandReplier : IPeriodicService, IDisposable
             if (!other.Enabled || string.IsNullOrWhiteSpace(other.Reply) || other.Commands.Count == 0) continue;
             try
             {
-                if (CommandMatcher.MatchAny(text, other.Commands, other.Mode, other.Location, other.CaseSensitive) is not null)
+                if (other.ExtraRules?.Routing is not null
+                    ? CommandCandidate.Choose(null, other, text) is not null
+                    : CommandMatcher.MatchAny(text, other.Commands, other.Mode, other.Location, other.CaseSensitive) is not null)
                     return $"it would run the reply command '{other.Name}'";
             }
             catch (Exception)

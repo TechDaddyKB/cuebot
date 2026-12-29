@@ -35,11 +35,19 @@ internal sealed class FakeObsState
     public string CurrentScene { get; set; }
     public string? PreviewScene { get; set; }
     public bool StudioMode { get; set; }
+    /// <summary>From 33 on, MONITOR_ONLY becomes MONITOR_AND_OUTPUT, as in the real OBS 33.0.3.</summary>
+    public string ObsVersion { get; set; } = "32.2.2";
+    private bool HasMonitorOnly => int.Parse(ObsVersion.Split('.')[0]) < 33;
+
+    /// <summary>Request types OBS refuses.</summary>
+    public HashSet<string> Refused { get; } = [];
     public string Transition { get; set; } = "Fade";
     public int TransitionDuration { get; set; } = 300;
     public bool Streaming { get; set; }
     public bool Recording { get; set; }
     public bool RecordPaused { get; set; }
+    /// <summary>Recording quality "Same as stream": OBS answers yes to a pause and goes on.</summary>
+    public bool RecordsTheStream { get; set; }
     public bool ReplayBuffer { get; set; }
     public bool VirtualCam { get; set; }
     public string Profile { get; set; } = "Default";
@@ -57,6 +65,8 @@ internal sealed class FakeObsState
     public Dictionary<string, JsonElement> PersistentData { get; } = new();
     public Dictionary<string, string?> ProfileParameters { get; } = new() { ["Output|Mode"] = "Simple" };
     public Dictionary<string, int> Video { get; } = new() { ["baseWidth"] = 1920, ["baseHeight"] = 1080, ["outputWidth"] = 1280, ["outputHeight"] = 720, ["fpsNumerator"] = 60, ["fpsDenominator"] = 1 };
+    /// <summary>Scenes of the "Vertical" canvas (c-vert), by name; only for requests that need to tell the canvases apart.</summary>
+    public Dictionary<string, List<Item>> VerticalScenes { get; } = new();
     public List<string> Profiles { get; } = ["Default", "Streaming"];
     public Dictionary<string, (string? Transition, int? Duration)> TransitionOverrides { get; } = new();
 
@@ -76,6 +86,7 @@ internal sealed class FakeObsState
     public sealed class Input
     {
         public Dictionary<string, JsonElement> Settings { get; set; } = new();
+        public string Uuid { get; } = Guid.NewGuid().ToString();
         public bool Muted { get; set; }
         public double VolumeDb { get; set; }
         public Dictionary<string, bool> Tracks { get; } = new() { ["1"] = true, ["2"] = false, ["3"] = false, ["4"] = false, ["5"] = false, ["6"] = false };
@@ -116,17 +127,20 @@ internal sealed class FakeObsState
 
     private FakeReply HandleCore(string type, JsonElement d)
     {
+        if (Refused.Contains(type)) return FakeReply.Fail(604, "Refused.");
         switch (type)
         {
-            case "GetVersion": return Ok(new { obsVersion = "32.2.2", obsWebSocketVersion = "5.7.4" });
+            case "GetVersion": return Ok(new { obsVersion = ObsVersion, obsWebSocketVersion = "5.7.4" });
             case "GetGroupList": return Ok(new { groups = Groups.Keys.ToArray() });
+            case "GetSceneList" when Str(d, "canvasUuid") == "c-vert":
+                return Ok(new { scenes = VerticalScenes.Keys.Select(name => new { sceneName = name, sceneUuid = "vert:" + name }).ToArray() });
             case "GetSceneList":
                 return Ok(new
                 {
                     currentProgramSceneName = CurrentScene,
                     scenes = Scenes.Keys.Select((name, i) => new { sceneName = name, sceneIndex = Scenes.Count - 1 - i }).ToArray(),
                 });
-            case "GetInputList": return Ok(new { inputs = Inputs.Keys.Select(n => new { inputName = n }).ToArray() });
+            case "GetInputList": return Ok(new { inputs = Inputs.Select(i => new { inputName = i.Key, inputUuid = i.Value.Uuid }).ToArray() });
             case "GetCurrentProgramScene": return Ok(new { currentProgramSceneName = CurrentScene });
             case "SetCurrentProgramScene":
                 CurrentScene = Scene(Str(d, "sceneName")).Key;
@@ -203,7 +217,7 @@ internal sealed class FakeObsState
             case "GetInputAudioTracks": return Ok(new { inputAudioTracks = FindInput(d).Tracks });
             case "SetInputAudioTracks":
                 foreach (var p in d.GetProperty("inputAudioTracks").EnumerateObject()) FindInput(d).Tracks[p.Name] = p.Value.GetBoolean();
-                return Ok();
+                return Ok() with { EventsBefore = [("InputAudioTracksChanged", new { inputName = Str(d, "inputName"), inputAudioTracks = FindInput(d).Tracks })] };
             case "GetInputSettings": return Ok(new { inputSettings = FindInput(d).Settings, inputKind = "fake" });
             case "SetInputSettings":
                 FindInput(d).Settings = Merge(FindInput(d).Settings, d.GetProperty("inputSettings"), Overlay(d));
@@ -247,11 +261,13 @@ internal sealed class FakeObsState
                 Recording = Next(type, Recording);
                 RecordPaused &= Recording;
                 return Ok() with { EventsBefore = [State("RecordStateChanged", Recording)] };
+            case "PauseRecord" when RecordsTheStream: return Ok();
             case "PauseRecord" or "ResumeRecord" or "ToggleRecordPause":
                 RecordPaused = type == "PauseRecord" || (type == "ToggleRecordPause" && !RecordPaused);
+                // Like the real obs-websocket: outputActive is false in the PAUSED event, though GetRecordStatus says true.
                 return Ok() with
                 {
-                    EventsBefore = [("RecordStateChanged", new { outputActive = true, outputState = RecordPaused ? "OBS_WEBSOCKET_OUTPUT_PAUSED" : "OBS_WEBSOCKET_OUTPUT_RESUMED" })],
+                    EventsBefore = [("RecordStateChanged", new { outputActive = !RecordPaused, outputState = RecordPaused ? "OBS_WEBSOCKET_OUTPUT_PAUSED" : "OBS_WEBSOCKET_OUTPUT_RESUMED" })],
                 };
             case "StartReplayBuffer" or "StopReplayBuffer" or "ToggleReplayBuffer":
                 ReplayBuffer = Next(type, ReplayBuffer);
@@ -316,8 +332,11 @@ internal sealed class FakeObsState
                 RecordDirectory = Str(d, "recordDirectory");
                 return Ok();
             case "SetInputAudioMonitorType":
-                FindInput(d).MonitorType = Str(d, "monitorType");
-                return Ok();
+                var monitored = FindInput(d);
+                var monitorType = Str(d, "monitorType") is "OBS_MONITORING_TYPE_MONITOR_ONLY" && !HasMonitorOnly ? "OBS_MONITORING_TYPE_MONITOR_AND_OUTPUT" : Str(d, "monitorType");
+                if (monitored.MonitorType == monitorType) return Ok();   // OBS sends no event when nothing changes
+                monitored.MonitorType = monitorType;
+                return Ok() with { EventsBefore = [("InputAudioMonitorTypeChanged", new { inputName = Str(d, "inputName"), monitorType })] };
             case "GetInputAudioMonitorType": return Ok(new { monitorType = FindInput(d).MonitorType });
             case "SetInputAudioBalance":
                 FindInput(d).Balance = d.GetProperty("inputAudioBalance").GetDouble();
@@ -371,7 +390,12 @@ internal sealed class FakeObsState
             case "DuplicateSceneItem":
                 var original = FindItem(d);
                 var copy = new Item(_nextItemId++, original.Source, original.Enabled);
-                Scene(d.TryGetProperty("destinationSceneName", out var dest) ? dest.GetString()! : Str(d, "sceneName")).Value.Insert(0, copy);
+                // Like obs-websocket 5.7.3+: without destinationSceneName the copy goes into the same scene, also when a
+                // destinationSceneUuid is given; with it the UUID wins, and the name alone means the main canvas.
+                var target = !d.TryGetProperty("destinationSceneName", out var dest) ? Scene(Str(d, "sceneName")).Value
+                    : Str(d, "destinationSceneUuid") is { Length: > 0 } uuid ? VerticalScenes[uuid["vert:".Length..]]
+                    : Scene(dest.GetString()!).Value;
+                target.Insert(0, copy);
                 return Ok(new { sceneItemId = copy.Id });
             case "GetSourceActive":
                 return Inputs.TryGetValue(Str(d, "sourceName"), out var activeInput)
@@ -414,6 +438,8 @@ internal sealed class FakeObsState
             case "GetCurrentSceneTransition":
                 return Ok(new { transitionName = Transition, transitionUuid = "t1", transitionKind = "fade_transition", transitionFixed = false, transitionDuration = TransitionDuration, transitionConfigurable = false, transitionSettings = (object?)null });
             case "GetCurrentSceneTransitionCursor": return Ok(new { transitionCursor = 0.25 });
+            case "GetSourceScreenshot" when Str(d, "canvasUuid") == "c-vert" && !VerticalScenes.ContainsKey(Str(d, "sourceName")):
+                return FakeReply.Fail(600, $"No source was found by the name of `{Str(d, "sourceName")}` within the canvas `Vertical`.");
             case "GetSourceScreenshot": return Ok(new { imageData = "data:image/" + Str(d, "imageFormat") + ";base64,QUJD" });
             case "GetPersistentData":
                 return Ok(new { slotValue = PersistentData.TryGetValue(Str(d, "realm") + "|" + Str(d, "slotName"), out var slot) ? (object?)slot : null });

@@ -58,7 +58,7 @@ To update, close StreamController and unzip the new file over the old one.
 
 1. In Cuebot, go to **Buttons › Stream Deck** and open the **Set up** card.
 2. Under **1. Turn on the REST API**, click **Turn on the REST API**.
-3. Under **3. Pair**, click **Copy** next to **API token**.
+3. Under **3. Connect**, click **Copy** next to **API token**.
 4. In StreamController, open the Cuebot plugin's settings: menu (☰) › **Open Settings** › **Plugins** › **Cuebot** ›
    **Open Settings**. The group is called **Connection to Cuebot**.
 5. Paste the token into **API token**. Leave **Host** and **Port** empty unless Cuebot runs on another computer.

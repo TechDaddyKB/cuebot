@@ -22,17 +22,15 @@ Cuebot runs on your computer. You build **actions** ("switch to the BRB scene, p
 choose what **triggers** them: a chat command, a follow, a raid, a channel-point redemption, a donation, a key press,
 a Stream Deck button or a timer. Text-to-speech, chat moderation and your stream gear live in the same app.
 
-> **Cuebot 1.1.1 is here: say "Hey Cuebot!"** Ask it to make a clip or switch scenes, or give it a voice of your own. It
-> also updates itself. See [What's new](https://techdaddykb.github.io/cuebot/guides/start/whats-new/). If something
-> doesn't work the way the guides say, please [tell us](https://github.com/TechDaddyKB/cuebot/issues/new/choose).
->
-> **Coming next:** a simpler menu, a simple view for new streamers, and phone apps made for every phone and tablet. The
-> pictures here and [the guides](https://techdaddykb.github.io/cuebot/guides/start/whats-new/#next-version) already show it.
+> **Cuebot 1.2.0 is here: bring your whole setup.** Move from another bot with your commands, points and viewers. The menu
+> is simpler, and the phone apps fit every phone and tablet. See
+> [What's new](https://techdaddykb.github.io/cuebot/guides/start/whats-new/). If something doesn't work the way the guides
+> say, please [tell us](https://github.com/TechDaddyKB/cuebot/issues/new/choose).
 
 ## What it does
 
 - **Simple to start.** A new Cuebot shows only what most streamers need; **Show everything** brings the rest. Your
-  first action, chat command, reminder or overlay asks only what it needs. *(Next version)*
+  first action, chat command, reminder or overlay asks only what it needs.
 - **Actions and triggers.** Build each action as a list of steps or as a flowchart, with real branching (If/Else,
   Switch, loops). Chat commands, timers, queues, variables and per-viewer points are built in.
 - **All your platforms.** Sign in to Twitch, YouTube, Kick and Rumble. Read every chat in one place, react to events
@@ -52,7 +50,7 @@ a Stream Deck button or a timer. Text-to-speech, chat moderation and your stream
 - **Music and media requests.** Show the song you play (any player on Windows and Linux, or Spotify), react when it
   changes, take Spotify song requests with a `!sr` command, or let viewers queue YouTube videos on your overlay.
 - **Community.** Points, a points store, giveaways, polls and predictions on every platform, quotes and credits.
-  Top spenders per stream, day, week, month or year, or (next version) between dates you choose, across every
+  Top spenders per stream, day, week, month or year, or between dates you choose, across every
   platform and in your own currency. Subathon timers that events add time to, and points goals with steps.
 - **Your gear.** Stream Deck (with or without the Elgato software), browser button decks for your phone, MIDI
   controllers, game controllers, Elgato lights, GoXLR and Wave Link can trigger actions or be controlled by them.
@@ -60,8 +58,8 @@ a Stream Deck button or a timer. Text-to-speech, chat moderation and your stream
   REST API, a Speaker.bot-compatible API and an MCP server for AI apps.
 - **Setup help.** A built-in assistant can set things up for you, using the AI service you choose, or a free model
   on your own computer through Ollama (smaller and less reliable; see the docs).
-- **Coming from Streamer.bot?** Paste a Streamer.bot import string into Cuebot to bring your actions across, also to
-  Linux and Mac. See [how the two compare](https://techdaddydigital.com/cuebot/vs-streamer-bot/).
+- **Coming from Streamer.bot?** Choose your Streamer.bot folder or one of its backups, and Cuebot brings your setup
+  across, also to Linux and Mac. A Streamer.bot import string works too. See [how the two compare](https://techdaddydigital.com/cuebot/vs-streamer-bot/).
 
 Some integrations are built and unit-tested but not yet tried against the real app or service (for example the
 Discord bot, Spotify, VRChat and most cloud voices). The docs mark them; see
@@ -100,8 +98,8 @@ desktop integration and updating.
 
 ## Getting started
 
-1. Start Cuebot and open **Connect** (**Platforms** in 1.1.1). Click **Sign in** for each platform you stream on.
-2. Open **Connect > OBS & Stream Apps** (**Apps** in 1.1.1) and connect OBS (or your stream app).
+1. Start Cuebot and open **Connect**. Click **Sign in** for each platform you stream on.
+2. Open **Connect > OBS & Stream Apps** and connect OBS (or your stream app).
 3. Open **Automation > Actions**, create an action, add a few steps and a trigger, and press **Run** to try it.
 
 The [documentation site](https://techdaddykb.github.io/cuebot/) walks through each part, from your first chat command to

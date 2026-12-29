@@ -82,7 +82,7 @@ Plays a sound from your Voicemod soundboard. Handy for a sound effect reward.
 
 ## Select random voice
 
-Switches Voicemod to a random voice. Fun for a surprise reward.
+Switches Voicemod to a random voice. Fun for a surprise reward. Viewers only hear it while the voice changer is on: use "Set voice changer state" first.
 
 | Setting | What to put in |
 | --- | --- |
@@ -92,7 +92,7 @@ Switches Voicemod to a random voice. Fun for a surprise reward.
 
 ## Select voice
 
-Switches Voicemod to a voice of your choice. Handy as a reward, like a robot voice for a few minutes.
+Switches Voicemod to a voice of your choice. Handy as a reward, like a robot voice for a few minutes. Viewers only hear it while the voice changer is on: use "Set voice changer state" first.
 
 | Setting | What to put in |
 | --- | --- |

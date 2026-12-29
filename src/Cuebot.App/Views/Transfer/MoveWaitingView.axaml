@@ -1,0 +1,79 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Cuebot.App.ViewModels.Transfer"
+             xmlns:tv="using:Cuebot.App.Views.Transfer"
+             x:Class="Cuebot.App.Views.Transfer.MoveWaitingView"
+             x:DataType="vm:MoveWaitingViewModel">
+  <Panel>
+    <tv:MoveWorkView DataContext="{Binding Work}" IsVisible="{Binding IsOn}" />
+    <Panel IsVisible="{Binding HasConfirm}">
+      <tv:MoveConfirmView x:Name="ConfirmPanel" DataContext="{Binding Confirm}" />
+    </Panel>
+
+    <Grid x:Name="ListPanel" RowDefinitions="Auto,*,Auto" IsVisible="{Binding ShowsList}">
+      <StackPanel Spacing="8" Margin="0,0,0,8">
+        <TextBlock Classes="h2" Text="Waiting viewers" Margin="0" />
+        <TextBlock Text="Some get their points and watch time by themselves when they write in your chat, or when YouTube knows their channel. For the others you say here who they are." TextWrapping="Wrap" MaxWidth="820" HorizontalAlignment="Left" />
+        <TextBlock x:Name="WaitingMessage" Text="{Binding Message}" TextWrapping="Wrap" FontWeight="SemiBold" AutomationProperties.LiveSetting="Polite" IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        <WrapPanel ItemSpacing="8" LineSpacing="8">
+          <TextBox x:Name="WaitingSearch" Text="{Binding Search}" Width="240" PlaceholderText="Search a name" AutomationProperties.Name="Search waiting viewers" ToolTip.Tip="Type a part of a name or an ID." />
+          <Button x:Name="CheckAgain" Content="Ask YouTube again" Command="{Binding CheckCommand}" ToolTip.Tip="Sends only the channel IDs to YouTube, with the account you connected to Cuebot." />
+          <Button x:Name="CloseWaiting" Content="Back" Command="{Binding CloseCommand}" ToolTip.Tip="Goes back to your import." />
+        </WrapPanel>
+      </StackPanel>
+      <ScrollViewer Grid.Row="1" x:Name="WaitingScroll">
+        <ItemsControl x:Name="WaitingRows" ItemsSource="{Binding Rows}" Margin="0,0,12,0">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:MoveWaitingRow">
+              <Border Background="{DynamicResource CuebotRaised}" CornerRadius="6" Padding="10,8" Margin="0,0,0,6">
+                <Grid ColumnDefinitions="*,Auto">
+                  <StackPanel>
+                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding Owns}" TextWrapping="Wrap" />
+                    <TextBlock Classes="muted" Text="{Binding Why}" TextWrapping="Wrap" />
+                  </StackPanel>
+                  <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" Margin="12,0,0,0" VerticalAlignment="Center">
+                    <Button Content="Give to…" Command="{Binding GiveCommand}" IsVisible="{Binding CanGive}" AutomationProperties.Name="{Binding GiveSpoken}" ToolTip.Tip="Gives what they had to a viewer whom Cuebot knows." />
+                    <Button Content="Leave out…" Command="{Binding LeaveOutCommand}" AutomationProperties.Name="{Binding LeaveOutSpoken}" ToolTip.Tip="Deletes what they had. Asks you first." />
+                  </StackPanel>
+                </Grid>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+      <WrapPanel Grid.Row="2" ItemSpacing="8" LineSpacing="8" Margin="0,8,0,4">
+        <Button x:Name="PreviousPage" Content="Previous" Command="{Binding PreviousCommand}" IsVisible="{Binding HasPages}" ToolTip.Tip="Shows the viewers before these." />
+        <Button x:Name="NextPage" Content="Next" Command="{Binding NextCommand}" IsVisible="{Binding HasPages}" ToolTip.Tip="Shows the viewers after these." />
+        <TextBlock x:Name="WaitingPage" Text="{Binding PageText}" VerticalAlignment="Center" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+      </WrapPanel>
+    </Grid>
+
+    <!-- To whom. -->
+    <Grid x:Name="GivePanel" RowDefinitions="Auto,*" IsVisible="{Binding IsGiving}">
+      <StackPanel Spacing="8" MaxWidth="820" HorizontalAlignment="Left" Margin="0,0,0,8">
+        <TextBlock Classes="h2" Text="{Binding GivingTitle}" TextWrapping="Wrap" Margin="0" />
+        <TextBlock Text="{Binding GivingOwns}" TextWrapping="Wrap" />
+        <WrapPanel ItemSpacing="8" LineSpacing="8">
+          <TextBox x:Name="ViewerSearch" Text="{Binding ViewerSearch}" Width="240" PlaceholderText="Name in your chat" AutomationProperties.Name="Search a viewer in Cuebot" ToolTip.Tip="Type a part of the name of the viewer who gets it." />
+          <Button x:Name="StopGiving" Content="Back" Command="{Binding StopGivingCommand}" ToolTip.Tip="Goes back to the list. Nothing is changed." />
+        </WrapPanel>
+        <TextBlock x:Name="MatchesText" Classes="muted" Text="{Binding MatchesText}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" IsVisible="{Binding MatchesText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+      </StackPanel>
+      <ScrollViewer Grid.Row="1">
+        <ItemsControl x:Name="Matches" ItemsSource="{Binding Matches}" Margin="0,0,12,0">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:MoveViewerMatch">
+              <Button Command="{Binding ChooseCommand}" AutomationProperties.Name="{Binding Spoken}" Margin="0,0,0,6" MinWidth="280" HorizontalContentAlignment="Left" ToolTip.Tip="Chooses this viewer. Asks you once more before anything is given.">
+                <StackPanel>
+                  <TextBlock Text="{Binding Name}" TextWrapping="Wrap" />
+                  <TextBlock Classes="muted" Text="{Binding Seen}" />
+                </StackPanel>
+              </Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+    </Grid>
+  </Panel>
+</UserControl>

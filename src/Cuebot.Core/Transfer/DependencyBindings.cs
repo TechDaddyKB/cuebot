@@ -27,6 +27,7 @@ internal static partial class DependencyBindings
             ["core.readRandomLine"] = [("path", DependencyKind.File)],
             ["core.readSpecificLine"] = [("path", DependencyKind.File)],
             ["core.runProgram"] = [("path", DependencyKind.File), ("workingDirectory", DependencyKind.Folder)],
+            ["discord.sendFile"] = [("path", DependencyKind.File)],
             ["desktop.showNotification"] = [("icon", DependencyKind.File)],
             ["streamDeck.setBackground"] = [("image", DependencyKind.File)],
             ["pngtuberRemix.loadModel"] = [("path", DependencyKind.File)],
@@ -122,7 +123,8 @@ internal static partial class DependencyBindings
             if (BundleImporter.IsPlaceholder(step))
             {
                 yield return new DependencyUse(new DependencyKey(DependencyKind.Step,
-                    "Streamer.bot type " + step.Parameters.GetValueOrDefault(BundleImporter.PlaceholderTypeKey)), false, null);
+                    (step.Parameters[BundleImporter.PlaceholderMarkerKey] == Profile.Import.SourceStepTranslators.PlaceholderSource ? "step of your other bot: " : "Streamer.bot type ")
+                    + step.Parameters.GetValueOrDefault(BundleImporter.PlaceholderTypeKey)), false, null);
                 continue;
             }
             if (registry is not null && registry.GetSubAction(step.Type) is null)
@@ -186,6 +188,11 @@ internal static partial class DependencyBindings
 
     private static IEnumerable<DependencyUse> OfOverlays(string type, Dictionary<string, string> p)
     {
+        if (Is(type, "overlays.layer") || Is(type, "overlays.showOnce") || Is(type, "overlays.stopOnce"))
+        {
+            var target = p.GetValueOrDefault(Is(type, "overlays.layer") ? "layer" : "overlay");
+            if (!string.IsNullOrEmpty(target)) yield return new DependencyUse(new DependencyKey(DependencyKind.Overlay, target), false, null);
+        }
         if (Is(type, "overlays.showAlert")) yield return new DependencyUse(new DependencyKey(DependencyKind.Overlay, CoreDependencySource.AlertBox), false, null);
         if (p.TryGetValue("url", out var url) && OverlayUrl().Match(url.Trim()) is { Success: true } match)
             yield return new DependencyUse(new DependencyKey(DependencyKind.Overlay, match.Groups["id"].Value), false, null);
@@ -204,12 +211,17 @@ internal static partial class DependencyBindings
         if (!Starts(type, "obs.")) yield break;
         var connection = ConnectionOf(p);
         if (Literal(p, "connection", trigger, v => new DependencyKey(DependencyKind.ObsConnection, v.Trim())) is { } named) yield return named;
+        var namesNothing = connection.Length == 0 && !trigger;
         foreach (var (key, kind) in Obs)
         {
             if (Makers.TryGetValue(type, out var made) && made.Key == key) continue;
             if (key == "source" && Is(type, "obs.openProjector") && !Is(p.GetValueOrDefault("projector", "").Trim(), "Source")) continue;
-            if (Literal(p, key, trigger, v => new DependencyKey(kind, v, connection, p.GetValueOrDefault("canvas", "").Trim())) is { } use) yield return use;
+            if (Literal(p, key, trigger, v => new DependencyKey(kind, v, connection, p.GetValueOrDefault("canvas", "").Trim())) is not { } use) continue;
+            namesNothing = false;
+            yield return use;
         }
+        // Stopping the stream names nothing in OBS, but it needs OBS all the same.
+        if (namesNothing) yield return new DependencyUse(new DependencyKey(DependencyKind.Connection, "OBS"), false, null);
     }
 
     private static IEnumerable<DependencyUse> OfService(string type, bool trigger)
@@ -270,6 +282,8 @@ internal static partial class DependencyBindings
         TransferKind.Queue => DependencyKind.Queue,
         TransferKind.Command => DependencyKind.Command,
         TransferKind.Timer => DependencyKind.Timer,
+        TransferKind.TimerGroup => DependencyKind.TimerGroup,
+        TransferKind.ChatGame => DependencyKind.ChatGame,
         _ => DependencyKind.Global,
     };
 
@@ -279,6 +293,8 @@ internal static partial class DependencyBindings
         DependencyKind.Queue => TransferKind.Queue,
         DependencyKind.Command => TransferKind.Command,
         DependencyKind.Timer => TransferKind.Timer,
+        DependencyKind.TimerGroup => TransferKind.TimerGroup,
+        DependencyKind.ChatGame => TransferKind.ChatGame,
         _ => null,
     };
 

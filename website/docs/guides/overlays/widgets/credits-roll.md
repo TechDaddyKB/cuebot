@@ -105,6 +105,9 @@ can see the look.
   "Ending" scene. In the OBS browser source, tick **Refresh browser when scene becomes active**, so it starts from the
   top each time the scene shows (see the [OBS browser source guide](https://obsproject.com/kb/browser-source)).
   Without it, OBS loads the page when OBS starts, and the roll may be half way when you switch to the scene.
+- **Start it from an action:** use **Show, hide or change a layer** to **Hide** the credits roll, wait a
+  second, then **Show** it. It rolls from the start each time it appears.
+  See [Change an overlay from an action](../overlays.md#change-an-overlay-from-an-action).
 - **Just the supporters:** empty **Followers heading** to leave out followers, and tick **Show amounts**.
 - **A slow, single roll:** untick **Start over at the end** and set **Scroll speed** to `40`.
 

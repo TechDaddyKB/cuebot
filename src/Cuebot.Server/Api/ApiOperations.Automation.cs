@@ -21,6 +21,7 @@ public sealed partial class ApiOperations
     {
         if (args is not null and not JsonObject) throw ApiException.BadRequest("args must be a JSON object");
         var (action, validation) = OneOffAction(subActions, queue, source);
+        ThrowIfBlocked(action);
         var steps = action.SubActions;
         var runArgs = StreamerBotRequests.ToArgs(args is null ? default : JsonSerializer.SerializeToElement(args));
         services.Log.Info(LogSource, $"{source} runs {steps.Count} sub-action(s): {string.Join(", ", steps.Select(s => s.Type))}");
@@ -55,7 +56,7 @@ public sealed partial class ApiOperations
             ["concurrent"] = true,
             ["subActions"] = steps.DeepClone(),
         }, "subActions");
-        return (action, ValidateOrThrow(action));
+        return (action, ValidateOrThrow(action, new JsonObject { ["subActions"] = subActions?.DeepClone() }));
     }
 
     /// <summary>
@@ -65,6 +66,7 @@ public sealed partial class ApiOperations
     public async Task<JsonObject> TestTriggerAsync(string idOrName, string? trigger, JsonNode? args, CancellationToken ct = default)
     {
         var action = FindAction(idOrName);
+        ThrowIfBlocked(action);
         if (args is not null and not JsonObject) throw ApiException.BadRequest("args must be a JSON object");
         TriggerDefinition? chosen = null;
         if (!string.IsNullOrWhiteSpace(trigger))

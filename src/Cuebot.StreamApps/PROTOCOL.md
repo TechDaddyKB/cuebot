@@ -12,7 +12,7 @@ triggers, sub-actions and variables only.
 
 | Option | Official? | Events | Control | Setup | Verdict |
 | --- | --- | --- | --- | --- | --- |
-| **WebChannel API** (Qt WebChannel over `ws://<host>:13376`) | Yes: documented by Meld in `WebChannelAPI.md` and linked from meldstudio.co/docs/api | Full session pushes (scenes, layers, effects, tracks), `isStreaming`/`isRecording` changes, `gainUpdated` per track | Scenes, staged scenes, layers, effects, mute/monitor/gain, record/stream, screenshots, clips, replay, virtual camera, media, widget events, `setProperty` (v2) | One checkbox, File → Preferences → Advanced → "Allow remote connections" (from Streamer.bot's setup guide; Meld's API doc only says it "will always listen on" 127.0.0.1:13376) | **Chosen** |
+| **WebChannel API** (Qt WebChannel over `ws://<host>:13376`) | Yes: documented by Meld in `WebChannelAPI.md` and linked from meldstudio.co/docs/api | Full session pushes (scenes, layers, effects, tracks), `isStreaming`/`isRecording` changes, `gainUpdated` per track | Scenes, staged scenes, layers, effects, mute/monitor/gain, record/stream, screenshots, clips, replay, virtual camera, media, widget events, `setProperty` (v2) | One checkbox, Settings → Advanced → WebChannel Server → "Allow remote connections" (documented by Meld: lets other machines on the network reach the server; its API doc says it "will always listen on" 127.0.0.1:13376) | **Chosen** |
 | Stream Deck plugin (MeldStudio/streamdeck), Bitfocus Companion `meld-studio`, Firebot / Touch Portal / Loupedeck plugins, meld-cli | Mixed (the Stream Deck plugin is Meld's own) | Same | Same | n/a | They all speak the same WebChannel API with Qt's `qwebchannel.js`, so they are not separate interfaces |
 | OSC, HTTP or an SDK | none found | – | – | – | Meld publishes no other remote-control interface |
 
@@ -107,10 +107,13 @@ events and generic `setProperty`; state sub-actions never toggle when the item i
 
 ### Not covered / untested
 
-- Not yet run against a real Meld Studio (unit tests use an in-memory WebChannel server built from the docs; the
-  live test `CUEBOT_LIVE_MELD=1` is ready).
+- Tried 2026-12-28 with Meld Studio 0.10.10.0 on Windows: 23 of 25 steps and 12 of 14 triggers, each seen in Meld, and
+  reconnecting. Not tried: streaming (with its two triggers) and the virtual camera, which needs a driver first.
+- Meld gives no error for: a clip while clipping is off, a file it cannot open, a call for a layer of another kind, and a
+  vertical screenshot without Multi Canvas. Cuebot checks the layer's kind, and the file when Meld is on this computer;
+  the help tells about the other two.
 - Meld has no authentication: anyone who can reach port 13376 controls Meld. Keep "Allow remote connections" to
-  trusted networks. Meld's own docs only mention 127.0.0.1; the checkbox comes from Streamer.bot's setup guide.
+  trusted networks (Meld documents it under Settings → Advanced → WebChannel Server).
 
 ### Verification against the docs (2026-10-28)
 
@@ -165,8 +168,8 @@ it is implemented; nothing more is planned.
 
 The plugin is a websocket **client**: its Lua source opens `ws://127.0.0.1:<Port>` (Port is a setting on its WebSocket
 source, default 38031) and retries every 5 s. So Cuebot is the **server** by default (`Mode = Server`), listening on
-Address 127.0.0.1, Port 9652 and Endpoint `/` - Streamer.bot's labels and defaults, so a plugin already set up for
-Streamer.bot connects unchanged; new users set the plugin's Port to 9652 (or Cuebot's Port to 38031). The server is a
+Address 127.0.0.1, Port 38031 (the plugin's own default) and Endpoint `/`. It was 9652, as in Streamer.bot, up to
+1.1.1; a saved port stays, and a plugin set up for Streamer.bot needs 9652 in Cuebot's Port. The server is a
 small RFC 6455 listener (TcpListener, no admin rights or URL ACLs, Windows and Linux); several plugin instances may
 connect and all receive alerts. Requests with a browser `Origin` from another site are refused (the plugin sends none).
 Cheap fallback: `Mode = Client` connects out to `ws://Address:Port/Endpoint` for a plugin build that listens instead.
@@ -190,11 +193,14 @@ Cheap fallback: `Mode = Client` connects out to `ws://Address:Port/Endpoint` for
 
 ### Not covered / untested
 
-- Not run against real PolyPop (the live test `CUEBOT_LIVE_POLYPOP=1` is ready). Unit tests drive the real listener
-  with a real `ClientWebSocket` acting as the plugin, and client mode with an in-memory server.
+- Tried 2026-12-28 with PolyPop 1.01 Build 350 and plugin 1.1 on Windows: connecting, an alert with a variable shown on
+  the canvas, disconnecting and reconnecting. Messages from PolyPop were only tried with a sender of our own.
+- After the plugin's Port is changed it closes and opens its connection every 5 seconds, and can hold two connections
+  (every alert twice), until PolyPop is restarted. That is why Cuebot starts with the plugin's default port.
 - The plugin's own "Trigger" action reads property names that do not exist in its definition (`AlertName`/`AlertText`
-  vs `AlertTitle`/`AlertValue`), so messages *from* PolyPop may never arrive with the published build; Cuebot parses
-  them if they do.
+  vs `AlertTitle`/`AlertValue`). In PolyPop it stops with "WebSocket.lua(78): attempt to index a nil value (field
+  'AlertName')", so with plugin 1.1 nothing can be sent *from* PolyPop with it. Cuebot parses messages if they come.
+- PolyPop does not answer an alert, so a name it does not have counts as sent.
 
 ## T.I.T.S. (Twitch Integrated Throwing System, by Remasuri3)
 
@@ -253,7 +259,12 @@ Delay is in seconds (T.I.T.S.'s `delayTime`; Streamer.bot's C# default 0.05).
 
 ### Not covered / untested
 
-- Not run against real T.I.T.S. (it was not running on the dev PC). Tests use an in-memory server shaped after the README.
+- Tried 2026-12-28 with T.I.T.S. on Windows (package 1.2.3.11, its Settings page says 1.2.2.8), on the same computer:
+  every step and trigger, the filters and reconnecting. T.I.T.S. on another computer was not tried. Seen:
+  - The API is off by default (gear > API > Enabled). When on, it listens on 0.0.0.0, so on every network address.
+  - While T.I.T.S. starts it closes the connection once more, so Connected and Disconnected each run twice.
+  - A throw request also sends `TITSTriggerActivatedEvent` and `TITSTriggerEndedEvent`, with an empty trigger name.
+  - An unknown trigger answers "Could not find ID for trigger!".
 - `TITSItemInfoRequest` and item images are not used (no Streamer.bot feature needs them).
 
 ### Verification against the docs (2026-10-28)
@@ -373,9 +384,11 @@ Changed:
 - `data.states` in a retrieve reply seeds Lumia's states before the first `states` push (documented for the websocket
   retrieve; the REST example does not show it, so it may never come).
 
+Checked in the docs again on 2026-12-28: `value: null` toggles in `set-lumia`, and a TTS with `skipQueue` plays at once.
+Alerts are only pushed when they are switched on in Lumia and, unless the alert is set to ignore it, while Stream Mode is on.
+
 Not settled by the docs: whether `twitch_point`, `twitch_extension`, `kick_point` and `pulse` events (only in
-`lumia-types`) are still pushed (they would arrive as `lumia.event`); whether `value: null` toggles exactly like an
-omitted value; the REST answer to a bad token (the fake's 401 body is a guess); whether REST retrieve has `states`;
+`lumia-types`) are still pushed (they would arrive as `lumia.event`); the REST answer to a bad token (the fake's 401 body is a guess); whether REST retrieve has `states`;
 `#AARRGGBB` and 3-digit hex (Lumia documents only #RRGGBB); kick/discord chat bot support beyond `lumia-types`.
 Docs-internal inconsistencies, where Cuebot follows the examples: TTS voices at `options.tts.values.voices` (one page
 says `options.tts.voices`), `lights` directly under `params`, `alert` rather than `send-alert` for TTS alerts.
@@ -431,6 +444,12 @@ Commands take an optional first int selecting the device (0-3; omitted = the cam
 value(s). PC recording/snapshot/high-fps recording, `Connected`, `Disconnected` and `SelectDevice` take one argument.
 A Tail reached directly takes no device index.
 
+**Toggle** reads the state first, never from the last poll: the selected camera may have changed since. `DeviceInfo` has
+the run state of the selected camera only and no query gives it for another one, so toggling wake/sleep of a camera that
+is not selected is refused. The AI lock is asked per camera (`GetAiTrackingInfo ,ii <device> 0`); only an answer with that
+device index counts (or one without an index when it is the selected camera), otherwise the toggle is refused. Not tried
+with two real cameras.
+
 ### Mapping
 
 Streamer.bot's OBSBOT page (docs.streamer.bot/guide/integrations/obsbot) is an empty "missing documentation" stub and
@@ -485,13 +504,19 @@ Script functions: `obsbot.isConnected`, `connect`, `disconnect`, `getState`, `se
 - Bitfocus Companion `companion-module-obsbot-osc` (MIT; main `692270f`, 2026-10-05; HELP.md, `src/tcp.ts`,
   `src/config.ts`, `src/api.ts`; community, read for the wire details only): TCP length byte orders, reply port 57120
   for Center, two-value gimbal replies, fov -1, Tail 2 ignoring Get* queries.
-- Port 16284 as OBSBOT Center's usual receive port: ObsbotSharp's README and community controllers; none of OBSBOT's
-  documents give Center's ports (they are settings in Center), so Cuebot only defaults to it.
+- Port 16284 as OBSBOT Center's usual receive port: ObsbotSharp's README, community controllers and Center 2.0.18
+  itself; none of OBSBOT's documents give Center's ports (they are settings in Center), so Cuebot only defaults to it.
 - OSC 1.0 specification (opensoundcontrol.org).
 
 ### Not covered / untested
 
-- Not run against a real OBSBOT Center or camera (neither is installed here). Tests drive the real UDP and TCP
+- Tried 2026-12-28 with OBSBOT Center 2.0.18.561 on Windows over UDP, **without a camera**. Seen: Center answers the
+  hello and names the device "Device not found"; it takes 22 kinds of steps ("Take snapshot" was not run); the triggers
+  connected, disconnected and zoomChanged; a closed Center is noticed after 18 s and found again 9 s after it starts.
+  Center does not listen by default: the Host on its Settings > OSC page is empty. Its receive port was 16284 already.
+  No on/off switch was found on that page, and `%APPDATA%\OBSBOT_Center\global.ini` had `OSC=false`; with `OSC=true`
+  (changed while Center was closed) Cuebot connected at once. Whether a switch shows with a camera is not known.
+- Not run against a real camera: what a camera does with the steps is unknown. Tests drive the real UDP and TCP
   transports against an in-process OSC server on 127.0.0.1 that answers as the spreadsheets describe (and, in Tail 2
   hardware mode, as Companion reports the real camera behaving).
 - Model-specific AI-mode and tracking-speed numbers are passed through as numbers (their meaning differs per model; the
@@ -512,7 +537,8 @@ Changed:
 - The gimbal reply in its two-value form (what real devices send, per Companion) never filled the yaw and put a Tail 2's
   yaw into the pitch.
 - Ranges: Center's Tiny `SetTrackingSpeed` is 0-2 (was 0-5), Center's Tail `SetAiMode` 0-7 (was 0-9), the camera
-  number 1-4 (16 was accepted).
+  number 1-4 (16 was accepted; since 2026-12-28 only Select camera has that limit, because the sheet says for the
+  other commands that the number of devices is not limited).
 - Gimbal Stop sent 0 to Up and Left only; it now stops all four direction addresses.
 - Help texts: the Tiny 2 Lite / Tiny SE AI-mode and tracking-mode limits, and that shutter speeds 12.5, 6.25 and 2.5
   cannot be sent exactly (the sheet types the value as int while listing them).
@@ -606,7 +632,7 @@ StreamFog has no public API, so Cuebot has no connection to it.
 
 ## VTuber apps: veadotube, VNyan, VRChat, Warudo
 
-All four were checked live on 2026-10-31 (veadotube mini 2.2 on Linux, VNyan under Wine, Warudo 0.15.1 under Proton);
+All four were checked live on 2026-10-31, and Warudo 0.15.1 on Windows on 2026-12-28 (every step and trigger) (veadotube mini 2.2 on Linux, VNyan under Wine, Warudo 0.15.1 under Proton);
 VRChat only through unit tests (it stopped at its terms page before OSC came up).
 
 ### veadotube (`Veadotube/`)
@@ -619,9 +645,14 @@ VRChat only through unit tests (it stopped at its terms page before OSC came up)
 - WebSocket `ws://<server>/?n=Cuebot` (unnamed clients are rejected); messages are `<channel>:<json>`.
 - On connect: `nodes:{"event":"listen"}` and `nodes:{"event":"list"}` (listen alone does not answer). For each
   `stateEvents` and `boolean` node: a payload `listen`, then `list`+`peek` (states) or `get` (boolean).
+- veadotube's docs: `toggle` removes the state when it is anywhere on the stack, else puts it on top; `clear` removes all
+  states, but a stack that needs at least one keeps the top one, so the avatar then stays as it is.
 - Commands: stateEvents payload `set|push|pop|toggle` with `state`, or `clear`; boolean `set` with `value` or `toggle`;
   number `set|add` with `value`. veadotube does not acknowledge them; the listen updates confirm.
 - A boolean answering `{}` has no value yet and is treated as off, so the first push-to-talk press is a change.
+- After a boolean's `listen` and `get`, Cuebot asks for the node list once more. Answers come in order (checked live on
+  mini 2.2, 2026-12-27): an existing value arrives before that list, no value sends nothing before it. So a value after
+  the list is a change, also right after connecting.
 - Checked live on veadotube mini 2.2 (2026-11-11): right after the upgrade veadotube sends
   `instance:{"event":"info",name,id,version,language,server}` (used for the status when connected by address); a
   stateEvents `listen` answers at once with `list` and `peek`; a boolean `get` gets no answer while it has no value, and
@@ -643,13 +674,14 @@ VRChat only through unit tests (it stopped at its terms page before OSC came up)
 
 ### VNyan (`Vnyan/`)
 
-- Sources: the VNyanDoc GitHub wiki (How-To "VNyan Rest API", Callback-Nodes "API Message"/"WebSocket", Action-Nodes
+- Sources: the official docs (vnyan.net/docs, read 2026-12-28) and, before them, the older VNyanDoc GitHub wiki (How-To "VNyan Rest API", Callback-Nodes "API Message"/"WebSocket", Action-Nodes
   "Websocket Message", Parameters "OSC Parameters"/"VRChat OSC Parameters", Miscellaneous), read 2026-11-11. The wiki
-  has no Streamer.bot section (empty heading) and gives no default for the WebSocket or OSC receiver ports.
+  has no Streamer.bot section (empty heading) and gives no default for the WebSocket or OSC receiver ports; the official
+  docs name 28569 for OSC.
 - HTTP API: `POST http://<host>:8069/` with `{"action":"<name>","payload":{..}}`. VNyan answers `{"result":0}` when it
   got the message; that reply was observed live, it is not documented, so a non-zero result being a refusal is
-  Cuebot's reading. It fires the API Message node whose action name matches exactly (case-sensitive; an empty node
-  name matches nothing); the payload goes to its outputs (`Payload` dict, `json` text) and, when the node names one, a
+  Cuebot's reading. It fires the API Message node with that action name (letter case is ignored, checked 2026-12-28;
+  an empty node name matches nothing); the payload goes to its outputs (`Payload` dict, `json` text) and, when the node names one, a
   VNyan dictionary. VNyan cannot say whether a node used it. No persistent connection.
 - POST rather than the GET form (`/?action=Name&k=v`, since 1.4.1) because GET does not fill the node's `json` output.
 - The docs only name `http://localhost:8069`; reaching it from another PC is untested, so errors for a non-loopback
@@ -665,19 +697,25 @@ VRChat only through unit tests (it stopped at its terms page before OSC came up)
   docs' Mix It Up example. A text message fires WebSocket nodes whose Command Text equals it or is its first
   space-separated part; the number after it is the node's `Value` (an int). Cuebot opens the connection on the first
   command and keeps it (`Common/KeptWebSocketSender`, shared with Warudo), opening it again after VNyan closed it.
-- OSC receiver (UDP, port under Settings > Misc, no documented default so the setting starts empty):
+- OSC receiver (UDP, port under Settings > Misc, 28569 by default; settings saved as 0 before Cuebot knew that stay
+  empty and the steps ask for the port):
   `/VNyan/Param/Float (name:s, value:f)` and `/VNyan/Param/String (name:s, value:s)` set `[name]` / `<name>`;
   bundles are accepted (several parameters go as one bundle, time tag 1). `/avatar/parameters/<name> (f)` is
   accepted too. VNyan's own strings name these addresses in lower case; Cuebot sends the documented casing.
 - VNyan → Cuebot: the "Websocket Message" action node sends text to a WebSocket server address. Cuebot can listen on
   `ws://127.0.0.1:<port>/` (default 8070, any path, loopback only) and publishes `vnyan.message`: JSON objects give
   every key as an argument plus `vnyanCommand` (command/event/action/name) and `vnyanValue` (value); other text is
-  split like VNyan's WebSocket node (first word, then the rest, a number when it is one). Whether the node keeps its
+  split like VNyan's WebSocket node (first word, then the rest, a number when it is one). The docs say the node's
+  Message "doesn't support parameters at the moment", so a typed `<name>` is probably sent as it is. Whether the node keeps its
   connection open, and whether it needs VNyan's own receiver on, is unchecked.
 - Not done: a VNyan plugin (`VNyanInterface.dll` trigger listener / `callTrigger` / parameters) would need Unity and
   VNyan's reference assembly and a live test; and ready-made graph files need VNyan to export them.
-- Still to check live: the reply for unknown or malformed messages, which address 8069 binds to, the default OSC and
-  WebSocket ports, whether `"100"` and `100` differ in VNyan's dictionary, and the installed version.
+- Checked live on 2026-12-28 with VNyan 1.7.5c on Windows 11: every step took effect (VNyan's own nodes sent the values
+  back), and its Websocket Message node fired the trigger each time. VNyan's OSC receiver loses some messages: 2 of 58
+  from Cuebot and 5 of 101 from a plain sender, while a plain listener got 120 of 120. Cuebot does not repeat them,
+  because a graph that uses up a value and resets it would then run twice.
+- Still to check live: the reply for unknown or malformed messages, which address 8069 binds to, the default
+  WebSocket port, whether the Websocket Message node fills in `<name>`, whether `"100"` and `100` differ in VNyan's dictionary, and the installed version.
 
 ### VRChat (`Vrchat/`)
 
@@ -686,6 +724,8 @@ VRChat only through unit tests (it stopped at its terms page before OSC came up)
   (144 characters), `/chatbox/typing [T|F]`. Incoming `/avatar/change` and parameter changes become triggers;
   fast-changing built-ins (Velocity*, AngularY, Upright, Voice, Viseme, gesture weights...) are remembered only.
 - If 9001 is taken, the transport binds another port: sending works, hearing does not, and the status says so.
+- VRChat sends only to `127.0.0.1` unless it is started with another address (`--osc=inPort:senderIP:outPort`, default
+  `--osc=9000:127.0.0.1:9001`). With VRChat on another PC, `senderIP` must be the Cuebot PC; the card says so.
 
 ### Warudo (`Warudo/`)
 
@@ -713,7 +753,7 @@ VRChat only through unit tests (it stopped at its terms page before OSC came up)
   (github.com/HakuyaLabs/Warudo-Mod-Tool). The node names and ports (Exit; If Yes/If No; Message) are from
   docs.warudo.app/docs/blueprints/miscellaneous/streamdeck-integration. Confirmed live on Warudo 0.15.1.
 - Warudo's own WebSocket endpoint `ws://localhost:19190` (docs.warudo.app/docs/scripting/api/external-callbacks): a
-  connection without a `Channel` header goes to the raw-message pipeline, which fires On WebSocket Message Received
+  connection without a `Channel` header goes to the raw-message pipeline, which fires On WebSocket Raw Message (its name in Warudo 0.15.1; "On WebSocket Message Received" before)
   with the text. Cuebot opens it on the first message (send only, anything received is ignored) and reopens it once
   when a send fails. The On WebSocket Action node's JSON format is not documented, so Cuebot has no step for it.
 - Warudo -> Cuebot: the MIT WarudoStreamerBot plugin (github.com/dbqt/WarudoStreamerBot, v0.0.4) talks to Cuebot's
@@ -729,8 +769,10 @@ VRChat only through unit tests (it stopped at its terms page before OSC came up)
 Added 2026-10-31. PNGTuber Remix 1.4.7 was checked live on Linux (every step, against its demo model); the 2026-11-11
 changes are covered by unit tests against a fake modelled on the app's handler, not re-checked live. VMC was checked
 live against VSeeFace 1.13.38c under Wine: VSeeFace received Cuebot's packets (a VMC head bone turned the avatar), but
-in that setup expressions did not visibly change, so blend shapes are covered by unit tests of the documented messages.
-Animaze is covered by unit tests only (it is Windows-only and installs through Steam).
+in that setup expressions did not visibly change. On 2026-12-28 expressions were checked with VSeeFace 1.13.38c on
+Windows 11: shown and cleared within 0.4 s, and one held for 3 s ended cleanly. Other VMC apps were not tried.
+On 2026-12-28 PNGTuber Remix 1.4.7 was checked again on Windows 11: all 12 steps, 5 triggers and reconnecting.
+Animaze (Windows only, from Steam) was tried on 2026-12-28, see below.
 
 ### PNGTuber Remix (`PngtuberRemix/`)
 
@@ -788,18 +830,27 @@ Animaze is covered by unit tests only (it is Windows-only and installs through S
 
 ### Animaze (`Animaze/`)
 
-- Source: Holotech's "Animaze API" page (holotechconfluence.atlassian.net/wiki/spaces/HD/pages/157941761). The page
-  documents request/answer shapes up to GetPoses; action names and fields after that (`TriggerPose`/`TriggerIdle`/
-  `LoadQuickscene` with `index`, `Broadcast` with `toggle`) match the public AnimazePy client's usage.
+- Source: Holotech's "Animaze API" page (holotechconfluence.atlassian.net/wiki/spaces/HD/pages/157941761). It documents
+  every request Cuebot sends, also `TriggerPose`/`TriggerIdle`/`LoadQuickscene` with `index` and `Broadcast` with
+  `toggle` (checked again 2026-12-28).
 - `ws://127.0.0.1:9000`, off until Settings > Animaze API is on. Requests `{"action":..,"id":..}`; the answer repeats
   both and adds `error` on failure. Cuebot sends a GUID id per request and matches on it.
 - Lists: `GetAvatars` (`avatars:[names]`), `GetScenes`, `GetQuickscenes`, `GetEmotes`
   (`emotes:[{friendlyName,itemName}]`), `GetSpecialActions` (`specialActions:[{animName,index}]`), `GetPoses`,
-  `GetIdleAnims`. Undocumented list answers are read leniently: the first array, items as strings (numbered by
+  `GetIdleAnims`. List answers are read leniently: the first array, items as strings (numbered by
   position) or objects (`index` plus a name field).
 - Actions: `LoadAvatar`/`LoadScene` `{name}`, `TriggerEmote {itemName}`, `TriggerSpecialAction|TriggerPose|TriggerIdle|
   LoadQuickscene {index}`, `Broadcast {toggle}` (virtual camera).
 - Event: `{"event":"AvatarChanged","new_avatar":..}` to every client; Cuebot re-reads the avatar's animations then.
+- Tried 2026-12-28 with the Steam version on Windows: connecting, lists, load avatar and scene, emote, special action,
+  pose, idle and the errors for wrong names and numbers work; the virtual camera was accepted (picture not looked at).
+  No quickscene could be loaded (none was ever listed).
+    - An unknown `itemName` in `TriggerEmote` **crashes Animaze** (access violation), so Cuebot only sends names it lists.
+    - `AvatarChanged` never came, not after `LoadAvatar` and not after a click in Animaze. So each step reads its list
+      again before it looks a name up.
+    - While Animaze is still starting it answers with no avatars and no animations: Cuebot asks again until it has them.
+    - `GetAvatars` can stay empty until Animaze's Avatars panel was opened once (`GetScenes` stayed empty even then).
+      `LoadAvatar` with an exact name works all the same.
 
 ### VMC (`Vmc/`)
 
@@ -807,13 +858,15 @@ Animaze is covered by unit tests only (it is Windows-only and installs through S
   `/VMC/Ext/Blend/Val [s name, f value]` per expression, then `/VMC/Ext/Blend/Apply`. Default receiver port 39539
   (VSeeFace, VMagicMirror, VNyan, Warudo). Reuses `Obsbot/Osc.cs` and `UdpOscTransport` (bound to an ephemeral port).
 - A held expression is re-sent every 100 ms until it ends, then sent as 0, because receivers expect a stream.
+- Anything sent only once (no time given, clearing, the final 0) is sent again 100 ms later with the newest strength:
+  VSeeFace shows a message only when the next one arrives.
 - No answers exist in VMC, so the UI and docs tell users to watch their avatar.
 
 ## VTuber apps: nizima LIVE, RahiTuber
 
 Added 2026-11-01. RahiTuber (Linux build from itch.io, October 2026) was checked live: every request form Cuebot sends
-reached its state queue, including a name with an accent and quotes. nizima LIVE 2.7.0 is covered by unit tests only:
-under Wine it aborts at start (unimplemented `GDI32.D3DKMTSetProcessSchedulingPriorityClass`).
+reached its state queue, including a name with an accent and quotes. nizima LIVE 2.7.0 aborts at
+start under Wine (unimplemented `GDI32.D3DKMTSetProcessSchedulingPriorityClass`); 2.7.2 was tried on Windows, see below.
 
 ### nizima LIVE (`Nizima/`)
 
@@ -821,7 +874,7 @@ under Wine it aborts at start (unimplemented `GDI32.D3DKMTSetProcessSchedulingPr
 - `ws://localhost:22022/` (localhost only; the port shows in the Plugin Manager and may change if taken). Every message
   is `{"nLPlugin":"1.0.0","Timestamp":ms,"Id":..,"Type":"Request|Response|Event|Error","Method":..,"Data":{..}}`; a
   Response or Error repeats the request's Id. Errors carry `Data.ErrorType` (InvalidToken, InvalidModelId, ...).
-- Handshake: first `RegisterPlugin {Name,Developer,Version}` -> `{Token}`, saved in streamapps.json (Nizima.Token);
+- Handshake: first `RegisterPlugin {Name,Developer,Version}` -> `{Token}`, saved as a secret (Nizima.Token; streamapps.json only refers to it);
   later `EstablishConnection {Name,Token}` -> `{Enabled}`; `InvalidToken` (plug-in removed) means registering again. The
   user switches the plug-in on in the Plugin Manager; nizima LIVE then sends Event `NotifyEnabledChanged {Enabled}`.
   Other methods fail until then, so steps say how to switch it on.
@@ -832,12 +885,25 @@ under Wine it aborts at start (unimplemented `GDI32.D3DKMTSetProcessSchedulingPr
   StartMotion `{ModelId,MotionPath}`, StopMotion, TriggerModelHotkey `{ModelId,Key}` (QKeySequence text, e.g. "Ctrl+A"),
   AddItem `{SceneId,ItemPath}` -> `{ItemId}`, RemoveItem `{ItemId}`, ChangeModel `{ModelId,ModelPath}`,
   Enable/DisableEffectGroup `{GroupId}`. Steps take names; Cuebot looks up the paths and ids.
+- Tried 2026-12-28 with nizima LIVE 2.7.2 on Windows: every step and trigger, and reconnecting after a restart. Seen:
+    - Models and items that are not downloaded are listed with an empty path. `ChangeModel` with an empty path answers
+      `InvalidModelPath` **and takes the model on screen away**, so Cuebot never sends one.
+    - After `ChangeModel` the new model is selected (with a new id) before the new model list comes.
+    - The effect groups `colorCorrection` and `shaderEffect` exist three times each (background, model, overall). Cuebot
+      adds `Target` to the name, or the id when `Target` is empty; the values are `background`, `model` and `overall`.
+    - While it is still starting, the list of effect groups is empty: Cuebot asks again until it is not.
+    - An item from a picture is "Hat.png" in the item list and "Hat" on screen.
+    - `TriggerModelHotkey` gives no error for a hotkey the model does not have.
+    - Not tried: two models on screen, and effects that need a download.
 
 ### RahiTuber (`Rahituber/`)
 
 - Source: RahiTuber's BSD-licensed source at commit `ad8fe33` (2026-10-21, v14.51: `websocket.h`, `LayerManager.cpp/.h`,
   `MainEngine.h`), read for the wire format only; first written from the v12.0 devlog ("HTTP state triggers"). There is
-  no websocket despite the class name: no events, no state readback, no auth.
+  no websocket despite the class name: no events, no auth. Reading states came later: since 2026-11-19 (source at commit
+  `f73ce3a`, v14.6) `GET /status?["<name>"]` answers 1 or 0 and `GET /status` every state like `{"Hat":0, "Jacket":1}`.
+  The answer goes to every open connection, names in it are not escaped, and older versions answer 400. Cuebot does not
+  use it.
 - Preferences > Integration > "Control States via HTTP" (`listenHTTP`, off by default; `httpPort` 8000, listens on
   0.0.0.0 with mongoose). `mg_http_listen`'s result is ignored, so a taken port fails silently.
   `GET /state?[<state>,<active>]` (URL-encoded JSON array): `$[0]` is read as a JSON string, else as an integer turned
@@ -866,5 +932,5 @@ under Wine it aborts at start (unimplemented `GDI32.D3DKMTSetProcessSchedulingPr
   these (read-only, re-read when they change), suggests names, resolves names with spaces at the ends, and tails the
   log after each request to confirm it.
 - Names are sent with only quotes and backslashes escaped, because its JSON reader may not decode \u escapes.
-- Upstream wishes, not filed (the owner decides): a mutex on the queue, `GET /states`, state readback, a reply that says
+- Upstream wishes, not filed (the owner decides): a mutex on the queue, a reply that says
   whether a state matched, and a log line when the HTTP port cannot be bound.

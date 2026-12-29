@@ -8,7 +8,10 @@ A **trigger** is the "when" of an action: *when* someone follows, *when* a scene
 | Area | How many |
 | --- | --- |
 | [Animaze](animaze.md) | 3 |
+| [Auto-moderation](auto-moderation.md) | 2 |
+| [Buy Me a Coffee](buy-me-a-coffee.md) | 13 |
 | [Chat (all platforms)](chat-all-platforms.md) | 5 |
+| [Chat games](chat-games.md) | 3 |
 | [Commands](commands.md) | 3 |
 | [Core](core.md) | 5 |
 | [Crowd Control](crowd-control.md) | 14 |
@@ -38,10 +41,11 @@ A **trigger** is the "when" of an action: *when* someone follows, *when* a scene
 | [Now playing](now-playing.md) | 1 |
 | [OBS](obs.md) | 54 |
 | [OBSBOT](obsbot.md) | 8 |
+| [Overlays](overlays.md) | 1 |
 | [Pally.gg](pally-gg.md) | 3 |
 | [Patreon](patreon.md) | 9 |
 | [PNGTuber Remix](pngtuber-remix.md) | 5 |
-| [Points](points.md) | 1 |
+| [Points](points.md) | 3 |
 | [Polls](polls.md) | 6 |
 | [PolyPop](polypop.md) | 3 |
 | [Pulsoid](pulsoid.md) | 6 |
@@ -64,9 +68,10 @@ A **trigger** is the "when" of an action: *when* someone follows, *when* a scene
 | [TipeeeStream](tipeeestream.md) | 8 |
 | [TreatStream](treatstream.md) | 4 |
 | [Twitch](twitch.md) | 141 |
-| [Users](users.md) | 2 |
+| [Users](users.md) | 3 |
 | [Variables](variables.md) | 4 |
 | [veadotube](veadotube.md) | 5 |
+| [Viewer queue](viewer-queue.md) | 5 |
 | [VNyan](vnyan.md) | 1 |
 | [Voice Control](voice-control.md) | 4 |
 | [Voicemod](voicemod.md) | 10 |

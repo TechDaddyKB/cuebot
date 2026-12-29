@@ -3,6 +3,28 @@
 
 ![Adding a sub-action: on the Actions page, click + Sub-action and search for it](../../assets/screens/actions-sub-action-picker.png)
 
+## Moderate (any platform)
+
+Times out, bans, unbans, deletes a message or clears chat on the platform the action came from. The broadcaster, moderators and VIPs are left alone, and it shows in the moderation log. If a platform cannot do something (for example only Twitch can clear the whole chat from here), the step fails and says why.
+
+| Setting | What to put in |
+| --- | --- |
+| **Do** | What to do. Options: Time out, Ban, Unban, Delete message, Clear chat. Starts as: `Time out`. |
+| **Platform** | Leave %platform% to use the platform the action came from, or type one, like Twitch or Kick. Starts as: `%platform%`. |
+| **Viewer** | Leave %user% for the viewer who started the action, or give a known viewer’s name or ID. Cuebot must know their ID on the selected platform. Starts as: `%user%`. |
+| **Time out for (seconds)** | How long a time out lasts, in seconds. 1 is enough to clear someone's messages. Starts as: `600`. |
+| **Reason** | Why, shown in the moderation log. Can be left empty. |
+| **Message to delete** | Leave %messageId%. Only the message that started the action can be deleted, and it must include the viewer’s ID. Starts as: `%messageId%`. |
+
+**Variables it adds**
+
+| Variable | What it holds |
+| --- | --- |
+| `%moderationSuccess%` | True when the platform accepted it |
+| `%moderationMessage%` | A short line about what happened |
+
+<small>Type id: `chat.moderate`</small>
+
 ## Refresh emotes
 
 Downloads the 7TV, BTTV and FFZ emote lists again, so Cuebot knows about new emotes.
@@ -25,7 +47,7 @@ Writes a chat message on one platform, or on every connected platform at once. G
 
 | Setting | What to put in |
 | --- | --- |
-| **Send to** | Pick where to write, or "All" for every connected platform. Platforms that cannot send are skipped. Options: All, Twitch, Rumble, YouTube, Kick, Streamlabs, StreamElements, TipeeeStream, DonorDrive, TreatStream, Pally.gg, StreamLoots, Crowd Control, Ko-fi, Patreon, Shopify, Fourthwall, Throne. Starts as: `All`. |
+| **Send to** | Pick where to write, or "All" for every connected platform. Platforms that cannot send are skipped. Options: All, Twitch, Rumble, YouTube, Kick, Streamlabs, StreamElements, TipeeeStream, DonorDrive, TreatStream, Pally.gg, StreamLoots, Crowd Control, Ko-fi, Patreon, Shopify, Fourthwall, Throne, Buy Me a Coffee. Starts as: `All`. |
 | **Message** | What to write, like "Thanks for the follow, %user%!". |
 | **Reply on the platform the trigger came from** | Tick to write on the platform the action came from instead of the one picked above. It works when the action started from a chat trigger. Starts as: `false`. |
 

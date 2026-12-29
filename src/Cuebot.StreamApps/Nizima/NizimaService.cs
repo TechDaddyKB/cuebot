@@ -24,12 +24,13 @@ public sealed record NizimaModel(string ModelId, string Name, string SceneId);
 /// <summary>An expression or motion of a model: its name and the file path the API takes.</summary>
 public sealed record NizimaClip(string Name, string Path, bool Active = false);
 
-/// <summary>Something registered in nizima LIVE's model or item list: its name and file path.</summary>
+/// <summary>Something registered in nizima LIVE's model or item list: its name and file path (empty until it is downloaded).</summary>
 public sealed record NizimaRegistered(string Name, string Path);
 
 public sealed record NizimaItem(string ItemId, string Name, string SceneId);
 
-public sealed record NizimaEffectGroup(string GroupId, string Name, bool Enabled);
+/// <summary>An effect group. nizima LIVE has the same groups for each target (background, model, everything).</summary>
+public sealed record NizimaEffectGroup(string GroupId, string Name, bool Enabled, string Target = "");
 
 /// <summary>
 /// nizima LIVE through its Plugin API (github.com/Live2D/nizimaLIVEPluginAPI): WebSocket ws://localhost:22022/, messages
@@ -46,9 +47,12 @@ public sealed class NizimaService : StreamAppConnection
     private readonly JsonFile<StreamAppsSettings> _settings;
     private readonly ConcurrentDictionary<string, TaskCompletionSource<JsonElement>> _pending = new(StringComparer.Ordinal);
     private readonly SemaphoreSlim _refreshGate = new(1, 1);
+    private readonly Lock _modelLists = new();   // a late re-read must not replace a newer one
+    private readonly SemaphoreSlim _modelGate = new(1, 1);   // model changes are published in the order they came
     private long _nextId;
     private volatile bool _enabled;
     private volatile string _currentModelId = "";
+    private volatile string _lastModel = "";   // name of the model selected last, also after it left the screen
     private volatile IReadOnlyList<NizimaModel> _models = [];
     private volatile IReadOnlyList<NizimaClip> _expressions = [];
     private volatile IReadOnlyList<NizimaClip> _motions = [];
@@ -181,6 +185,7 @@ public sealed class NizimaService : StreamAppConnection
             await RequestAsync("NotifyModelsChanged", new { Enabled = true }, ct).ConfigureAwait(false);
             await RequestAsync("NotifyItemsChanged", new { Enabled = true }, ct).ConfigureAwait(false);
             await RefreshAsync(ct).ConfigureAwait(false);
+            if (_effectGroups.Count == 0) Background(WaitForEffectsAsync);
         }
         catch (Exception ex) when (ex is TimeoutException or StreamAppRequestException)
         {
@@ -192,6 +197,7 @@ public sealed class NizimaService : StreamAppConnection
     {
         _enabled = false;
         _currentModelId = "";
+        _lastModel = "";
         _models = [];
         _expressions = [];
         _motions = [];
@@ -200,6 +206,18 @@ public sealed class NizimaService : StreamAppConnection
         _items = [];
         _effectGroups = [];
         DataChanged?.Invoke();
+    }
+
+    /// <summary>nizima LIVE lists no effects while it is still starting (seen with 2.7.2, 2026-12-28): it is asked again until it does.</summary>
+    private async Task WaitForEffectsAsync(CancellationToken ct)
+    {
+        for (var tries = 0; tries < 60 && _effectGroups.Count == 0; tries++)
+        {
+            await Task.Delay(Timings.ReconnectDelay, ct).ConfigureAwait(false);
+            if (!IsConnected || !_enabled) return;
+            await ReadEffectGroupsAsync(ct).ConfigureAwait(false);
+            if (_effectGroups.Count > 0) DataChanged?.Invoke();
+        }
     }
 
     private async Task PumpAsync(IWebSocketTransport transport, CancellationToken ct)
@@ -247,25 +265,52 @@ public sealed class NizimaService : StreamAppConnection
                 }
                 break;
             case "NotifyCurrentModelChanged" when data.ValueKind == JsonValueKind.Object:
-                var previous = CurrentModel?.Name ?? "";
-                _currentModelId = data.Str("ModelId");
-                PublishEvent(NizimaEvents.ModelChanged, new()
-                {
-                    ["modelId"] = _currentModelId,
-                    ["model"] = CurrentModel?.Name ?? "",
-                    ["previousModel"] = previous,
-                });
-                Background(ct => RefreshModelAsync(ct));
+                var selected = _currentModelId = data.Str("ModelId");
+                Background(ct => OnModelSelectedAsync(selected, ct));
                 break;
             case "NotifyModelsChanged" when data.ValueKind == JsonValueKind.Object:
                 _models = ParseModels(data);
                 DataChanged?.Invoke();
+                if (_models.Count == 0)
+                {
+                    // Nothing is on screen any more, and nizima LIVE does not say that nothing is selected.
+                    _currentModelId = "";
+                    Background(RefreshModelAsync);
+                }
                 break;
             case "NotifyItemsChanged" when data.ValueKind == JsonValueKind.Object:
                 _items = ParseItems(data);
                 DataChanged?.Invoke();
                 break;
         }
+    }
+
+    /// <summary>A model that was just put on screen is selected before nizima LIVE sends the new model list: then it is asked for.</summary>
+    private async Task OnModelSelectedAsync(string modelId, CancellationToken ct)
+    {
+        await _modelGate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            if (modelId.Length > 0 && _models.All(m => m.ModelId != modelId))
+            {
+                try
+                {
+                    _models = ParseModels(await RequestAsync("GetModels", null, ct).ConfigureAwait(false));
+                }
+                catch (Exception ex) when (ex is TimeoutException or StreamAppRequestException)
+                {
+                    Log.Warn(Name, $"Could not read the selected model's name: {ex.Message}");
+                }
+            }
+            var name = _models.FirstOrDefault(m => m.ModelId == modelId)?.Name ?? "";
+            PublishEvent(NizimaEvents.ModelChanged, new() { ["modelId"] = modelId, ["model"] = name, ["previousModel"] = _lastModel });
+            _lastModel = name;
+        }
+        finally
+        {
+            _modelGate.Release();
+        }
+        await RefreshModelAsync(ct).ConfigureAwait(false);
     }
 
     private void Background(Func<CancellationToken, Task> work) => _ = Task.Run(async () =>
@@ -334,11 +379,11 @@ public sealed class NizimaService : StreamAppConnection
             {
                 _currentModelId = _models.FirstOrDefault()?.ModelId ?? ""; // CurrentModelUnavailable: nothing selected yet.
             }
-            _registeredModels = Registered(await RequestAsync("GetRegisteredModels", null, ct).ConfigureAwait(false), "RegisteredModels", "ModelPath");
-            _registeredItems = Registered(await RequestAsync("GetRegisteredItems", null, ct).ConfigureAwait(false), "RegisteredItems", "ItemPath");
+            _lastModel = CurrentModel?.Name ?? "";
+            await ReadRegisteredModelsAsync(ct).ConfigureAwait(false);
+            await ReadRegisteredItemsAsync(ct).ConfigureAwait(false);
             _items = ParseItems(await RequestAsync("GetItems", null, ct).ConfigureAwait(false));
-            var groups = await RequestAsync("GetEffectGroups", null, ct).ConfigureAwait(false);
-            _effectGroups = Array(groups, "EffectGroups").Select(g => new NizimaEffectGroup(g.Str("GroupId"), g.Str("Name"), g.Bool("Enabled") ?? false)).ToList();
+            await ReadEffectGroupsAsync(ct).ConfigureAwait(false);
         }
         finally
         {
@@ -347,26 +392,53 @@ public sealed class NizimaService : StreamAppConnection
         await RefreshModelAsync(ct).ConfigureAwait(false);
     }
 
+    private async Task ReadRegisteredModelsAsync(CancellationToken ct) =>
+        _registeredModels = Registered(await RequestAsync("GetRegisteredModels", null, ct).ConfigureAwait(false), "RegisteredModels", "ModelPath");
+
+    private async Task ReadRegisteredItemsAsync(CancellationToken ct) =>
+        _registeredItems = Registered(await RequestAsync("GetRegisteredItems", null, ct).ConfigureAwait(false), "RegisteredItems", "ItemPath");
+
+    private async Task ReadEffectGroupsAsync(CancellationToken ct) =>
+        _effectGroups = Array(await RequestAsync("GetEffectGroups", null, ct).ConfigureAwait(false), "EffectGroups")
+            .Select(g => new NizimaEffectGroup(g.Str("GroupId"), g.Str("Name"), g.Bool("Enabled") ?? false, g.Str("Target"))).ToList();
+
+    /// <summary>
+    /// Something from nizima LIVE's lists that can be used now. The list is read again when the name is not in it or not
+    /// downloaded, because both can change while connected. Sending the empty path of a model that is not downloaded
+    /// makes nizima LIVE take the model on screen away (seen with 2.7.2, 2026-12-28).
+    /// </summary>
+    private static async Task<NizimaRegistered> RegisteredAsync(Func<IReadOnlyList<NizimaRegistered>> list, Func<CancellationToken, Task> read, string name, string kind, CancellationToken ct)
+    {
+        NizimaRegistered? Find() => list().Where(r => Same(r.Name, name)).OrderByDescending(r => r.Path.Length > 0).FirstOrDefault();
+        if (Find() is { Path.Length: > 0 } known) return known;
+        await read(ct).ConfigureAwait(false);
+        var found = Find() ?? throw new StreamAppRequestException($"nizima LIVE's {kind} list has no {kind} called '{name}'.");
+        return found.Path.Trim().Length > 0 ? found : throw new StreamAppRequestException($"'{found.Name}' is not downloaded in nizima LIVE yet. Download it there first.");
+    }
+
     /// <summary>Re-reads the selected model's expressions and motions.</summary>
     private async Task RefreshModelAsync(CancellationToken ct)
     {
         var id = _currentModelId;
-        if (id.Length == 0)
+        IReadOnlyList<NizimaClip> expressions = [], motions = [];
+        if (id.Length > 0)
         {
-            _expressions = [];
-            _motions = [];
-        }
-        else
-        {
-            _expressions = Array(await RequestAsync("GetExpressions", new { ModelId = id }, ct).ConfigureAwait(false), "Expressions")
+            expressions = Array(await RequestAsync("GetExpressions", new { ModelId = id }, ct).ConfigureAwait(false), "Expressions")
                 .Select(e => new NizimaClip(e.Str("Name"), e.Str("ExpressionPath"), e.Bool("Active") ?? false)).ToList();
-            _motions = Array(await RequestAsync("GetMotions", new { ModelId = id }, ct).ConfigureAwait(false), "Motions")
+            motions = Array(await RequestAsync("GetMotions", new { ModelId = id }, ct).ConfigureAwait(false), "Motions")
                 .Select(m => new NizimaClip(m.Str("Name"), m.Str("MotionPath"))).ToList();
         }
-        if (IsConnected && _enabled)
-            SetStatus(ConnectionState.Connected,
-                $"Connected to nizima LIVE at {Host}:{Port}: {(CurrentModel?.Name is { Length: > 0 } name ? $"model {name}, " : "")}" +
-                $"{_expressions.Count} expressions, {_motions.Count} motions");
+        lock (_modelLists)
+        {
+            // Another model was selected (or the last one left the screen) meanwhile: its own re-read shows that.
+            if (id != _currentModelId) return;
+            _expressions = expressions;
+            _motions = motions;
+            if (IsConnected && _enabled)
+                SetStatus(ConnectionState.Connected,
+                    $"Connected to nizima LIVE at {Host}:{Port}: " + (id.Length == 0 ? "no model on screen"
+                        : $"{(CurrentModel?.Name is { Length: > 0 } name ? $"model {name}, " : "")}{_expressions.Count} expressions, {_motions.Count} motions"));
+        }
         DataChanged?.Invoke();
     }
 
@@ -389,6 +461,7 @@ public sealed class NizimaService : StreamAppConnection
     /// <summary>A model on screen by name or id; empty means the selected one.</summary>
     internal NizimaModel Model(string model)
     {
+        EnsureConnected(requireEnabled: true);   // the reason before "shows no model"
         if (model.Trim().Length == 0)
             return CurrentModel ?? _models.FirstOrDefault() ?? throw new StreamAppRequestException("nizima LIVE shows no model.");
         return _models.FirstOrDefault(m => Same(m.Name, model) || m.ModelId == model.Trim())
@@ -450,18 +523,23 @@ public sealed class NizimaService : StreamAppConnection
     public async Task<string> AddItemAsync(string model, string item, CancellationToken ct = default)
     {
         var name = Steps.Require(item, "Item");
-        var registered = _registeredItems.FirstOrDefault(r => Same(r.Name, name))
-            ?? throw new StreamAppRequestException($"nizima LIVE's item list has no item called '{name}'.");
-        var answer = await RequestAsync("AddItem", new { Model(model).SceneId, ItemPath = registered.Path }, ct).ConfigureAwait(false);
+        var scene = Model(model).SceneId;
+        var registered = await RegisteredAsync(() => _registeredItems, ReadRegisteredItemsAsync, name, "item", ct).ConfigureAwait(false);
+        var answer = await RequestAsync("AddItem", new { SceneId = scene, ItemPath = registered.Path }, ct).ConfigureAwait(false);
         return answer.Str("ItemId");
     }
 
-    /// <summary>Takes items with this name off the screen. Returns how many.</summary>
+    /// <summary>
+    /// Takes items with this name off the screen. Returns how many. An item from a picture is "hat.png" in nizima LIVE's
+    /// item list and "hat" on screen; both names work.
+    /// </summary>
     public async Task<int> RemoveItemsAsync(string item, CancellationToken ct = default)
     {
         var name = Steps.Require(item, "Item");
         _items = ParseItems(await RequestAsync("GetItems", null, ct).ConfigureAwait(false));
         var matches = _items.Where(i => Same(i.Name, name) || i.ItemId == name).ToList();
+        if (matches.Count == 0 && Path.GetExtension(name).Length > 1)
+            matches = _items.Where(i => Same(i.Name, Path.GetFileNameWithoutExtension(name))).ToList();
         foreach (var match in matches) await RequestAsync("RemoveItem", new { match.ItemId }, ct).ConfigureAwait(false);
         return matches.Count;
     }
@@ -470,19 +548,36 @@ public sealed class NizimaService : StreamAppConnection
     public async Task ChangeModelAsync(string model, string newModel, CancellationToken ct = default)
     {
         var name = Steps.Require(newModel, "New model");
-        var registered = _registeredModels.FirstOrDefault(r => Same(r.Name, name))
-            ?? throw new StreamAppRequestException($"nizima LIVE's model list has no model called '{name}'.");
-        await RequestAsync("ChangeModel", new { Model(model).ModelId, ModelPath = registered.Path }, ct).ConfigureAwait(false);
+        var target = Model(model).ModelId;
+        var registered = await RegisteredAsync(() => _registeredModels, ReadRegisteredModelsAsync, name, "model", ct).ConfigureAwait(false);
+        await RequestAsync("ChangeModel", new { ModelId = target, ModelPath = registered.Path }, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>What the steps offer: every effect with a name of its own.</summary>
+    public IReadOnlyList<string> EffectNames
+    {
+        get
+        {
+            var groups = _effectGroups;
+            return [.. groups.Select(g => EffectName(g, groups))];
+        }
+    }
+
+    /// <summary>The effect's name, with what it works on when several have the same name (or its id, if that is the same too).</summary>
+    internal static string EffectName(NizimaEffectGroup group, IReadOnlyList<NizimaEffectGroup> all)
+    {
+        var same = all.Where(g => Same(g.Name, group.Name)).ToList();
+        if (same.Count < 2) return group.Name;
+        return group.Target.Length > 0 && same.Count(g => Same(g.Target, group.Target)) == 1 ? $"{group.Name} ({group.Target})" : $"{group.Name} ({group.GroupId})";
     }
 
     /// <summary>Turns an effect group on or off (Toggle flips it). Returns whether it is now on.</summary>
     public async Task<bool> SetEffectAsync(string effect, SwitchMode mode, CancellationToken ct = default)
     {
         var name = Steps.Require(effect, "Effect");
-        var groups = Array(await RequestAsync("GetEffectGroups", null, ct).ConfigureAwait(false), "EffectGroups")
-            .Select(g => new NizimaEffectGroup(g.Str("GroupId"), g.Str("Name"), g.Bool("Enabled") ?? false)).ToList();
-        _effectGroups = groups;
-        var group = groups.FirstOrDefault(g => Same(g.Name, name)) ?? groups.FirstOrDefault(g => g.GroupId == name)
+        await ReadEffectGroupsAsync(ct).ConfigureAwait(false);
+        var groups = _effectGroups;
+        var group = groups.FirstOrDefault(g => Same(EffectName(g, groups), name)) ?? groups.FirstOrDefault(g => Same(g.Name, name)) ?? groups.FirstOrDefault(g => g.GroupId == name)
             ?? throw new StreamAppRequestException($"nizima LIVE has no effect called '{name}'.");
         var on = Steps.Desired(mode, group.Enabled);
         await RequestAsync(on ? "EnableEffectGroup" : "DisableEffectGroup", new { group.GroupId }, ct).ConfigureAwait(false);

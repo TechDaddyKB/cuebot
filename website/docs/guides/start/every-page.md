@@ -114,7 +114,8 @@ Everything Cuebot talks to: your platforms, OBS, your other apps and the service
   right; and the card **Last events**.
 - **Webhooks** ([Webhooks](../services/webhooks.md)): events from web services.
     - Tab **Services**: one card per service ([Ko-fi](../services/ko-fi.md), [Patreon](../services/patreon.md),
-      [Fourthwall](../services/fourthwall.md), [Shopify](../services/shopify.md), [Throne](../services/throne.md)),
+      [Fourthwall](../services/fourthwall.md), [Shopify](../services/shopify.md), [Throne](../services/throne.md),
+      [Buy Me a Coffee](../services/buy-me-a-coffee.md)),
       then **Ko-fi extras**, **Patreon extras**, **Fourthwall extras**, **Shopify extras**, **Custom webhooks**
       ([Custom webhooks](../services/custom-webhooks.md)), **Last events**.
     - Tab **Relay**: cards **The easy way: Cuebot's shared relay** (when available), **Or your own relay**, **Webhook
@@ -178,7 +179,9 @@ Your chat, and everything Cuebot says in it.
 - **Quotes** ([Quotes](../chat/quotes.md)): quotes saved from your streams. Buttons **Import…**, **Replace all**,
   **Export JSON…**, **Export CSV…**, **Re-index**; no cards.
 - **Users & Groups** ([Users and groups](../chat/users-and-groups.md)): viewers Cuebot has seen, and groups of them.
-    - Tabs **Users** (with **Forget viewer…** and **Export data**) | **Groups**.
+    - Tabs **Users** (with **Forget viewer…**, **Export data** and how long **YouTube viewers** are kept) | **Groups**.
+- **Auto-moderation** ([Auto-moderation](../chat/auto-moderation.md)): rules that keep bad words, links and spam out, with strikes.
+    - Tabs **Overview** (off, only watch or on, and **Try a message**) | **Rules** | **Strikes** | **Log**.
 - **Mod portal** ([The mod portal](../mods/mod-portal.md)): let your mods help from their phone or browser.
     - Cards **Let your mods help from anywhere**, **Invite a mod**, **Mods**, **Recent changes by mods**, **Roles**.
 
@@ -390,9 +393,9 @@ Buttons, keys and knobs that run your actions.
       see [Your data](../help/your-data.md)), **Startup switches** (see [Command-line
       options](../help/command-line-options.md)), **Keyboard shortcuts** (see [Keyboard
       shortcuts](finding-your-way.md#keyboard-shortcuts)).
-- **Import / Export** ([Moving from Streamer.bot](moving-from-streamer-bot.md)): bring in Streamer.bot data or a
-  Cuebot code, or share your own.
-    - Tabs **Import** | **Export**.
+- **Import / Export** ([Moving from Streamer.bot](moving-from-streamer-bot.md)): bring in your Streamer.bot folder, a
+  Streamer.bot or Cuebot code, share your own, or import a backup of [another bot](moving-from-mix-it-up.md).
+    - Tabs **Import** | **Export** | **Import from another bot**.
 - **Support** ([Troubleshooting](../help/troubleshooting.md), [Updating Cuebot](updating.md)): report a problem, and
   check for updates. ++f1++ opens it.
     - Tab **Report a problem**: cards **What went wrong?**, **Include**, **Preview (exactly what will be sent)**.

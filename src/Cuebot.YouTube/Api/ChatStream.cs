@@ -21,7 +21,7 @@ internal interface IChatStream
 }
 
 /// <summary>
-/// liveChatMessages.streamList over gRPC (Google offers it only there). One call costs
+/// liveChatMessages.streamList over gRPC (Google also offers it over HTTP). One call costs
 /// <see cref="QuotaCosts.LiveChatMessagesStream"/> units however long it stays open, instead of that much per poll.
 /// </summary>
 internal sealed class GrpcChatStream : IChatStream, IDisposable
@@ -112,8 +112,11 @@ internal sealed class GrpcChatStream : IChatStream, IDisposable
         {
             StatusCode.NotFound => (404, "liveChatNotFound"),
             StatusCode.FailedPrecondition => (403, "liveChatDisabled"),
-            StatusCode.ResourceExhausted when detail.Contains("quota", StringComparison.OrdinalIgnoreCase) => (403, "quotaExceeded"),
+            // A per-minute limit is over soon; only the daily quota may pause YouTube until midnight Pacific.
+            StatusCode.ResourceExhausted when Says("quota") && !Says("per minute") && !Says("per second") && !Says("per 100 seconds") => (403, "quotaExceeded"),
             StatusCode.ResourceExhausted => (403, "rateLimitExceeded"),
+            // The reference lists this code for "forbidden" and for "The request was sent too quickly" (rateLimitExceeded).
+            StatusCode.PermissionDenied when Says("rateLimit") || Says("rate limit") || Says("too quickly") => (403, "rateLimitExceeded"),
             StatusCode.PermissionDenied => (403, "forbidden"),
             StatusCode.Unauthenticated => (401, "unauthorized"),
             StatusCode.InvalidArgument => (400, "invalidArgument"),
@@ -124,6 +127,8 @@ internal sealed class GrpcChatStream : IChatStream, IDisposable
             error = new { message = detail.Length > 0 ? detail : ex.StatusCode.ToString(), errors = new[] { new { reason } } },
         }));
         return YouTubeApiClient.ParseError(body, status);
+
+        bool Says(string text) => detail.Contains(text, StringComparison.OrdinalIgnoreCase);
     }
 
     public void Dispose() => _channel.Dispose();
@@ -136,11 +141,12 @@ internal static class ChatStreamPages
 
     public static ChatPage ToPage(LiveChatMessageListResponse response) =>
         new(response.Items.Select(ToJson).ToArray(), response.NextPageToken,
-            TimeSpan.Zero, DateTimeOffset.TryParse(response.OfflineAt, out var offline) ? offline : null);
+            TimeSpan.Zero, DateTimeOffset.TryParse(response.OfflineAt, out var offline) ? offline : null,
+            response.ActivePollItem is { } poll ? ToJson(poll) : null);
 
     /// <summary>
     /// Protobuf JSON names fields like the REST API but writes enums as their proto names (TEXT_MESSAGE_EVENT); those
-    /// become the REST spellings (textMessageEvent). A poll's status also moves to where the REST API keeps it.
+    /// become the REST spellings (textMessageEvent).
     /// </summary>
     internal static JsonElement ToJson(LiveChatMessage message)
     {
@@ -149,11 +155,7 @@ internal static class ChatStreamPages
         {
             Rename(snippet, "type");
             if (snippet["userBannedDetails"] is JsonObject banned) Rename(banned, "banType");
-            if (snippet["pollDetails"] is JsonObject poll)
-            {
-                Rename(poll, "status");
-                if (poll["status"] is { } status && poll["metadata"] is JsonObject metadata) metadata["status"] = status.DeepClone();
-            }
+            if (snippet["pollDetails"] is JsonObject poll) Rename(poll, "status");
         }
         return JsonElementExtensions.Parse(item.ToJsonString());
     }

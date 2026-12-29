@@ -11,9 +11,9 @@ with each app.
 
 ![The nizima LIVE card: Port 22022, Connect automatically, Keep trying, and the Connect, Disconnect and Reload buttons](../../../assets/shots/vtuber/card-stream-apps-nizima-live.png)
 
-!!! warning "Not tried yet"
-    The card shows the badge **Untested**: nizima LIVE is only checked by Cuebot's own tests so far, because nizima
-    LIVE did not start on the test computer. See [What's experimental](../../help/experimental.md).
+!!! warning "Partly tested"
+    Every step and trigger was tried with nizima LIVE 2.7.2 on Windows and one model. Two models on screen, and nizima
+    LIVE on a Mac, were not tried yet. See [What's experimental](../../help/experimental.md).
 
 **What you need**
 
@@ -70,9 +70,9 @@ empty.
 | **Stop nizima LIVE motion** | Stops the motion that is playing. | **Model** |
 | **Press nizima LIVE hotkey** | Presses one of the model's hotkeys, as if you pressed it. | **Model**; **Hotkey**: as nizima LIVE shows it, like `F1` or `Ctrl+A` |
 | **Show nizima LIVE item** | Puts an item from nizima LIVE's item list on screen. | **Item**; **Next to model** (empty = the selected model's window) |
-| **Hide nizima LIVE item** | Takes an item off the screen. Every item with that name on screen goes. | **Item** |
-| **Change nizima LIVE model** | Swaps a model on screen for another one from nizima LIVE's model list. | **Change to**; **Instead of** (empty = the selected model) |
-| **nizima LIVE effect on/off** | Turns an effect from nizima LIVE's effect list on, off, or flips it. | **Effect**; **State**: On, Off or Toggle (default Toggle) |
+| **Hide nizima LIVE item** | Takes an item off the screen. Every item with that name on screen goes. | **Item**: with or without `.png` at the end |
+| **Change nizima LIVE model** | Swaps a model on screen for another one from nizima LIVE's model list. | **Change to**: a model that is downloaded in nizima LIVE; **Instead of** (empty = the selected model) |
+| **nizima LIVE effect on/off** | Turns an effect from nizima LIVE's effect list on, off, or flips it. | **Effect**: the same effects exist for the background, the model and everything together, so pick the right one from the list; **State**: On, Off or Toggle (default Toggle) |
 
 Variables the steps add: `%nizima.expressionOn%`, `%nizima.motion%`, `%nizima.itemId%`, `%nizima.removed%` (how many
 items were taken off) and `%nizima.effectOn%`. Full details:
@@ -104,6 +104,8 @@ Full details: [nizima LIVE triggers](../../../reference/triggers/nizima-live.md)
 | "Connected to nizima LIVE, waiting: switch Cuebot on in nizima LIVE's Plugin Manager" | Open **Settings/Other** › **Plug-ins** in nizima LIVE and turn Cuebot's switch on. |
 | A step fails with "Cuebot is not switched on in nizima LIVE yet: open its Plugin Manager and turn Cuebot on." | Same as above. |
 | Cuebot cannot connect | Check that the switch at the top of the Plugin Manager is green, and that **Port** matches the port it shows. |
-| "nizima LIVE's item list has no item called '…'" / "nizima LIVE's model list has no model called '…'" | **Show nizima LIVE item** and **Change nizima LIVE model** only take names from nizima LIVE's registered item and model lists. Add the item or model there first, then press **Reload**. |
+| "nizima LIVE's item list has no item called '…'" / "nizima LIVE's model list has no model called '…'" | **Show nizima LIVE item** and **Change nizima LIVE model** only take names from nizima LIVE's registered item and model lists. Add the item or model there first. |
+| "'…' is not downloaded in nizima LIVE yet. Download it there first." | nizima LIVE shows this model or item in grey. Download it in nizima LIVE, then run the step again. |
+| **Press nizima LIVE hotkey** does nothing | The model has no such hotkey. nizima LIVE does not report that. Check the key in nizima LIVE. |
 | "Kitsune has no expression called '…'." (or motion) | The name must match what nizima LIVE shows for that model. Pick it from the suggestions. |
 | "nizima LIVE shows no model." | Load a model in nizima LIVE first. |

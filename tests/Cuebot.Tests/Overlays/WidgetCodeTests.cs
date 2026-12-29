@@ -201,7 +201,7 @@ public sealed class WidgetCodeTests : IDisposable
         var vertical = overlays.Create("Phone", 1080, 1920);
         var tall = library.AddChatBox(vertical.Id, "youtube")!;
         Assert.Equal((20.0, 1040.0, 920.0), (tall.X, tall.Width, tall.Height));
-        Assert.Equal("youtube", library.CodeFor(tall).FieldData()["layout"]!.GetValue<string>());
+        Assert.Equal("youtube", library.CodeToRun(tall)!.FieldData()["layout"]!.GetValue<string>());
         Assert.Null(library.AddChatBox(Guid.NewGuid()));
     }
 
@@ -242,6 +242,7 @@ public sealed class WidgetCodeTests : IDisposable
     [InlineData("hypeboss", "cuebot-hypeboss:")]
     [InlineData("poll", "cuebot-poll")]
     [InlineData("giveaway", "cuebot-giveaway")]
+    [InlineData("viewerqueue", "cuebot-queue")]
     [InlineData("media", "cuebot_media")]
     [InlineData("charity", "cuebot-charity")]
     [InlineData("products", "merch-latest")]
@@ -271,7 +272,7 @@ public sealed class WidgetCodeTests : IDisposable
         Assert.Equal(("Event list", 1500.0, 40.0, 380.0, 420.0), (events.Name, events.X, events.Y, events.Width, events.Height));
         var credits = library.AddBuiltIn(hd.Id, "credits")!;
         Assert.Equal((0.0, 0.0, 1920.0, 1080.0), (credits.X, credits.Y, credits.Width, credits.Height));
-        Assert.Contains("cuebot-countdown:", library.CodeFor(library.AddBuiltIn(hd.Id, "countdown")!).Js);
+        Assert.Contains("cuebot-countdown:", library.CodeToRun(library.AddBuiltIn(hd.Id, "countdown")!)!.Js);
 
         var uhd = overlays.Create("4K", 3840, 2160);
         var goal = library.AddBuiltIn(uhd.Id, "goal")!;
@@ -288,6 +289,9 @@ public sealed class WidgetCodeTests : IDisposable
 
         var giveaway = library.AddBuiltIn(hd.Id, "giveaway")!;
         Assert.Equal((660.0, 760.0, 600.0, 280.0), (giveaway.X, giveaway.Y, giveaway.Width, giveaway.Height));
+
+        var queue = library.AddBuiltIn(hd.Id, "viewerqueue")!;
+        Assert.Equal(("Viewer queue", 1500.0, 500.0, 380.0, 300.0), (queue.Name, queue.X, queue.Y, queue.Width, queue.Height));
 
         var player = library.AddBuiltIn(hd.Id, "media")!;
         Assert.Equal((1240.0, 620.0, 640.0, 420.0), (player.X, player.Y, player.Width, player.Height));
@@ -313,7 +317,7 @@ public sealed class WidgetCodeTests : IDisposable
         var box = library.AddAlertBox(main.Id)!;
         Assert.Equal(("Alert box", 384.0, 54.0, 1152.0, 540.0), (box.Name, box.X, box.Y, box.Width, box.Height));
         Assert.True(BuiltInWidgets.IsAlertBox(elements.Get(box.ElementId!.Value)));
-        Assert.Contains("resumeQueue", library.CodeFor(box).Js);
+        Assert.Contains("resumeQueue", library.CodeToRun(box)!.Js);
         // A copy in the library is still an alert box; an imported widget is not.
         Assert.True(BuiltInWidgets.IsAlertBox(library.Duplicate(box.ElementId!.Value)));
         var chat = library.AddChatBox(main.Id)!;
@@ -391,7 +395,7 @@ public sealed class WidgetCodeTests : IDisposable
 
         var layer = library.AddCustomWidget(overlay.Id, "Chat", new WidgetCode("<p></p>", "", "", "{}", "{}"))!;
         Assert.Equal((1280.0, 720.0, "custom"), (layer.Width, layer.Height, layer.Type));
-        Assert.Equal("<p></p>", library.CodeFor(overlays.Get(overlay.Id)!.Layers.Single()).Html);
+        Assert.Equal("<p></p>", library.CodeToRun(overlays.Get(overlay.Id)!.Layers.Single())!.Html);
         Assert.Equal("Chat", elements.Get(layer.ElementId!.Value)!.Name);
 
         Assert.True(library.MoveLayer(overlay.Id, layer.Id, 10, 20, 400, 0));

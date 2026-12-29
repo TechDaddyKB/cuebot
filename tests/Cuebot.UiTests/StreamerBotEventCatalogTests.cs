@@ -26,7 +26,7 @@ public sealed class StreamerBotEventCatalogTests : IAsyncDisposable
         "Fourthwall.CollectionUpdated", "Fourthwall.PromotionCreated", "Fourthwall.PromotionStatusChanged", "Fourthwall.PromotionUpdated",
         "Kick.Host", "Kick.MessageDeleted", "Kick.UserUnbanned",
         "Kofi.GoalReached", "Kofi.MembershipLapsed",
-        "Misc.FirstWords", "Misc.PresentViewers", "Misc.ProfileStarted", "Misc.ProfileStopping",
+        "Misc.BecameRegular", "Misc.FirstWords", "Misc.PresentViewers", "Misc.ProfileStarted", "Misc.ProfileStopping",
         "Obs.FilterStateChanged", "Obs.InputMuteChanged", "Obs.InputVolumeChanged", "Obs.MediaAction",
         "Obs.MediaEnded", "Obs.MediaStarted", "Obs.PreviewSceneChanged", "Obs.ProfileChanged", "Obs.RecordFileChanged",
         "Obs.RecordPaused", "Obs.RecordResumed", "Obs.ReplayBufferSaved", "Obs.ReplayBufferStarted",

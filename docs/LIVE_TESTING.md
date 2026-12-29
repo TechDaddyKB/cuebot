@@ -17,13 +17,13 @@ helps find it in the log.
 
 **App and connections**
 
-- [ ] The title bar shows **Cuebot 1.1.1**.
+- [ ] The title bar shows **Cuebot 1.2.0**.
 - [ ] Every platform and service you use shows as connected in the top bar. With more than four, they are small
       badges; hovering one shows its name and status. Nothing covers the search box, title or profile switcher.
 - [ ] Optional: run the automated tests for what you will use on stream (see [Running](#running)), for example
       `tools/run-live-tests.sh Kick`. Leave `CUEBOT_LIVE_STREAM` unset so nothing goes live.
 
-**The new menu** (new in the version after 1.1.1)
+**The new menu** (new in 1.2.0)
 
 - [ ] After the update, with your own settings: every page is still there and **Show everything** is ticked. Untick it:
       each section shows its main pages and **Show … more**. Tick it again.
@@ -41,7 +41,7 @@ helps find it in the log.
       the count goes up by one.
 - [ ] Change its cost and colour, save, and check the dashboard again.
 - [ ] **Power-ups** tab: **Load from Twitch** lists your custom Power-ups with their bits price, and "N of 50" matches
-      your dashboard. They are read-only by design: Twitch does not let apps change them.
+      your dashboard. They are read-only: Cuebot cannot change them yet.
 
 **Kick rewards** (Connect > Kick, **Channel rewards** card)
 
@@ -67,10 +67,12 @@ helps find it in the log.
       list.)
 - [ ] Click **Set up webhook**, then in Fourthwall's admin click **Send test notification**. The card shows the last
       delivery, marked as a test.
-- [ ] Gift draws: in Fourthwall's gifting settings pick **Open API** as the platform. The card's warning goes away.
-      Tick **Run gift draws from Twitch chat with** (`!enter`) and **Tell Fourthwall when I am live on Twitch**.
+- [ ] Gift draws: while the shop is not live, click **Let Cuebot run gift draws** and confirm. The card then says that
+      Open API (Cuebot) runs them. Tick **Run gift draws from Twitch chat with** (`!enter`) and **Tell Fourthwall when I
+      am live on Twitch**. End the stream: Fourthwall no longer shows the shop as live.
 - [ ] Give an action the **Gift Draw Started** trigger that posts `%fw.entryCommand%` in Twitch chat, and one with
-      **Gift Draw Ended** that posts `%fw.winners%`.
+      **Gift Draw Ended** that posts `%fw.winners%` and `%fw.gifts[0].redeemUri%`. Enter with more people than gifts:
+      only as many win as there are gifts.
 
 **Assistant, OBS and VTube Studio** (Home > Assistant; skip the VTube Studio checks if you do not use it)
 
@@ -275,8 +277,9 @@ again afterwards.
 - [ ] **Forget viewer**: on Users & Groups, **Export data** for the Twitch test account writes a JSON file listing the
       linked accounts, notes and mod log rows. **Forget viewer…** then removes the links and notes; a still-active ban
       keeps its mod log row (name blank, user id kept) and still works on the platform.
-- [ ] **YouTube 30-day refresh**: not practical live; covered by tests (`IdentityLinksTests`). With a YouTube test
-      account linked, check the log after a day for no "could not refresh" warnings while signed in.
+- [ ] **YouTube 30-day refresh**: not practical live; covered by tests (`YouTubeViewerKeeperTests`, `ChannelLookupTests`,
+      `IdentityLinksTests`). With a YouTube test account linked, check the log after a day for no
+      "could not refresh" warnings while signed in.
 
 ### 4e. While live: stream data and the companion app (#44, #45)
 
@@ -450,7 +453,16 @@ DonorDrive needs only a public `CUEBOT_LIVE_DONORDRIVE_PARTICIPANT_ID` (Extra Li
 for a team id, `CUEBOT_LIVE_DONORDRIVE_BASE_URL` for another DonorDrive charity) and makes two or three requests.
 TreatStream needs `CUEBOT_LIVE_TREATSTREAM_TOKEN` (an access token from signing in on the Donations page) and
 `CUEBOT_LIVE_TREATSTREAM_CLIENT_ID` (your TreatStream app). Pally.gg needs `CUEBOT_LIVE_PALLY_API_KEY`; the test also asks
-Pally's server to echo a sample tip and checks it arrives as a test campaign tip.
+Pally's server to echo a sample tip and checks it arrives as a test campaign tip. Last run: 2026-12-28, TipeeeStream and
+Pally.gg pass.
+
+### Cloud voices, heart rate, Discord
+
+`AccountServicesLiveTests` runs each service whose variables in `live.env.example` are set. A voice test lists the voices
+and speaks one short sentence, which uses a few dozen characters of the account. Pulsoid and HypeRate wait a minute for
+one reading, so the monitor (or the app's simulation) has to run. The Discord webhook test posts one message, edits it
+and deletes it: use a private channel. The Discord bot test only connects and reads the bot's servers.
+Last run: 2026-12-28, the Discord webhook and TTS Monster pass. The others had no account yet.
 
 ### StreamLoots, Crowd Control
 
@@ -486,13 +498,22 @@ visibility back, and both apps return to the scene they were on. Nothing streams
 not sent. Run it with `CUEBOT_LIVE_E2E=1 bash tools/run-live-tests.sh StreamerBotSetupLiveTests`. Last run: OBS 33 and
 Streamlabs Desktop 1.22.2, 2026-10-28, passes.
 
+By hand with OBS 33.0.3 on Windows 11, 2026-12-28: 95 of 99 OBS steps worked and 49 triggers fired. Starting a stream was
+left out on purpose; the caption, plugin request and source list steps only showed their error.
+
+Monitoring, measured with OBS 33.0.3 and obs-websocket 5.7.6 on 2026-12-28 by listening to a recording: a request for
+`MONITOR_ONLY` gives `MONITOR_AND_OUTPUT`, and the sound is in the recording at full level. With all six audio tracks off
+and monitoring on, the recording is silent and the sound still goes to the monitoring device. OBS keeps both across a
+restart. `InputAudioMonitorTypeChanged` never says `MONITOR_ONLY` there. Not measured: a real stream, and other kinds of
+sources. Cuebot's **MonitorOnly** on OBS 33 is built on this, but the finished step has not run against a real OBS yet.
+
 ### Meld Studio, PolyPop
 
-`StreamAppsLiveTests` (nothing goes live). **Meld Studio** runs with `CUEBOT_LIVE_MELD=1`: turn on File → Preferences →
-Advanced → "Allow remote connections" (Meld listens on 13376; `CUEBOT_LIVE_MELD_HOST` for another PC). The test
+`StreamAppsLiveTests` (nothing goes live). **Meld Studio** runs with `CUEBOT_LIVE_MELD=1`: turn on Settings →
+Advanced → WebChannel Server → "Allow remote connections" (Meld listens on 13376; `CUEBOT_LIVE_MELD_HOST` for another PC). The test
 connects, checks the scene list and re-shows the current scene; with `CUEBOT_LIVE_MELD_LAYER=<layer name>` it also
 toggles that layer, waits for Meld's session update and restores it. **PolyPop** runs with `CUEBOT_LIVE_POLYPOP=1`:
-install the community WebSocket plugin, add a WebSocket source with Port 9652 (or `CUEBOT_LIVE_POLYPOP_PORT`) and a
+install the community WebSocket plugin, add a WebSocket source with its default Port 38031 (or `CUEBOT_LIVE_POLYPOP_PORT`) and a
 WebSocket Alert named `Cuebot Test` (or `CUEBOT_LIVE_POLYPOP_ALERT`). Cuebot listens and waits up to 90 s for the
 plugin (it retries every 5 s), then sends the alert with `<message>` = "dev testing".
 

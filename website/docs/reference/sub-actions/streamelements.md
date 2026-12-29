@@ -65,7 +65,7 @@ Changes an item in your StreamElements loyalty store: turn it on or off, change 
 | **Item** | The item's name as in your store, like "Hydrate!". |
 | **On/off** | Keep leaves it as it is; On, Off or Toggle switches it. Options: Keep, On, Off, Toggle. Starts as: `Keep`. |
 | **Cost** | The new price in points. Leave empty to keep it. |
-| **Stock** | How many are left. Leave empty to keep it. |
+| **Stock** | How many are left. Leave empty to keep it. A number also puts a limit on an item that had none. |
 
 **Variables it adds**
 
@@ -83,7 +83,7 @@ Marks a StreamElements store redemption as done.
 
 | Setting | What to put in |
 | --- | --- |
-| **Redemption id** | The redemption's id. %redemptionId% is the one that started this action. Starts as: `%redemptionId%`. |
+| **Redemption id** | The redemption's id. %redemptionId% is the one that started this action. If that is empty, use %seRedemption0Id% from Get pending store redemptions. Starts as: `%redemptionId%`. |
 
 <small>Type id: `streamelements.completeRedemption`</small>
 
@@ -155,7 +155,7 @@ Looks up who cheered the most bits, as StreamElements counted them.
 
 ## Get contest
 
-Looks up the current StreamElements contest.
+Looks up the active StreamElements contest, or the first one StreamElements lists when none is active.
 
 **Variables it adds**
 
@@ -172,7 +172,7 @@ Looks up the current StreamElements contest.
 
 ## Get giveaway
 
-Looks up the current StreamElements giveaway.
+Looks up the active StreamElements giveaway, or the first one StreamElements lists when none is active.
 
 **Variables it adds**
 
@@ -433,7 +433,7 @@ Cancels a StreamElements store redemption and gives the viewer their points back
 
 | Setting | What to put in |
 | --- | --- |
-| **Redemption id** | The redemption's id. %redemptionId% is the one that started this action. Starts as: `%redemptionId%`. |
+| **Redemption id** | The redemption's id. %redemptionId% is the one that started this action. If that is empty, use %seRedemption0Id% from Get pending store redemptions. Starts as: `%redemptionId%`. |
 
 <small>Type id: `streamelements.refundRedemption`</small>
 
@@ -497,7 +497,7 @@ Starts, closes, refunds or picks the winner of a StreamElements contest.
 | --- | --- |
 | **Action** | start opens betting, close stops it, winner pays out, refund gives every bet back. Options: start, close, winner, refund. Starts as: `start`. |
 | **Winning option** | For winner: the winning answer's name or number, like "Yes" or 1. |
-| **Contest id** | Leave empty for the current contest. |
+| **Contest id** | Leave empty for the active contest. For winner and refund, a contest that is already closed also works when it is the only one. Otherwise the step does nothing and says so. To start a contest you just made, leave it empty after Create contest in the same action, or use %seContestId%. |
 
 **Variables it adds**
 
@@ -514,7 +514,7 @@ Starts, closes, draws a winner for, completes, reopens or refunds a StreamElemen
 | Setting | What to put in |
 | --- | --- |
 | **Action** | What to do with the giveaway. Options: start, close, winner, complete, reopen, refund. Starts as: `start`. |
-| **Giveaway id** | Leave empty for the current giveaway. |
+| **Giveaway id** | Leave empty for the active giveaway. After closing it you can also leave this empty, when it is the only closed one. Otherwise the step does nothing and says so. |
 
 **Variables it adds**
 

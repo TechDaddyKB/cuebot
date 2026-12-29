@@ -31,7 +31,7 @@ namespace Cuebot.Server.Overlays;
 /// A wrong or missing token answers 404, the same as an unknown overlay, so overlay ids cannot be probed. Pages are
 /// sent with <c>Referrer-Policy: no-referrer</c> so the token in their URL never reaches sites widgets load from.
 /// </summary>
-public sealed class OverlayServer : IAsyncDisposable
+public sealed partial class OverlayServer : IAsyncDisposable
 {
     private const string LogSource = "Overlays";
 
@@ -39,7 +39,7 @@ public sealed class OverlayServer : IAsyncDisposable
 
     /// <summary>Runtime files served at /runtime (embedded resources "Cuebot.Server.Overlays.{name}").</summary>
     private static readonly HashSet<string> RuntimeFiles = new(
-        ["overlay.js", "overlay.css", "se-widget.js", "sl-widget.js", "jquery-3.7.1.min.js", "editor.js", "editor.css", "designer.js", "designer.css", "alerts.js", "alerts.css", "common.js", .. Cuebot.Core.Overlays.Events.BuiltInBadges.Names.Select(n => $"badge-{n}.svg")], StringComparer.Ordinal);
+        ["overlay.js", "once.js", "overlay.css", "se-widget.js", "sl-widget.js", "jquery-3.7.1.min.js", "editor.js", "editor.css", "designer.js", "designer.css", "alerts.js", "alerts.css", "wheel.js", "wheel.css", "wheel-draw.js", "common.js", .. Cuebot.Core.Overlays.Events.BuiltInBadges.Names.Select(n => $"badge-{n}.svg")], StringComparer.Ordinal);
 
     private readonly Func<ServerSettings> _settings;
     private readonly ServerServices _services;
@@ -53,6 +53,7 @@ public sealed class OverlayServer : IAsyncDisposable
     private int _disposed;
     private Action<Guid>? _overlayChanged;
     private Action<Guid>? _codeChanged;
+    private Action<Guid>? _codeApproved;
     private Action<string, JsonNode?>? _storeChanged;
     private Action<Cuebot.Core.Actions.GlobalVariableChange>? _globalChanged;
 
@@ -99,6 +100,7 @@ public sealed class OverlayServer : IAsyncDisposable
         }
         _feed = _services.OverlayFeed?.Subscribe(Deliver);
         WatchChanges();
+        if (_services.OverlayLive is { } live) live.Changed += Render;
     }
 
     /// <summary>
@@ -121,6 +123,8 @@ public sealed class OverlayServer : IAsyncDisposable
                     feed.Publish(OverlayMessage.Command("reload", overlay.Id));
             };
             code.Changed += _codeChanged;
+            _codeApproved = _codeChanged;
+            if (_services.Widgets is { } widgets) widgets.Review.Approved += _codeApproved;
         }
         if (_services.WidgetStore is { } kv)
         {
@@ -144,8 +148,19 @@ public sealed class OverlayServer : IAsyncDisposable
     /// <summary>The page's path and query for an overlay (relative to the server's base URL).</summary>
     public static string PathFor(Overlay overlay) => $"/o/{overlay.Id:D}?token={Uri.EscapeDataString(overlay.Token)}";
 
+    /// <summary>The page as the designer shows it. It plays temporary sound only when no other page is open.</summary>
+    internal static string PreviewPathFor(Overlay overlay) => PathFor(overlay) + "&preview=1";
+
+    private static bool IsPreview(HttpRequest request) => request.Query["preview"] == "1";
+
     private void Deliver(OverlayMessage message)
     {
+        if (message.WheelChanged is { } wheel)
+        {
+            foreach (var id in _clients.Values.Select(c => c.OverlayId).Distinct())
+                if (_services.Overlays?.Get(id)?.Layers.Any(l => l.ElementId == wheel) == true) RenderPage(id);
+            return;
+        }
         foreach (var client in _clients.Values)
         {
             if (message.OverlayId is null || message.OverlayId == client.OverlayId) client.Outbox.Enqueue(message);
@@ -171,7 +186,7 @@ public sealed class OverlayServer : IAsyncDisposable
         switch (segments)
         {
             case ["o", var id] when Authorize(id, request) is { } overlay:
-                await WritePageAsync(context, overlay, WidgetPort).ConfigureAwait(false);
+                await WritePageAsync(context, overlay, WidgetPort, _services.Widgets).ConfigureAwait(false);
                 return;
             case ["o", var id, "ws"] when Authorize(id, request) is { } overlay:
                 await AcceptAsync(context, overlay).ConfigureAwait(false);
@@ -183,7 +198,8 @@ public sealed class OverlayServer : IAsyncDisposable
             case ["o", var id, "layers"] when Authorize(id, request) is { } overlay:
                 response.ContentType = "application/json; charset=utf-8";
                 response.Headers.CacheControl = "no-store";
-                await response.WriteAsync(new JsonArray([.. overlay.Layers.Select(OverlayWidgetHost.LayerConfig)]).ToJsonString(), context.RequestAborted)
+                _services.OverlayLive?.Overrides(overlay);
+                await response.WriteAsync(LayersJson(overlay, _services.Widgets).ToJsonString(), context.RequestAborted)
                     .ConfigureAwait(false);
                 return;
             case ["runtime", var file] when RuntimeFiles.Contains(file):
@@ -201,7 +217,10 @@ public sealed class OverlayServer : IAsyncDisposable
     private Overlay? Authorize(string id, HttpRequest request) =>
         Guid.TryParse(id, out var guid) ? _services.Overlays?.Authorize(guid, request.Query["token"].ToString()) : null;
 
-    private static async Task WritePageAsync(HttpContext context, Overlay overlay, int widgetPort)
+    private static JsonArray LayersJson(Overlay overlay, WidgetLibrary? widgets) =>
+        new([.. overlay.Layers.Select(l => (JsonNode)OverlayWidgetHost.LayerConfig(l, widgets))]);
+
+    private async Task WritePageAsync(HttpContext context, Overlay overlay, int widgetPort, WidgetLibrary? widgets)
     {
         var config = new JsonObject
         {
@@ -210,8 +229,11 @@ public sealed class OverlayServer : IAsyncDisposable
             ["width"] = overlay.Width,
             ["height"] = overlay.Height,
             ["token"] = overlay.Token,
-            ["layers"] = new JsonArray([.. overlay.Layers.Select(OverlayWidgetHost.LayerConfig)]),
+            ["layers"] = LayersJson(overlay, widgets),
             ["widgetPort"] = widgetPort,
+            ["live"] = _services.OverlayLive is not null,
+            ["preview"] = IsPreview(context.Request),
+            ["version"] = overlay.Modified.ToString("O", CultureInfo.InvariantCulture),
         };
         var page = Resource("overlay.html")
             .Replace("/*CUEBOT_OVERLAY*/{}", ScriptJson(config), StringComparison.Ordinal)
@@ -221,16 +243,25 @@ public sealed class OverlayServer : IAsyncDisposable
         await context.Response.WriteAsync(page, context.RequestAborted).ConfigureAwait(false);
     }
 
-    /// <summary><c>{src, fieldData, widgetDuration}</c>: the document's path on the widget port and the widget's settings.</summary>
+    /// <summary>
+    /// <c>{src, fieldData, widgetDuration}</c>: the document's path on the widget port and the widget's settings; only
+    /// <c>{needsApproval}</c> while its code waits for approval.
+    /// </summary>
     private async Task WriteLayerAsync(HttpContext context, Overlay overlay, OverlayLayer layer)
     {
-        var code = _services.Widgets?.CodeFor(layer) ?? WidgetCode.Empty;
-        var json = OverlayWidgetHost.Settings(code, BuiltInWidgets.IsAlertBox(layer.ElementId is { } id ? _services.Elements?.Get(id) : null));
-        json["src"] = $"/w/{overlay.Id:D}/{layer.Id:D}?key={OverlayWidgetHost.FrameKey(overlay.Token, layer.Id)}";
+        var json = new JsonObject { ["needsApproval"] = true };
+        if (CodeToRun(layer) is { } code)
+        {
+            json = OverlayWidgetHost.Settings(code, BuiltInWidgets.IsAlertBox(layer.ElementId is { } id ? _services.Elements?.Get(id) : null));
+            json["src"] = $"/w/{overlay.Id:D}/{layer.Id:D}?key={OverlayWidgetHost.FrameKey(overlay.Token, layer.Id)}";
+        }
         context.Response.ContentType = "application/json; charset=utf-8";
         context.Response.Headers.CacheControl = "no-store";
         await context.Response.WriteAsync(json.ToJsonString(), context.RequestAborted).ConfigureAwait(false);
     }
+
+    /// <summary>The layer's code, or null while it waits for approval. Without a library there is no code at all.</summary>
+    private WidgetCode? CodeToRun(OverlayLayer layer) => _services.Widgets is { } widgets ? widgets.CodeToRun(layer) : WidgetCode.Empty;
 
     /// <summary>The widget port: widget documents (by frame key), runtime files and assets; nothing else.</summary>
     internal async Task HandleWidgetAsync(HttpContext context)
@@ -248,14 +279,17 @@ public sealed class OverlayServer : IAsyncDisposable
         switch (segments)
         {
             case ["p", var draftId] when _editor.Draft(draftId) is { } draft:
+                response.Headers["Referrer-Policy"] = draft.ReferrerPolicy;
                 response.ContentType = "text/html; charset=utf-8";
                 response.Headers.CacheControl = "no-store";
-                await response.WriteAsync(draft, context.RequestAborted).ConfigureAwait(false);
+                await response.WriteAsync(draft.Html, context.RequestAborted).ConfigureAwait(false);
                 return;
-            case ["w", var id, var layerId] when WidgetLayer(id, layerId, request.Query["key"].ToString()) is { } layer:
+            case ["w", var id, var layerId] when WidgetLayer(id, layerId, request.Query["key"].ToString()) is { } layer && CodeToRun(layer) is { } code:
                 response.ContentType = "text/html; charset=utf-8";
                 response.Headers.CacheControl = "no-store";
-                await response.WriteAsync(OverlayWidgetHost.Document(_services.Widgets?.CodeFor(layer) ?? WidgetCode.Empty), context.RequestAborted).ConfigureAwait(false);
+                var policy = OverlayWidgetHost.ReferrerPolicy(layer.ElementId is { } elementId ? _services.Elements?.Get(elementId) : null);
+                response.Headers["Referrer-Policy"] = policy;
+                await response.WriteAsync(OverlayWidgetHost.Document(code, policy), context.RequestAborted).ConfigureAwait(false);
                 return;
             case ["runtime", var file] when RuntimeFiles.Contains(file):
                 await WriteRuntimeAsync(context, file).ConfigureAwait(false);
@@ -294,7 +328,7 @@ public sealed class OverlayServer : IAsyncDisposable
             _ => "text/css; charset=utf-8",
         };
         context.Response.Headers.CacheControl = "no-cache";
-        await context.Response.WriteAsync(Resource(file), context.RequestAborted).ConfigureAwait(false);
+        await context.Response.WriteAsync(file == "wheel-draw.js" ? BuiltInWidgets.For("wheel")!.Js : Resource(file), context.RequestAborted).ConfigureAwait(false);
     }
 
     private static async Task WriteAssetAsync(HttpContext context, string path)
@@ -327,11 +361,17 @@ public sealed class OverlayServer : IAsyncDisposable
 
         using var socket = await context.WebSockets.AcceptWebSocketAsync().ConfigureAwait(false);
         var connection = new WebSocketConnection(socket, $"{context.Connection.RemoteIpAddress}:{context.Connection.RemotePort}");
-        using var client = new OverlayClient(overlay.Id, connection);
+        using var client = new OverlayClient(overlay.Id, connection)
+        {
+            Order = request.Query["live"] == "1" ? Interlocked.Increment(ref _order) : 0,
+            Preview = IsPreview(request),
+            Token = overlay.Token,
+        };
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(_stopping.Token, context.RequestAborted);
         client.Outbox.Enqueue(Hello(overlay, _services.SessionData, _services.AlertQueue, _services.Polls, _services.Giveaways, _services.Media,
-            Currency(_services.Spending?.Settings.Currency)));
+            _services.ViewerQueue, Currency(_services.Spending?.Settings.Currency)));
         _clients[connection.Id] = client;
+        if (client.Order != 0) Render(overlay.Id);
         Presence.Opened(overlay.Id);
         ClientsChanged?.Invoke();
         var sending = client.SendLoopAsync(linked.Token);
@@ -342,6 +382,7 @@ public sealed class OverlayServer : IAsyncDisposable
         finally
         {
             _clients.TryRemove(connection.Id, out _);
+            if (client.Order != 0) Render(overlay.Id);
             Presence.Closed(overlay.Id);
             ClientsChanged?.Invoke();
             await linked.CancelAsync().ConfigureAwait(false);
@@ -354,13 +395,13 @@ public sealed class OverlayServer : IAsyncDisposable
     /// <summary>
     /// The overlay, plus the current stream totals and recent alerts (StreamElements' <c>session.data</c> and
     /// <c>recents</c>), whether the alert queue is paused or muted (<c>alerts {paused, muted}</c>) and the latest poll
-    /// and prediction from each source (<c>polls</c>), the current giveaway (<c>giveaway</c>, null when none) and media
-    /// requests (<c>media</c>), and the streamer's currency (<c>currency {code, name, symbol}</c>, from the Spending
+    /// and prediction from each source (<c>polls</c>), the current giveaway (<c>giveaway</c>, null when none), media
+    /// requests (<c>media</c>) and the viewer queue (<c>queue</c>), and the streamer's currency (<c>currency {code, name, symbol}</c>, from the Spending
     /// settings) that widgets show money in. Totals are added up as they arrive, without converting between currencies.
     /// </summary>
-    private static OverlayMessage Hello(Overlay overlay, Cuebot.Core.Overlays.Session.SessionDataStore? session,
+    private OverlayMessage Hello(Overlay overlay, Cuebot.Core.Overlays.Session.SessionDataStore? session,
         OverlayAlertQueue? alerts, Cuebot.Core.Polls.PollTracker? polls, Cuebot.Core.Giveaways.Giveaways? giveaways,
-        Cuebot.Core.Media.MediaRequests? media, JsonObject currency) => new(new JsonObject
+        Cuebot.Core.Media.MediaRequests? media, Cuebot.Core.ViewerQueues.ViewerQueue? queue, JsonObject currency) => HelloMessage(overlay, new JsonObject
     {
         ["type"] = "hello",
         ["overlay"] = new JsonObject
@@ -376,8 +417,9 @@ public sealed class OverlayServer : IAsyncDisposable
         ["polls"] = polls?.Snapshot() ?? new JsonArray(),
         ["giveaway"] = giveaways?.Snapshot(),
         ["media"] = media?.Snapshot(),
+        ["queue"] = queue?.Snapshot(),
         ["currency"] = currency,
-    }.ToJsonString(), overlay.Id);
+    });
 
     /// <summary>
     /// StreamElements' <c>currency {code, name, symbol}</c> for an ISO code ("EUR" → Euro, €); US dollars when the code
@@ -418,7 +460,15 @@ public sealed class OverlayServer : IAsyncDisposable
         JsonObject? json;
         try { json = JsonNode.Parse(message) as JsonObject; }
         catch (JsonException) { return; }
-        if (json?["type"]?.GetValue<string>() != "request") return;
+        if (json?["type"] is not JsonValue type || !type.TryGetValue<string>(out var verb)) return;
+        if (verb == "mediaLength" && client.Order != 0 && message.Length <= 160 &&
+            json["id"] is JsonValue id && id.TryGetValue<Guid>(out var item) &&
+            json["seconds"] is JsonValue length && length.TryGetValue<double>(out var seconds))
+        {
+            _services.OverlayLive?.MediaLength(client.OverlayId, item, seconds);
+            return;
+        }
+        if (verb != "request") return;
 
         var reply = new JsonObject { ["type"] = "response", ["id"] = json["id"]?.DeepClone(), ["layer"] = json["layer"]?.DeepClone() };
         try
@@ -446,9 +496,11 @@ public sealed class OverlayServer : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         if (Interlocked.Exchange(ref _disposed, 1) == 1) return;
+        if (_listener is not null && _services.OverlayLive is { } live) live.Changed -= Render;
         _feed?.Dispose();
         if (_overlayChanged is not null && _services.Overlays is { } overlays) overlays.Changed -= _overlayChanged;
         if (_codeChanged is not null && _services.WidgetCode is { } code) code.Changed -= _codeChanged;
+        if (_codeApproved is not null && _services.Widgets is { } widgets) widgets.Review.Approved -= _codeApproved;
         if (_storeChanged is not null && _services.WidgetStore is { } kv) kv.Changed -= _storeChanged;
         if (_globalChanged is not null) _services.Globals.VariableChanged -= _globalChanged;
         _feed = null;
@@ -464,6 +516,9 @@ public sealed class OverlayServer : IAsyncDisposable
     /// <summary>One connected overlay page and the messages waiting for it.</summary>
     private sealed class OverlayClient(Guid overlayId, WebSocketConnection connection) : IDisposable
     {
+        public long Order { get; init; }
+        public bool Preview { get; init; }
+        public required string Token { get; init; }
         public Guid OverlayId { get; } = overlayId;
         public WebSocketConnection Connection { get; } = connection;
         public OverlayOutbox Outbox { get; } = new();

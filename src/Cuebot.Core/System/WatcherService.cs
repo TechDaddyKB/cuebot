@@ -104,6 +104,36 @@ public sealed class WatcherService : IAsyncDisposable
         Changed?.Invoke();
     }
 
+    /// <summary>Changes many definitions with one save on disk, and returns how to put them back. Throws when they cannot be saved.</summary>
+    internal Func<Task> Import(Action<WatcherSettings> change)
+    {
+        Func<Task> undo;
+        lock (_gate)
+        {
+            undo = Transfer.StreamerBot.Folder.StreamerBotSettingsImport.Save(_settings, () => change(_settings.Value));
+            Sync();
+        }
+        Changed?.Invoke();
+        return () =>
+        {
+            lock (_gate)
+            {
+                undo().GetAwaiter().GetResult();   // it only writes the file; it never waits
+                Sync();
+            }
+            Changed?.Invoke();
+            return Task.CompletedTask;
+        };
+
+        void Sync()
+        {
+            foreach (var id in _running.Keys.Except(All(_settings.Value).Select(d => d.Id)).ToList()) StopRunning(id);
+            foreach (var definition in All(_settings.Value))
+                if (_started && (definition is ProcessWatcherDefinition || definition.Enabled != _running.ContainsKey(definition.Id))) Apply(definition);
+            UpdateProcessTimer();
+        }
+    }
+
     public bool Remove(Guid id)
     {
         bool removed;

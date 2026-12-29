@@ -85,9 +85,13 @@ the user disconnects or the credentials are refused (`IntegrationAuthException`,
   - ArtMeshSelectionRequest `{textOverride (4-1024 chars or null), helpOverride, requestedArtMeshCount,
     activeArtMeshes}` answers only after OK/Cancel (`success`).
   - ItemLoadRequest with every documented field; `unloadWhenPluginDisconnects` defaults to true. Images use
-    `customDataBase64` (PNG/JPG/GIF by magic bytes, at most 5 MB) and a generated `fileName`
+    `customDataBase64` (PNG/JPG/GIF by magic bytes, smaller than 5 MB) and a generated `fileName`
     `cuebot<12 hex of SHA-256>.<ext>` (8-32 alphanumeric, as required); the `LoadCustomImagesAsItems` permission is
-    requested once per session first.
+    requested once per session first. `customDataAskTimer` is 110 seconds, 10 less than Cuebot waits: 0 or less would
+    leave the question open for ever, and a late click would load an item Cuebot gave up on.
+    Tried 2026-12-28 with VTube Studio 1.35.10 on Windows: PNG, JPG and GIF, placing, moving, pinning, throwing and
+    removing. Its item events name such a picture `api_temp_item_...`, not the name that was sent, and the Added event
+    always has position 0, 0. A picture outside 64-2048 pixels gives error 758.
   - ItemUnloadRequest `{unloadAllInScene, unloadAllLoadedByThisPlugin, allowUnloadingItemsLoadedByUserOrOtherPlugins,
     instanceIDs, fileNames}`. VTube Studio ignores unknown entries, so an entry that is neither a cached instance id
     nor a known file name goes in both lists (animation folders and Live2D items have file names without a dot).
@@ -101,6 +105,12 @@ the user disconnects or the credentials are refused (`IntegrationAuthException`,
     (`setFrontOrder`/`setBackOrder` UseArtMeshID or UseSpecialID FullyInFront/FullyInBack, Unchanged when empty).
   - PostProcessingUpdateRequest for presets, on/off, values (`configID`/`configValue` strings, duplicates rejected)
     and `randomizeAll` with `randomizeAllChaosLevel`.
+    "Undo after" puts back what was there before the first timed change. On/off only sends `postProcessingOn` (no preset
+    and no values, so no setting changes). For the other steps: the preset that was active, or else every setting that
+    was not at its default, read first with PostProcessingListRequest (`fillPostProcessingEffectsArray:true`) and sent
+    with `setAllOtherValuesToDefault:true`. Restricted effects go back with `usingRestrictedEffects:true` when the user
+    allows them; if not (or error 1206), only the others are named, with `setAllOtherValuesToDefault:false`, and the log
+    says so. If the settings cannot be read, the undo only turns the effects on or off, and the log says so at once.
   - SetCurrentModelPhysicsRequest: base values (`setBaseValue:true`, id "", 0-100) or group multipliers (0-2),
     re-sent every 4 s with `overrideSeconds` 0.5-5 until the duration ends.
   - PermissionRequest `{requestedPermission}`; NDIConfigRequest (needs `ControlNDISettings`; reads first with
@@ -139,14 +149,19 @@ the user disconnects or the credentials are refused (`IntegrationAuthException`,
   `toggleMuteMic`. The parser accepts all of these. Answers are matched by `actionID`. Because the docs say it is
   sometimes null, an answer without one completes the oldest request waiting for that response kind.
 - Status requests and their answer kinds: getVoiceChangerStatus → `toggleVoiceChanger {value}`,
-  getHearMyselfStatus → `toggleHearMyVoice`, getBackgroundEffectStatus → `toggleBackground`,
+  getHearMyselfStatus → `toggleHearMyVoice` (another docs page says `hearMySelfEnabledEvent` / `hearMySelfDisabledEvent`
+  when it is switched; both are accepted), getBackgroundEffectStatus → `toggleBackground`,
   getMuteMicStatus → `toggleMuteMic`. The same kinds arrive unsolicited when the user toggles a switch in the app.
 - Commands (no answer expected): loadVoice `{voiceID}`, selectRandomVoice `{mode}`, toggleVoiceChanger,
   toggleHearMyVoice, toggleBackground, toggleMuteMic, playMeme `{FileName, IsKeyDown:true}`, stopAllMemeSounds,
   setBeepSound `{badLanguage:1|0}`. The API can only toggle, so "Set ... state On/Off" asks for the status first and
   toggles only when needed.
+- A voice is only heard while Voicemod's "Voice Changer" switch is on (docs, "voices"). Select (random) voice does not
+  turn it on by itself: when it is off, the step's note in the run history and a log warning say so. The voice `nofx`
+  (no effect) needs no warning.
 - Lists: getVoices (`voices[] {id, friendlyName, favorited, isCustom, enabled}`, `currentVoice`), getCurrentVoice
-  (`voiceID`), getMemes (`listOfMemes[] {Name, FileName, Type}`; `FileName` is the id that playMeme expects).
+  (`voiceID`), getMemes (`listOfMemes[] {Name, FileName, Type}`; `FileName` is the id that playMeme expects),
+  getAllSoundboard (`soundboards[] {id, name}`, asked at connect for the soundboard names).
 - Bot events (`voicemod.*`): voiceChanged (voiceChangedEvent, or a different voice in a getCurrentVoice/getVoices
   answer; args voiceId, voiceName, previousVoiceId, previousVoiceName), voiceChangerToggled, hearMyselfToggled,
   backgroundEffectsToggled (`enabled`), muteToggled (`muted`), memesMutedForMeToggled, soundboardChanged
@@ -173,21 +188,22 @@ the user disconnects or the credentials are refused (`IntegrationAuthException`,
 
 ## 4. HypeRate: Phoenix channels
 
-- Source: https://github.com/HypeRate/DevDocs (README, Clips.md). Verified. The API key comes from
-  https://www.hyperate.io/api. The ID is the one shown in the HypeRate app; `internal-testing` sends fake data.
-- Endpoint: `wss://app.hyperate.io/socket/websocket?token=<API key>`. The key must go in the URL, so it is redacted
-  from all output, and the logged endpoint is just the host. This is Phoenix's V1 JSON serializer (object frames).
-- Join: `{"topic":"hr:<ID>","event":"phx_join","payload":{},"ref":N}`. The reply is
-  `{"event":"phx_reply","topic":"hr:<ID>","ref":N,"payload":{"status":"ok"|"error","response":{…}}}`; "error" is
-  fatal. When enabled, Cuebot also joins `clips:<ID>`.
-- Heartbeat every 10 s (the docs require it): `{"topic":"phoenix","event":"heartbeat","payload":{},"ref":N}`. If no
-  heartbeat reply arrives for 3 intervals, Cuebot reconnects and joins again. `phx_error` or `phx_close` on the hr
-  topic also triggers a reconnect.
+- Source: https://github.com/HypeRate/HypeRate-Websocket-API (`docs/WEBSOCKET_API.md`, read 2026-12-28; it replaces the
+  removed HypeRate/DevDocs). Not tried with a real key. The API key comes from https://www.hyperate.io/api. The ID is
+  the one shown in the HypeRate app. `internal-testing` sent fake data in the old docs; the current ones do not name it.
+- Endpoint: `wss://app.hyperate.io/ws/<ID>?token=<API key>`. The key must go in the URL, so it is redacted from all
+  output, and the logged endpoint is just the host.
+- Join: `{"topic":"hr:<ID>","event":"phx_join","payload":{},"ref":"N"}`. HypeRate may confirm with
+  `{"event":"phx_reply","topic":"hr:<ID>","ref":"N","payload":{"status":"ok"|"error","response":{…}}}`. The docs say this
+  can be ignored, so Cuebot waits at most 3 s for it and then counts the open socket as connected. An "error" reply is
+  fatal whenever it comes. When enabled, Cuebot also joins `clips:<ID>`; clips are not in the current docs.
+- Keep-alive every 15 s, as the docs ask: `{"event":"ping","payload":{"timestamp":<unix ms>}}`. No answer is documented, so
+  none is expected. A failed send, a closed socket, and `phx_error` or `phx_close` on the hr topic trigger a reconnect.
 - Data: `{"event":"hr_update","topic":"hr:<ID>","payload":{"hr":79}}`. Clips:
   `{"event":"clip:created","topic":"clips:<ID>","payload":{"twitch_slug":"…"}}` → `hyperate.clipCreated` (twitchSlug,
   clipUrl).
 - Upgrade 401 or 403 means the API key was rejected; this is fatal. Assumed: HypeRate answers a bad key at the HTTP
-  level; the docs do not say.
+  level; the WebSocket docs do not say.
 
 ## Heart rate triggers and variables
 
@@ -276,7 +292,7 @@ The refused-key reply below was captured live on 2026-10-27.
 
 | Option | Real-time | Official | User provides | Verdict |
 | --- | --- | --- | --- | --- |
-| Application login (`generate-auth-code` + PKCE, scoped JWT with `session:control`, `effect-request:write`) | yes | yes, documented | browser sign-in | not available: needs an application id that Crowd Control's developers issue by hand, and Cuebot has none yet. It would add effect responses, session start/stop/pause and requesting effects (Max sub) |
+| Application login (`generate-auth-code` + PKCE, scoped JWT with `session:control`, `effect-request:write`) | yes | yes, documented | browser sign-in | not available: needs an application registered with Crowd Control (a game goes through a review; a "Signals app" with its own effects does not), and Cuebot has none yet. It would add effect responses, session start/stop/pause and requesting effects (Max sub) |
 | Legacy browser login (`whoami` connection id → auth.crowdcontrol.live) | yes | undocumented | browser sign-in | not used: 24 h JWT with unclear scopes (Cuebot does accept a pasted JWT) |
 | Public topic `pub/<ccUID>` (ccUID from `GET /user/{platform}/{id}/id`) | yes | yes | nothing | too little data: no prices and no coin purchases (only `prv` carries them) |
 | **Overlay key** (`subscribe` with `key`, topics `pub/self`, `prv/self`, `overlay/self`) | yes | what Crowd Control's own overlay does | Overlay URL | **chosen**: full private data, long-lived key, no sign-in; same input as Streamer.bot |
@@ -291,7 +307,7 @@ Compared with Streamer.bot's documented approach, Cuebot uses the same input and
 - A pasted JWT as an alternative credential.
 
 Control features (answering effects, starting or pausing sessions, requesting effects) need the application login
-above. Cuebot does not offer them until Crowd Control issues it an application id.
+above. Cuebot does not offer them as it has no application there. Not checked: whether a Signals app gives every right they need.
 
 ### Wire format
 
@@ -308,7 +324,7 @@ above. Cuebot does not offer them until Crowd Control issues it an application i
 - Keep-alive: `{"action":"ping"}` is answered with the text `pong`.
   - The docs say to ping after 9 minutes of inactivity and to reconnect if no pong arrives within 15 s.
   - Cuebot pings every 8 minutes and reconnects when nothing arrives within 10 s of a ping.
-  - The service ends sockets after 2 h; Cuebot reconnects and subscribes again.
+  - The service ends sockets after 2 h, not always with a close; Cuebot starts a new one after 1 h 55 min.
 - Messages have the shape `{ domain, type, payload, timestamp }`.
   - Effect and coin events are read from `prv` only. It adds `price`, `unitPrice` and `payments`, and the `pub` copies
     would duplicate them.
@@ -321,7 +337,8 @@ above. Cuebot does not offer them until Crowd Control issues it an application i
   - `prv/coin-exchange` → `crowdcontrol.coinExchange` (transactionId, coinType paid/free, amount, bonus, source such
     as stripe or twitch-bits, user…, recipientName).
   - `pub/game-session-start`, `game-session-stop`, `game-session-pause` → `gameSessionStart`, `gameSessionEnd`,
-    `gameSessionPaused` (+ paused, pausedUntil).
+    `gameSessionPaused` (+ paused, pausedUntil; `gamePausedAt` missing or 0 means resumed). Stop and pause carry only the
+    session id, so the names come from the session start seen before.
 - Effect args:
   - Effect: requestId, effectId, effectName (names may arrive as `{ public, sort }`), effectDescription, effectType,
     effectImage, effectDuration (as sent), effectCategory.
@@ -388,7 +405,10 @@ off) keeps the sources running; the "Get now playing" and "Media control" steps 
 - Lifetime: restarted when it exits (2 s, doubling to 1 min; reset after a run longer than a minute); killed (whole
   tree) when Cuebot stops; it also exits by itself when stdin closes, so it never outlives Cuebot.
 - Thumbnails are stream references, not links, so `artUrl` is empty for Windows players.
-- Not yet run on a real Windows machine; the parsing and the process handling are covered by tests with a fake helper.
+- Verified live on 2026-12-28 on Windows 11 (build 26300) with music in Edge: the player and song show, the song change
+  fires once per track and not on pause or play, and play, pause, next and previous work. Edge gives no album.
+- The commands are read from the raw standard input: `[Console]::In.ReadLineAsync()` of PowerShell 5.1 waits for a whole
+  line, which kept the helper from ever reporting.
 
 ### macOS
 

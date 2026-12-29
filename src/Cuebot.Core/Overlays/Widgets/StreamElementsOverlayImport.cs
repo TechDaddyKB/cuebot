@@ -123,7 +123,7 @@ public static partial class StreamElementsOverlayImport
         var data = v["fieldData"] is JsonObject fd ? fd.ToJsonString() : "{}";
         var code = WidgetImport.FromPanes(Str(v["html"]), Str(v["css"]), Str(v["js"]), fields, data);
         var name = Str(w["name"]) is { Length: > 0 } n ? n : "StreamElements widget";
-        return library.AddCustomWidget(overlay.Id, name, code);
+        return library.AddCustomWidget(overlay.Id, name, code, needsApproval: true);
     }
 
     private static OverlayLayer Static(OverlayStore overlays, Overlay overlay, string type, JsonObject settings)

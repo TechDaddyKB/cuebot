@@ -39,7 +39,7 @@ public sealed partial class RerunPromptViewModel(ActionEngine engine, Action<str
         switch (check.State)
         {
             case RequeueState.Ready:
-                return RunAsync(() => engine.RequeueAsync(entry.RunId), check.Action!.Name);
+                return RunAsync(() => engine.RequeueAsync(entry.RunId), check.Action!, check.Action!.Name);
             case RequeueState.Changed:
                 AskAboutChange(check);
                 break;
@@ -89,13 +89,13 @@ public sealed partial class RerunPromptViewModel(ActionEngine engine, Action<str
         {
             if (Choice is not { } choice) return Task.CompletedTask;
             Close();
-            return RunAsync(() => engine.RequeueAsAsync(entry.RunId, choice.Id), choice.Display);
+            return RunAsync(() => engine.RequeueAsAsync(entry.RunId, choice.Id), engine.Actions.FirstOrDefault(a => a.Id == choice.Id), choice.Display);
         }
         var check = engine.CheckRequeue(entry.RunId);
         if (check.State == RequeueState.Changed && check.CurrentHash == _warnedHash)
         {
             Close();
-            return RunAsync(() => engine.RequeueAsync(entry.RunId), check.Action!.Name);
+            return RunAsync(() => engine.RequeueAsync(entry.RunId), check.Action!, check.Action!.Name);
         }
         return StartAsync(entry);   // edited again or deleted meanwhile
     }
@@ -116,8 +116,13 @@ public sealed partial class RerunPromptViewModel(ActionEngine engine, Action<str
         ConfirmCommand.NotifyCanExecuteChanged();
     }
 
-    private async Task RunAsync(Func<Task<bool>> run, string name)
+    private async Task RunAsync(Func<Task<bool>> run, ActionDefinition? action, string name)
     {
+        if (action is not null && engine.WhyBlocked(action) is { } block)
+        {
+            status(block.Message);
+            return;
+        }
         status($"Started '{name}' as it is now, with the variables of that run.");
         try
         {

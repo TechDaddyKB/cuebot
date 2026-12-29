@@ -5,7 +5,7 @@
 
 ## Get avatar parameter
 
-Finds out a parameter's value that VRChat last reported, so later steps can use it.
+Finds out a parameter's value that VRChat last reported, so later steps can use it. If VRChat runs on another computer, it must be started with a launch option that names this computer (see the VRChat guide).
 
 | Setting | What to put in |
 | --- | --- |

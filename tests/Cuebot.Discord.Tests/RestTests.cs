@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Net;
+using Cuebot.Core.Actions;
 using Cuebot.Discord.Tests.Support;
 
 namespace Cuebot.Discord.Tests;
@@ -83,6 +84,7 @@ public sealed class RestTests
         var ex = await Assert.ThrowsAsync<DiscordApiException>(() => Api().CreateMessageAsync(Ids.General, "hi", null, CancellationToken.None));
         Assert.Contains(expected, ex.Message);
         Assert.Equal(code, ex.Code);
+        Assert.Equal(code == 10003 ? StepMiss.TargetNotFound : null, ex.Miss());
     }
 
     [Fact]

@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
+using Cuebot.Core.Actions;
 
 namespace Cuebot.Donations.Streamlabs;
 
@@ -209,13 +210,29 @@ internal sealed class StreamlabsApi(HttpClient http, Uri? baseUri = null)
         };
     }
 
-    /// <summary><c>POST /alerts/send_test_alert</c> {type, platform} (scope alerts.write).</summary>
-    public Task SendTestAlertAsync(string accessToken, string type, string platform, CancellationToken ct) =>
-        SendAsync(HttpMethod.Post, "alerts/send_test_alert", accessToken, new Dictionary<string, object?>
+    /// <summary>The documented <c>type</c>s of <c>POST /alerts/send_test_alert</c>; others answer 404 "unknown type".</summary>
+    private static readonly string[] TwitchTestAlerts = ["follow", "subscription", "donation", "host", "bits", "raid"];
+    private static readonly string[] YouTubeTestAlerts = ["subscription", "sponsor", "superchat", "donation"];
+
+    /// <summary>
+    /// <c>POST /alerts/send_test_alert</c> {type, platform} (scope alerts.write). YouTube has no "follow": its new
+    /// subscriber alert, which is the same thing, is "subscription".
+    /// </summary>
+    public Task SendTestAlertAsync(string accessToken, string type, string platform, CancellationToken ct)
+    {
+        type = type.Trim().ToLowerInvariant();
+        platform = platform.Trim().ToLowerInvariant();
+        var youTube = platform == "youtube";
+        if (youTube && type == "follow") type = "subscription";
+        var types = youTube ? YouTubeTestAlerts : TwitchTestAlerts;
+        if (!types.Contains(type))
+            throw new StreamlabsApiException($"Streamlabs has no '{type}' test alert for {(youTube ? "YouTube" : "Twitch")}. Pick one of: {string.Join(", ", types)}");
+        return SendAsync(HttpMethod.Post, "alerts/send_test_alert", accessToken, new Dictionary<string, object?>
         {
-            ["type"] = type.Trim().ToLowerInvariant(),
-            ["platform"] = platform.Trim().ToLowerInvariant(),
+            ["type"] = type,
+            ["platform"] = platform,
         }, ct);
+    }
 
     /// <summary>
     /// <c>GET /alert_profiles/get</c> (scope profiles.write). The response has no documented example; a bare array or
@@ -225,9 +242,10 @@ internal sealed class StreamlabsApi(HttpClient http, Uri? baseUri = null)
     {
         var json = await SendAsync(HttpMethod.Get, "alert_profiles/get", accessToken, null, ct).ConfigureAwait(false);
         var rows = json.ValueKind == JsonValueKind.Array ? json.EnumerateArray().ToArray() : Rows(json, "data", "profiles");
+        var active = json.Str("active_profile");
         return rows.Where(r => r.ValueKind == JsonValueKind.Object)
             .Select(r => new StreamlabsAlertProfile(r.First("id", "_id"), r.First("name", "title"),
-                r.Child("active") is { ValueKind: JsonValueKind.True } || r.Child("is_active") is { ValueKind: JsonValueKind.True }))
+                active.Length > 0 ? r.First("id", "_id") == active : r.First("active", "is_active").ToLowerInvariant() is "true" or "1"))
             .Where(p => p.Id.Length > 0)
             .ToArray();
     }
@@ -295,11 +313,15 @@ internal sealed class StreamlabsApi(HttpClient http, Uri? baseUri = null)
     public Task ResetPointsAsync(string accessToken, CancellationToken ct) =>
         SendAsync(HttpMethod.Post, "points/reset", accessToken, new Dictionary<string, object?>(), ct);
 
-    /// <summary><c>GET /points/user_points?limit&amp;page&amp;sort=points&amp;order=desc</c>: the points leaderboard.</summary>
+    /// <summary>
+    /// <c>GET /points/user_points?limit&amp;page&amp;sort=points&amp;order=desc</c>: the points leaderboard,
+    /// <c>{"points":{"total", "data":[{username, time_watched, points}]}}</c>.
+    /// </summary>
     public async Task<IReadOnlyList<StreamlabsPointsRow>> GetPointsLeaderboardAsync(string accessToken, int limit, CancellationToken ct)
     {
         var path = $"points/user_points?limit={Math.Clamp(limit, 1, 100).ToString(CultureInfo.InvariantCulture)}&page=1&sort=points&order=desc";
         var json = await SendAsync(HttpMethod.Get, path, accessToken, null, ct).ConfigureAwait(false);
+        if (json.Child("points") is { ValueKind: JsonValueKind.Object } page) json = page;
         var rows = json.ValueKind == JsonValueKind.Array ? json.EnumerateArray().ToArray() : Rows(json, "data", "users", "points");
         return rows.Where(r => r.ValueKind == JsonValueKind.Object)
             .Select(r => new StreamlabsPointsRow(r.First("username", "name"), (long)r.Number("points")))
@@ -368,7 +390,7 @@ internal sealed class StreamlabsApi(HttpClient http, Uri? baseUri = null)
 
     private async Task<JsonElement> SendAsync(HttpMethod method, string path, string accessToken, Dictionary<string, object?>? body, CancellationToken ct)
     {
-        if (accessToken.Trim().Length == 0) throw new StreamlabsApiException("Connect Cuebot to your Streamlabs app first (Donations → Streamlabs)", 401);
+        if (accessToken.Trim().Length == 0) throw new StreamlabsApiException("Connect Cuebot to your Streamlabs app first (Donations → Streamlabs)", 401).AsMiss(StepMiss.NotConnected);
         using var request = new HttpRequestMessage(method, new Uri(_base, path));
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken.Trim());
         AddHeaders(request);

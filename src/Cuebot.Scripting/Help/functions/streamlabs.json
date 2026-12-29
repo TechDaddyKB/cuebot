@@ -52,7 +52,7 @@
       "description": "Gets your latest Streamlabs donations, newest first. Needs your Streamlabs app connected.",
       "parameters": {
         "count": "Optional. How many (default 5).",
-        "currency": "Optional. Only this currency."
+        "currency": "Optional. Amounts are converted to this currency; without it each keeps its own."
       },
       "returns": "A list of {id, user, amount, currency, formattedAmount, message, createdAt}.",
       "example": {

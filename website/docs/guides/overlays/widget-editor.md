@@ -206,6 +206,7 @@ The buttons depend on what you pick:
 | **Patreon** | **Follow** (a free member joining), **Membership** (a new paying pledge), **Upgrade** |
 | **Fourthwall** | **Tip**, **Order**, **Stream gifts** |
 | **Shopify** | **Order** |
+| **Buy Me a Coffee** | **Tip**, **Membership**, **Shop order** |
 
 Each pretend event has a made-up name, like PixelPanda or CozyCat, and goes through the same steps a real event does,
 so the widget sees exactly what it would see live. It never reaches your real overlays, chat or actions.
@@ -236,6 +237,27 @@ If saving fails, the status says "Could not save:" and why, and **Save** stays l
 Nothing is kept until you click **Save**. If you close the tab or go to another page with unsaved changes, your
 browser asks whether you really want to leave. Choose to stay, then click **Save**.
 
+## Approve imported code
+
+When you [bring your setup over from another bot](../start/moving-from-mix-it-up.md), your own
+HTML, CSS and JavaScript comes along. Cuebot does not run that code until you have read it. Until then the layer stays
+empty: on your overlay, in the designer and in the preview, even when the layer is shown.
+
+1. On **On stream > Overlays & Widgets**, click **Read and approve…** on the widget's row. In the designer, select the
+   widget and click **Read and approve…** in **Properties**.
+2. Read the code on the right. Code can load things from the internet and use everything a widget can use. If you do not
+   know what it does, ask someone you trust.
+3. Tick **I have read this code** and click **Approve**.
+
+The code runs from then on. If the layer is hidden, show it in the designer.
+
+If you edit imported code or its settings, save and approve the new version before you preview it.
+A new import or a change made outside the editor also needs your approval if the contents change.
+
+Layers that share one library widget share its approval. A duplicate needs its own approval.
+When you open a shared overlay package, check and approve any custom code on this computer.
+Widgets you make in Cuebot and its unchanged built-in widgets keep working as before.
+
 ## Mods and the widget editor
 
 The [mod portal](../mods/mod-portal.md) lets mods you trust change a widget's settings from their phone or browser.
@@ -249,6 +271,7 @@ They only see the settings, never the code tabs: a widget's HTML, CSS and JavaSc
 | "Preview failed: …" | The preview could not be built, usually because the overlay server stopped. |
 | "Emulate failed: …" | Same: the pretend event could not be made. |
 | "Upload failed: …" | The file is too big (over 200 MB) or a type overlays cannot use. |
+| "Locked: read this imported code first" | The code came from another bot. See [Approve imported code](#approve-imported-code). |
 | The preview is empty | Some widgets only show something after an event: click an **Emulate** button. A label or goal shows real totals, which may be 0 at the start. |
 | The preview looks right but OBS does not | Did you click **Save**? Until then, only the preview has your changes. |
 | "Fields is not a JSON object…" or "Data is not a JSON object…" | The text on that tab has a mistake, often a missing comma or quote. Fix it; you cannot leave the tab or save until you do. |

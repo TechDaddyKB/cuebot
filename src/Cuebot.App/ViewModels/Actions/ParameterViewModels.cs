@@ -75,13 +75,20 @@ public abstract partial class ParameterViewModel : ObservableObject
     public string? Help => Descriptor.Help;
     public bool HasHelp => !string.IsNullOrEmpty(Descriptor.Help);
 
+    /// <summary>The names an import found with the ids of this step.</summary>
+    internal IReadOnlyDictionary<string, string>? Names { get; set; }
+
+    /// <summary>What the id in the box stands for, or empty.</summary>
+    public string NameText => Summaries.NameOf(Descriptor, RawValue, Names) is { } name && name != RawValue ? $"This is the id of \"{name}\"." : "";
+
     protected string RawValue
     {
         get => _store.TryGetValue(Descriptor.Key, out var v) ? v : Descriptor.DefaultValue;
         set
         {
             if (RawValue == value) return;
-            _store[Descriptor.Key] = value;
+            if (Descriptor.OmitDefault && value == Descriptor.DefaultValue) _store.Remove(Descriptor.Key);
+            else _store[Descriptor.Key] = value;
             OnPropertyChanged(string.Empty);
             _changed();
         }
@@ -117,10 +124,26 @@ public sealed class TextParameterViewModel(ParameterDescriptor d, Dictionary<str
     /// <summary>The setting is a folder (true) or file (false) on this computer: the editor has a Browse button.</summary>
     public bool? BrowsesFolder { get; init; }
 
-    public bool CanBrowse => BrowsesFolder is not null;
+    internal Core.Overlays.AssetStore? OverlayAssets { get; set; }
+    public bool CanBrowse => BrowsesFolder is not null || OverlayAssets is not null;
+    private string _fileError = "";
+    public async Task AddOverlayFileAsync(Avalonia.Platform.Storage.IStorageFile file)
+    {
+        try
+        {
+            await using var stream = await file.OpenReadAsync();
+            Value = "/assets/" + await OverlayAssets!.AddAsync(stream, file.Name);
+            _fileError = "";
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or InvalidDataException)
+        {
+            _fileError = "Choose a supported media file up to 200 MB.";
+        }
+        OnPropertyChanged(nameof(ToChoose));
+    }
 
     /// <summary>What still has to be chosen before the step can work, or empty.</summary>
-    public string ToChoose => NeedsPath && Value.Trim().Length == 0 ? BrowsesFolder == true ? "Choose a folder first." : "Choose a file first." : "";
+    public string ToChoose => OverlayAssets is not null ? _fileError : NeedsPath && Value.Trim().Length == 0 ? BrowsesFolder == true ? "Choose a folder first." : "Choose a file first." : "";
 
     /// <summary>The step does nothing without this file or folder.</summary>
     public bool NeedsPath { get; init; }

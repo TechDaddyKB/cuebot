@@ -4,6 +4,7 @@
  * status, action and variable lists come from the plugin (sendToPlugin / sendToPropertyInspector).
  */
 import { kindOf, type ActionKind } from "../protocol.js";
+import { Edits } from "./edits.js";
 import { describeStatus, sectionVisible } from "./view.js";
 
 type Json = Record<string, unknown>;
@@ -14,7 +15,10 @@ let uuid = "";
 let actionUuid = "";
 let kind: ActionKind | undefined;
 let settings: Json = {};
-let globalSettings: Json = {};
+const connection = new Edits((values) => {
+	send("setGlobalSettings", { payload: values });
+	window.setTimeout(() => toPlugin({ event: "getStatus" }), 1500);
+});
 
 function send(event: string, extra: Json = {}): void {
 	if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ event, context: uuid, ...extra }));
@@ -44,7 +48,7 @@ function writeValue(el: HTMLInputElement | HTMLSelectElement | HTMLTextAreaEleme
 
 function fill(): void {
 	for (const el of inputs("data-setting")) writeValue(el, settings[el.dataset.setting!]);
-	for (const el of inputs("data-global")) writeValue(el, globalSettings[el.dataset.global!]);
+	for (const el of inputs("data-global")) writeValue(el, connection.values[el.dataset.global!]);
 	const id = $("#buttonId") as HTMLInputElement | null;
 	if (id) id.value = String(settings.buttonId ?? "");
 }
@@ -52,18 +56,15 @@ function fill(): void {
 let saveTimer: number | undefined;
 function saveSettings(): void {
 	window.clearTimeout(saveTimer);
-	saveTimer = window.setTimeout(() => {
-		for (const el of inputs("data-setting")) settings[el.dataset.setting!] = readValue(el);
-		const select = $("#actionId") as HTMLSelectElement | null;
-		if (select && select.selectedIndex >= 0 && select.value) settings.actionName = select.options[select.selectedIndex]!.dataset.name ?? "";
-		send("setSettings", { payload: settings });
-	}, 250);
+	saveTimer = window.setTimeout(sendSettings, 250);
 }
 
-function saveGlobal(): void {
-	for (const el of inputs("data-global")) globalSettings[el.dataset.global!] = readValue(el);
-	send("setGlobalSettings", { payload: globalSettings });
-	window.setTimeout(() => toPlugin({ event: "getStatus" }), 1500);
+function sendSettings(): void {
+	saveTimer = undefined;
+	for (const el of inputs("data-setting")) settings[el.dataset.setting!] = readValue(el);
+	const select = $("#actionId") as HTMLSelectElement | null;
+	if (select && select.selectedIndex >= 0 && select.value) settings.actionName = select.options[select.selectedIndex]!.dataset.name ?? "";
+	send("setSettings", { payload: settings });
 }
 
 function showStatus(status: { state: string; message: string }): void {
@@ -74,6 +75,8 @@ function showStatus(status: { state: string; message: string }): void {
 	if (text) text.textContent = view.text;
 	const connected = status.state === "connected";
 	for (const el of document.querySelectorAll<HTMLElement>("[data-needs-connection]")) el.toggleAttribute("disabled", !connected);
+	const pair = $("#pair-row");
+	if (pair) pair.hidden = connected;
 	const details = $("#connection") as HTMLDetailsElement | null;
 	if (details && !connected) details.open = true;
 }
@@ -114,7 +117,7 @@ function onMessage(message: { event: string; payload?: Json & { settings?: Json 
 			fill();
 			break;
 		case "didReceiveGlobalSettings":
-			globalSettings = message.payload?.settings ?? {};
+			connection.receive(message.payload?.settings ?? {});
 			fill();
 			break;
 		case "sendToPropertyInspector": {
@@ -145,8 +148,26 @@ function wire(controller: string | undefined): void {
 		section.hidden = !sectionVisible(section.dataset.kinds ?? "", section.dataset.controller, kind, controller);
 	}
 	for (const el of inputs("data-setting")) el.addEventListener(el instanceof HTMLSelectElement || el.type === "checkbox" ? "change" : "input", saveSettings);
-	for (const el of inputs("data-global")) el.addEventListener("change", saveGlobal);
-	$("#reconnect")?.addEventListener("click", () => toPlugin({ event: "reconnect" }));
+	const saveConnection = (now: boolean): void => {
+		for (const el of inputs("data-global")) connection.edit(el.dataset.global!, readValue(el));
+		if (now) connection.flush();
+	};
+	for (const el of inputs("data-global")) {
+		el.addEventListener("input", (e) => saveConnection((e as InputEvent).inputType === "insertFromPaste"));
+		el.addEventListener("change", () => saveConnection(true));
+	}
+	for (const event of ["reconnect", "pair"]) {
+		$(`#${event}`)?.addEventListener("click", () => {
+			saveConnection(true);
+			toPlugin({ event });
+		});
+	}
+	window.addEventListener("pagehide", () => {
+		saveConnection(true);
+		if (saveTimer === undefined) return;
+		window.clearTimeout(saveTimer);
+		sendSettings();
+	});
 	$("#refresh")?.addEventListener("click", requestLists);
 	$("#copy-id")?.addEventListener("click", () => {
 		const id = $("#buttonId") as HTMLInputElement | null;

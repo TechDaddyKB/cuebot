@@ -310,6 +310,8 @@ public sealed class RestApiTests : IAsyncLifetime
         var action = new JsonObject
         {
             ["name"] = "Templated",
+            ["colour"] = "red",
+            ["Triggers"] = new JsonArray(new JsonObject { ["type"] = "command.triggered", ["parameters"] = new JsonObject { ["command"] = "Hello" } }),
             ["subActions"] = new JsonArray(
                 new JsonObject { ["type"] = "core.delay", ["parameters"] = new JsonObject { ["milliseconds"] = "%wait%", ["extra"] = "x" } },
                 new JsonObject { ["type"] = "core.log", ["branches"] = new JsonObject { ["Nowhere"] = new JsonArray() } }),
@@ -319,6 +321,9 @@ public sealed class RestApiTests : IAsyncLifetime
         var warnings = body!["warnings"]!.AsArray().Select(w => w!["path"]!.GetValue<string>()).ToList();
         Assert.Contains("subActions[0].parameters.extra", warnings);
         Assert.Contains("subActions[1].branches.Nowhere", warnings);
+        Assert.Contains("colour", warnings);
+        Assert.Contains("triggers[0].parameters", warnings);   // it is called "settings" there, and without it every command starts the action
+        Assert.Equal(4, warnings.Count);
     }
 
     [Fact]

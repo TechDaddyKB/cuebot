@@ -109,4 +109,33 @@ final class StoreTests: XCTestCase {
         XCTAssertTrue(slow.waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Other'")).firstMatch.exists)
     }
+
+    func testMissingDeckOffersPairingWhenTheDeckListRejectsTheToken() throws {
+        let app = try openMissingDeck(listStatus: 401)
+        XCTAssertTrue(app.staticTexts["The deck code changed. Pair again with a fresh code."].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Pair again"].exists)
+        XCTAssertFalse(app.buttons["Retry"].exists)
+    }
+
+    func testMissingDeckWithWorkingListStillShowsRemovedMessage() throws {
+        let app = try openMissingDeck(listStatus: 200)
+        XCTAssertTrue(app.staticTexts["This deck is off or was removed."].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["Pair again"].exists)
+        XCTAssertTrue(app.buttons["Retry"].exists)
+    }
+
+    private func openMissingDeck(listStatus: Int) throws -> XCUIApplication {
+        let server = try FakeProfilesCuebot()
+        addTeardownBlock { server.stop() }
+        server.setDecks(#"[{"id":"missing","name":"Missing","enabled":true},{"id":"other","name":"Other","enabled":true}]"#)
+        server.setDeckListStatusAfterMissingStream(listStatus)
+        let app = XCUIApplication()
+        let link = "cuebot://pair?v=1&name=Fake&host=127.0.0.1&api=\(server.port)&http=\(server.port)&token=fake"
+        app.launchArguments = ["-resetPairing", "-pair", link, "-tab", "deck", "-noNotifications"]
+        app.launch()
+        let missing = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Missing'")).firstMatch
+        XCTAssertTrue(missing.waitForExistence(timeout: 20))
+        missing.tap()
+        return app
+    }
 }

@@ -81,7 +81,7 @@ public sealed class HypeRateSettings
     [Secret]
     public string ApiKey { get; set; } = "";
 
-    /// <summary>The HypeRate ID / session id shown in the HypeRate app (e.g. "12AB"); "internal-testing" sends fake data.</summary>
+    /// <summary>The HypeRate ID / session id shown in the HypeRate app (e.g. "12AB"); "internal-testing" sent fake data (no longer documented).</summary>
     public string SessionId { get; set; } = "";
 
     public bool AutoConnect { get; set; }

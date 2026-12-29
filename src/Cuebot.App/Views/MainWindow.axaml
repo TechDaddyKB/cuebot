@@ -3,6 +3,8 @@
         xmlns:vm="using:Cuebot.App.ViewModels"
         xmlns:actions="using:Cuebot.App.ViewModels.Actions"
         xmlns:views="using:Cuebot.App.Views"
+        xmlns:chatvm="using:Cuebot.App.ViewModels.Chat"
+        xmlns:chatv="using:Cuebot.App.Views.Chat"
         xmlns:ytvm="using:Cuebot.App.ViewModels.YouTube"
         xmlns:ytv="using:Cuebot.App.Views.YouTube"
         xmlns:kickvm="using:Cuebot.App.ViewModels.Kick"
@@ -107,6 +109,7 @@
     <DataTemplate DataType="vm:QueuesViewModel"><views:QueuesView /></DataTemplate>
     <DataTemplate DataType="vm:TimersViewModel"><views:TimersView /></DataTemplate>
     <DataTemplate DataType="vm:UsersViewModel"><views:UsersView /></DataTemplate>
+    <DataTemplate DataType="chatvm:AutoModViewModel"><chatv:AutoModView /></DataTemplate>
     <DataTemplate DataType="vm:VariablesViewModel"><views:VariablesView /></DataTemplate>
     <DataTemplate DataType="vm:WatchersViewModel"><views:WatchersView /></DataTemplate>
     <DataTemplate DataType="vm:TwitchViewModel"><views:TwitchView /></DataTemplate>
@@ -127,6 +130,8 @@
     <DataTemplate DataType="xvm:SubathonGoalsViewModel"><xviews:SubathonGoalsView /></DataTemplate>
     <DataTemplate DataType="xvm:PointsViewModel"><xviews:PointsView /></DataTemplate>
     <DataTemplate DataType="xvm:PointsCommandsViewModel"><xviews:PointsCommandsView /></DataTemplate>
+    <DataTemplate DataType="xvm:ChatGamesViewModel"><xviews:ChatGamesView /></DataTemplate>
+    <DataTemplate DataType="xvm:ViewerQueueViewModel"><xviews:ViewerQueueView /></DataTemplate>
     <DataTemplate DataType="xvm:GiveawaysStoreViewModel"><xviews:GiveawaysStoreView /></DataTemplate>
     <DataTemplate DataType="xvm:DecksViewModel"><xviews:DecksView /></DataTemplate>
     <DataTemplate DataType="xvm:HotkeysViewModel"><xviews:HotkeysView /></DataTemplate>
@@ -378,6 +383,19 @@
 
       <!-- ===== Page ===== -->
       <DockPanel Grid.Column="2">
+        <!-- A program on this computer that wants to connect. Only this window can answer. First, so no other bar can move it under the mouse. -->
+        <Border x:Name="PairingBanner" DockPanel.Dock="Top" IsVisible="{Binding HasPairingRequest}" Background="{DynamicResource CuebotCard}"
+                BorderBrush="{DynamicResource CuebotWarn}" BorderThickness="0,0,0,2" Padding="16,8">
+          <DockPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+              <Button Classes="accent" Content="Allow" Command="{Binding AllowPairingCommand}" CommandParameter="{Binding PairingRequest}"
+                      ToolTip.Tip="Lets it connect from now on. You can take this back on the Stream Deck page." />
+              <Button Content="Don't allow" Command="{Binding RefusePairingCommand}" CommandParameter="{Binding PairingRequest}"
+                      ToolTip.Tip="It does not get in." />
+            </StackPanel>
+            <TextBlock Text="{Binding PairingText}" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,0" />
+          </DockPanel>
+        </Border>
         <supv:CrashBannerView DockPanel.Dock="Top" DataContext="{Binding Support.CrashBanner}" />
         <!-- A backup that could not be restored at start; stays until dismissed. -->
         <Border x:Name="RestoreProblemBanner" DockPanel.Dock="Top" IsVisible="{Binding HasRestoreProblem}" Background="{DynamicResource CuebotCard}"

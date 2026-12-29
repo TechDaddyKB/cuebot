@@ -93,7 +93,7 @@ internal static class NizimaSubActions
                 (_, v, ct) => nizima.TriggerHotkeyAsync(v["model"], v["key"], ct)),
             new StreamAppSubAction("nizima.addItem", NizimaTriggers.Category, "Show nizima LIVE item",
                 [
-                    Named("item", "Item", "An item's name from nizima LIVE's item list", () => [.. nizima.RegisteredItems.Select(i => i.Name)]),
+                    Named("item", "Item", "An item's name from nizima LIVE's item list", () => [.. nizima.RegisteredItems.Where(i => i.Path.Length > 0).Select(i => i.Name)]),
                     new("model", "Next to model") { Help = "Leave empty for the selected model's window", Suggestions = () => [.. nizima.Models.Select(m => m.Name)] },
                 ],
                 async (ctx, v, ct) => Store(ctx, "nizima.itemId", await nizima.AddItemAsync(v["model"], v["item"], ct).ConfigureAwait(false))),
@@ -102,13 +102,13 @@ internal static class NizimaSubActions
                 async (ctx, v, ct) => Store(ctx, "nizima.removed", (double)await nizima.RemoveItemsAsync(v["item"], ct).ConfigureAwait(false))),
             new StreamAppSubAction("nizima.changeModel", NizimaTriggers.Category, "Change nizima LIVE model",
                 [
-                    Named("newModel", "Change to", "A model's name from nizima LIVE's model list", () => [.. nizima.RegisteredModels.Select(m => m.Name)]),
+                    Named("newModel", "Change to", "A model's name from nizima LIVE's model list", () => [.. nizima.RegisteredModels.Where(m => m.Path.Length > 0).Select(m => m.Name)]),
                     new("model", "Instead of") { Help = "Which model on screen to swap; leave empty for the selected one", Suggestions = () => [.. nizima.Models.Select(m => m.Name)] },
                 ],
                 (_, v, ct) => nizima.ChangeModelAsync(v["model"], v["newModel"], ct)),
             new StreamAppSubAction("nizima.effect", NizimaTriggers.Category, "nizima LIVE effect on/off",
                 [
-                    Named("effect", "Effect", "The effect's name, as in nizima LIVE's effect list", () => [.. nizima.EffectGroups.Select(g => g.Name)]),
+                    Named("effect", "Effect", "The effect's name, as in nizima LIVE's effect list", () => nizima.EffectNames),
                     Switch("On", "Off"),
                 ],
                 async (ctx, v, ct) => Store(ctx, "nizima.effectOn",

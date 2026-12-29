@@ -98,6 +98,7 @@ public sealed class TitsServiceTests : IAsyncLifetime
         Assert.Equal(3, request.GetProperty("amountOfThrows").GetInt32());
 
         var unknown = await Assert.ThrowsAsync<StreamAppRequestException>(() => _tits.ThrowItemsByNameAsync(["pear"]));
+        Assert.Equal(StepMiss.TargetNotFound, unknown.Miss());
         Assert.Contains("pear", unknown.Message);
 
         await _tits.ActivateTriggerAsync("throw bananas");
@@ -110,7 +111,7 @@ public sealed class TitsServiceTests : IAsyncLifetime
         Assert.Equal("New Follow", byName.GetProperty("triggerName").GetString());
 
         // Text that is neither a cached id nor a cached name goes in both fields.
-        await Assert.ThrowsAsync<StreamAppRequestException>(() => _tits.ActivateTriggerAsync("f00d"));
+        Assert.Null((await Assert.ThrowsAsync<StreamAppRequestException>(() => _tits.ActivateTriggerAsync("f00d"))).Miss());
         var raw = _fake.Requests.Last(r => r.Str("messageType") == "TITSTriggerActivateRequest").GetProperty("data");
         Assert.Equal("f00d", raw.GetProperty("triggerID").GetString());
         Assert.Equal("f00d", raw.GetProperty("triggerName").GetString());
@@ -189,6 +190,14 @@ public sealed class TitsServiceTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task The_status_counts_triggers_made_after_connecting()
+    {
+        _fake.Triggers = [.. _fake.Triggers, ("new1", "Made later")];
+        await _tits.GetTriggersAsync();
+        Assert.Contains("2 items, 3 triggers", _tits.StatusMessage);
+    }
+
+    [Fact]
     public async Task Sub_actions_throw_and_store_the_count()
     {
         var handlers = TitsSubActions.Create(_tits);
@@ -241,7 +250,7 @@ public sealed class TitsServiceTests : IAsyncLifetime
         /// </summary>
         public bool Legacy { get; set; }
 
-        public static readonly (string Id, string Name)[] Triggers = [("6709", "New Follow"), ("ebb7", "Throw Bananas")];
+        public (string Id, string Name)[] Triggers { get; set; } = [("6709", "New Follow"), ("ebb7", "Throw Bananas")];
         public IReadOnlyList<JsonElement> Requests => _requests.ToArray();
 
         private async Task ServeAsync(FakeSocket socket)
@@ -264,7 +273,7 @@ public sealed class TitsServiceTests : IAsyncLifetime
                     },
                     "TITSTriggerListRequest" => new JsonObject
                     {
-                        ["triggers"] = new JsonArray(new JsonObject { ["ID"] = "6709", ["name"] = "New Follow" }, new JsonObject { ["ID"] = "ebb7", ["name"] = "Throw Bananas" }),
+                        ["triggers"] = new JsonArray([.. Triggers.Select(t => new JsonObject { ["ID"] = t.Id, ["name"] = t.Name })]),
                     },
                     "TITSThrowItemsRequest" => new JsonObject { ["numberOfThrownItems"] = request.GetProperty("data").GetProperty("amountOfThrows").GetInt32() },
                     _ => null,

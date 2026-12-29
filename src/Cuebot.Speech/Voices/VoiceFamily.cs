@@ -24,8 +24,8 @@ public sealed record VoiceFamily(string Id, string Name, IReadOnlyList<VoiceForm
 
     public static readonly VoiceFamily Kokoro = new("kokoro", "Kokoro", [VoiceFormat.Kokoro],
     [
-        new("kokoro-int8-multi-lang-v1_0", "Six languages, smaller and quicker", "72c347230107ef8a31098ec4d468a605244beef5f1ed00db97efa13518800653", 132353410),
-        new("kokoro-multi-lang-v1_0", "Six languages, best sound", "60703707bc05ccd48d60e1eb723f38b07d6e474795a0b6a588d7220400e0f7a4", 349886476),
+        new("kokoro-int8-multi-lang-v1_0", "Six languages, smaller and quicker", "986f8279096a8feeba7debbb229c9d878cb52caed46ad53279b2a0557bf121d7", 132371493),
+        new("kokoro-multi-lang-v1_0", "Six languages, best sound", "554078e536e7f426be00f3bda601307dbc26b3baa3607af962abe61fe167c25c", 349894751),
         new("kokoro-int8-en-v0_19", "English only, smallest", "c9f0dd393615805b0bab050c340834d5e684e732aec91c0e860cd30e982c08bd", 103248205),
     ]);
 

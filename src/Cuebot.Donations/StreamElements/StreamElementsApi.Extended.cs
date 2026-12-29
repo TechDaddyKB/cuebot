@@ -50,9 +50,19 @@ internal sealed partial class StreamElementsApi
     public Task SayAsync(string jwt, string channel, string message, CancellationToken ct) =>
         SendAsync(HttpMethod.Post, $"bot/{Seg(channel)}/say", jwt, ct, new { message });
 
-    /// <summary><c>POST bot/{channel}/mute</c> or <c>/unmute</c> (400 when it already is).</summary>
-    public Task SetBotMutedAsync(string jwt, string channel, bool mute, CancellationToken ct) =>
-        SendAsync(HttpMethod.Post, $"bot/{Seg(channel)}/{(mute ? "mute" : "unmute")}", jwt, ct);
+    /// <summary><c>POST bot/{channel}/mute</c> or <c>/unmute</c> ; the 400 for a bot that already is, is fine.</summary>
+    public async Task SetBotMutedAsync(string jwt, string channel, bool mute, CancellationToken ct)
+    {
+        try
+        {
+            await SendAsync(HttpMethod.Post, $"bot/{Seg(channel)}/{(mute ? "mute" : "unmute")}", jwt, ct).ConfigureAwait(false);
+        }
+        catch (StreamElementsApiException ex) when (ex.Status == 400 &&
+            ex.Message.Contains(mute ? "already muted" : "not muted", StringComparison.OrdinalIgnoreCase))
+        {
+            // It is as asked.
+        }
+    }
 
     /// <summary><c>GET bot/{channel}/counters/{counter}</c> → <c>{counter, value}</c>.</summary>
     public async Task<long> GetBotCounterAsync(string jwt, string channel, string counter, CancellationToken ct)
@@ -186,10 +196,11 @@ internal sealed partial class StreamElementsApi
 
     internal static StreamElementsStoreItem StoreItem(JsonElement item)
     {
-        var quantity = item.Child("quantity") ?? default;
-        return new StreamElementsStoreItem(item.Str("_id"), item.Str("name"), Flag(item, "enabled"), item.Number("cost"),
-            quantity.ValueKind == JsonValueKind.Object ? (long)quantity.Number("current") : -1,
-            quantity.ValueKind == JsonValueKind.Object ? (long)quantity.Number("total") : -1, item.Str("type"));
+        // quantity {total, current}: a total of -1 is no limit, and current is optional.
+        var quantity = item.Child("quantity") is { ValueKind: JsonValueKind.Object } q ? q : default;
+        var total = quantity.Has("total") ? (long)quantity.Number("total") : -1;
+        var stock = quantity.Has("total") && total < 0 ? -1 : quantity.Has("current") ? (long)quantity.Number("current") : total;
+        return new StreamElementsStoreItem(item.Str("_id"), item.Str("name"), Flag(item, "enabled"), item.Number("cost"), stock, total, item.Str("type"));
     }
 
     /// <summary>
@@ -210,7 +221,8 @@ internal sealed partial class StreamElementsApi
         {
             var quantity = body["quantity"] as JsonObject ?? [];
             quantity["current"] = s;
-            if (quantity["total"] is JsonValue total && total.TryGetValue<double>(out var t) && t >= 0 && t < s) quantity["total"] = s;
+            // Also from -1 (no limit), which would leave the stock without meaning.
+            if (quantity["total"] is not JsonValue total || !total.TryGetValue<double>(out var t) || t < s) quantity["total"] = s;
             body["quantity"] = quantity;
         }
         var json = await SendAsync(HttpMethod.Put, $"store/{Seg(channel)}/items/{Seg(item.Str("_id"))}", jwt, ct, body).ConfigureAwait(false);
@@ -322,12 +334,35 @@ internal sealed partial class StreamElementsApi
 
     // ---- contests ----
 
-    /// <summary><c>GET contests/{channel}</c> → <c>{active, contests: [...]}</c>; the active one (or the newest).</summary>
-    public async Task<StreamElementsContest?> GetContestAsync(string jwt, string channel, CancellationToken ct)
+    /// <summary><c>GET contests/{channel}</c> → <c>{active, contests: [...]}</c>, <c>active</c> being an id or null.</summary>
+    public async Task<(StreamElementsContest? Active, IReadOnlyList<StreamElementsContest> All)> GetContestsAsync(string jwt, string channel, CancellationToken ct)
     {
         var json = await SendAsync(HttpMethod.Get, $"contests/{Seg(channel)}", jwt, ct).ConfigureAwait(false);
-        if (json.Child("active") is { ValueKind: JsonValueKind.Object } active) return Contest(active);
-        return json.Items("contests").Select(Contest).FirstOrDefault();
+        var active = Active(json, "contests") is { } row ? Contest(row) : null;
+        var all = json.Items("contests").Select(Contest).ToList();
+        if (active is not null && all.All(c => c.Id != active.Id)) all.Insert(0, active);
+        return (active, all);
+    }
+
+    /// <summary>The active contest, else the first one listed (only for looking at: actions need the active one or an id).</summary>
+    public async Task<StreamElementsContest?> GetContestAsync(string jwt, string channel, CancellationToken ct)
+    {
+        var (active, all) = await GetContestsAsync(jwt, channel, ct).ConfigureAwait(false);
+        return active ?? all.FirstOrDefault();
+    }
+
+    /// <summary>
+    /// The row of <paramref name="list"/> that <c>active</c> names. The reference types <c>active</c> as an id or null; a
+    /// whole object is read too. An id that is not listed gives a row with only that id.
+    /// </summary>
+    private static JsonElement? Active(JsonElement json, string list)
+    {
+        if (json.Child("active") is { ValueKind: JsonValueKind.Object } active) return active;
+        var id = json.Str("active");
+        if (json.Child("active") is not { ValueKind: JsonValueKind.String } || id.Length == 0) return null;
+        foreach (var row in json.Items(list))
+            if (row.Str("_id") == id) return row;
+        return JsonSerializer.SerializeToElement(new { _id = id });
     }
 
     /// <summary>
@@ -367,12 +402,11 @@ internal sealed partial class StreamElementsApi
 
     // ---- giveaways (kappa/v3) ----
 
-    /// <summary><c>GET giveaways/{channel}</c> (v3) → <c>{active, giveaways: [...]}</c>; the active one (or the newest).</summary>
-    public async Task<StreamElementsGiveaway?> GetGiveawayAsync(string jwt, string channel, CancellationToken ct)
+    /// <summary><c>GET giveaways/{channel}</c> (v3) → <c>{active, giveaways: [...]}</c>, <c>active</c> being an id or null.</summary>
+    public async Task<(StreamElementsGiveaway? Active, IReadOnlyList<StreamElementsGiveaway> All)> GetGiveawaysAsync(string jwt, string channel, CancellationToken ct)
     {
         var json = await SendAsync(HttpMethod.Get, $"giveaways/{Seg(channel)}", jwt, ct, version: 3).ConfigureAwait(false);
-        if (json.Child("active") is { ValueKind: JsonValueKind.Object } active) return Giveaway(active);
-        return json.Items("giveaways").Select(Giveaway).FirstOrDefault();
+        return (Active(json, "giveaways") is { } active ? Giveaway(active) : null, json.Items("giveaways").Select(Giveaway).ToArray());
     }
 
     /// <summary>start/winner/complete/reopen (PUT) or close/refund (DELETE) on <c>giveaways/{channel}/{id}/…</c> (v3).</summary>

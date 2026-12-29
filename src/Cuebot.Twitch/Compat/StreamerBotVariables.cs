@@ -297,7 +297,7 @@ internal static class StreamerBotVariables
         }
         if (IsChat(type, a))
         {
-            Placeholder(a, "isAction", false);              // EventSub does not flag /me messages
+            Placeholder(a, "isAction", false);              // chat messages have the real value (sent with /me)
             Placeholder(a, "inSharedChat", false);
         }
         if (Text(a, "sourceBroadcasterId").Length > 0)

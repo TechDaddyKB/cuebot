@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.Net;
+using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Cuebot.Core.Actions;
@@ -43,6 +45,8 @@ public sealed class FourthwallData
     /// <summary>The webhook configuration's types as Fourthwall last reported them (empty until checked).</summary>
     public List<string> WebhookTypes { get; set; } = [];
 
+    /// <summary>The address it sends to. A secret: it holds the relay's route secret.</summary>
+    [Secret]
     public string WebhookUrl { get; set; } = "";
 
     /// <summary>Who runs stream gift draws (TWITCH, STREAMELEMENTS, OPEN_API, NOT_SELECTED), as last read.</summary>
@@ -113,9 +117,11 @@ public sealed class FourthwallTracker : ISessionDataSource, IPeriodicService, ID
     private readonly object _gate = new();
     private readonly DateTimeOffset _started;
     private readonly Dictionary<string, GiftDraw> _draws = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _endedDraws = new(StringComparer.Ordinal);
     private IReadOnlyList<FourthwallMemberInfo> _members = [];
     private int _busy;
     private bool _productsDirty;
+    private bool _ownWebhookWarned;
     private DateTimeOffset _nextTry = DateTimeOffset.MinValue;
     private DateTimeOffset _nextCatchUp = DateTimeOffset.MinValue;
 
@@ -214,6 +220,9 @@ public sealed class FourthwallTracker : ISessionDataSource, IPeriodicService, ID
         get { lock (_gate) return Data.GiftingPlatform; }
     }
 
+    /// <summary>Why the last gift draw could not be finished ("" when it went well).</summary>
+    public string DrawProblem { get; private set; } = "";
+
     /// <summary>Webhook types Cuebot handles that the shop's webhook does not send (empty when unknown or complete).</summary>
     public IReadOnlyList<string> MissingWebhookTypes()
     {
@@ -289,7 +298,10 @@ public sealed class FourthwallTracker : ISessionDataSource, IPeriodicService, ID
         Changed?.Invoke();
     }
 
-    /// <summary><c>fw.giftUrls</c> / <c>fw.gifts[i].url</c>: where winners claim (https://&lt;shop&gt;/gifts/&lt;giftId&gt;).</summary>
+    /// <summary>
+    /// <c>fw.giftUrls</c> / <c>fw.gifts[i].url</c>: each gift's own page (https://&lt;shop&gt;/gifts/&lt;giftId&gt;). Private:
+    /// whoever opens one can claim the gift. The link for chat is <c>fw.gifts[i].redeemUri</c>, where a winner signs in.
+    /// </summary>
     private void GiftLinks(Dictionary<string, object?> a)
     {
         var shop = ShopAddress.Trim().TrimEnd('/');
@@ -309,9 +321,17 @@ public sealed class FourthwallTracker : ISessionDataSource, IPeriodicService, ID
 
     // ---- gift draws ----
 
-    private sealed class GiftDraw(string id, DateTimeOffset deadline)
+    /// <summary>Fourthwall takes the winners until this long after the entry time; then the draw ends without winners.</summary>
+    private static readonly TimeSpan FinishGrace = TimeSpan.FromMinutes(1);
+
+    private static readonly TimeSpan DrawCallTimeout = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan DrawRetryAfter = TimeSpan.FromSeconds(3);
+    private const int DrawTries = 20;
+
+    private sealed class GiftDraw(string id, int gifts, DateTimeOffset deadline)
     {
         public string Id { get; } = id;
+        public int Gifts { get; } = gifts;
         public DateTimeOffset Deadline { get; } = deadline;
         public Dictionary<string, FourthwallDrawEntrant> Entrants { get; } = new(StringComparer.Ordinal);
         public bool Finishing { get; set; }
@@ -320,15 +340,34 @@ public sealed class FourthwallTracker : ISessionDataSource, IPeriodicService, ID
     private void OpenDraw(Dictionary<string, object?> a, bool isTest)
     {
         var command = Options.EntryCommand.Trim();
-        var runs = Options.RunGiftDraws && Connected && !isTest && command.Length > 0;
-        a["fw.cuebotRunsDraw"] = runs;
-        a["fw.entryCommand"] = command;
-        if (!runs) return;
         var id = WebhookFilters.Text(a, "fw.drawId");
-        var seconds = WebhookFilters.Number(a, "fw.durationSeconds");
-        if (id.Length == 0) return;
-        lock (_gate) _draws.TryAdd(id, new GiftDraw(id, _time.GetUtcNow() + TimeSpan.FromSeconds(seconds > 0 ? seconds : 60)));
-        _log.Info("Fourthwall", $"Gift draw open: viewers can type {command} in Twitch chat for {(seconds > 0 ? seconds : 60):0} seconds");
+        a["fw.cuebotRunsDraw"] = false;
+        a["fw.entryCommand"] = command;
+        if (!Options.RunGiftDraws || !Connected || isTest || command.Length == 0 || id.Length == 0) return;
+        var seconds = WebhookFilters.Number(a, "fw.durationSeconds") is > 0 and var s ? s : 60;
+        var gifts = 0;
+        for (var i = 0; a.ContainsKey($"fw.gifts[{i}].id"); i++)
+            if (WebhookFilters.Text(a, $"fw.gifts[{i}].status") is "" or "AVAILABLE" && WebhookFilters.Text(a, $"fw.gifts[{i}].winner").Length == 0) gifts++;
+
+        // The entry time counts from when the draw was made, not from when the message arrived (it can be late).
+        var now = _time.GetUtcNow();
+        var created = a.GetValueOrDefault("fw.createdAt") is DateTime at && new DateTimeOffset(at) is var made && made < now ? made : now;
+        var deadline = created + TimeSpan.FromSeconds(seconds);
+        if (now > deadline + FinishGrace)
+        {
+            _log.Warn("Fourthwall", "A gift draw reached Cuebot after its time was up, so Cuebot did not run it. If this happens with new draws, check your computer's clock.");
+            return;
+        }
+        lock (_gate)
+        {
+            if (_endedDraws.Contains(id)) return;
+            _draws.TryAdd(id, new GiftDraw(id, gifts, deadline));
+        }
+        DrawProblem = "";
+        // Too late for entries but not for Fourthwall: it is finished without winners on the next tick, and viewers are not asked to enter.
+        a["fw.cuebotRunsDraw"] = now < deadline;
+        _log.Info("Fourthwall", now < deadline ? $"Gift draw open: viewers can type {command} in Twitch chat for {(deadline - now).TotalSeconds:0} seconds"
+            : "A gift draw reached Cuebot after its entry time, so it ends with no winners");
         Changed?.Invoke();
     }
 
@@ -340,7 +379,7 @@ public sealed class FourthwallTracker : ISessionDataSource, IPeriodicService, ID
 
     public bool DrawOpen
     {
-        get { lock (_gate) return _draws.Values.Any(d => !d.Finishing); }
+        get { lock (_gate) return _draws.Values.Any(d => !d.Finishing && _time.GetUtcNow() <= d.Deadline); }
     }
 
     /// <summary>Bus events: Twitch chat entries for open draws, and the Twitch stream going live or offline.</summary>
@@ -375,7 +414,10 @@ public sealed class FourthwallTracker : ISessionDataSource, IPeriodicService, ID
         }
     }
 
-    /// <summary>Hands Fourthwall the entrants of every draw whose time is up. Returns how many draws were finished.</summary>
+    /// <summary>
+    /// Picks and sends the winners of every draw whose time is up. Returns how many draws were finished; the others are
+    /// logged and named in <see cref="DrawProblem"/>.
+    /// </summary>
     internal async Task<int> FinishDueDrawsAsync(CancellationToken ct = default)
     {
         var now = _time.GetUtcNow();
@@ -385,25 +427,168 @@ public sealed class FourthwallTracker : ISessionDataSource, IPeriodicService, ID
             due = [.. _draws.Values.Where(d => !d.Finishing && now > d.Deadline)];
             foreach (var d in due) d.Finishing = true;
         }
-        var finished = 0;
-        foreach (var draw in due)
+        if (due.Count == 0) return 0;
+        // Side by side: each draw has only a minute, so one that Fourthwall does not answer must not hold up the others.
+        var problems = await Task.WhenAll(due.Select(d => FinishDrawAsync(d, ct))).ConfigureAwait(false);
+        lock (_gate)
         {
-            IReadOnlyList<FourthwallDrawEntrant> entrants;
-            lock (_gate) entrants = [.. draw.Entrants.Values];
+            foreach (var draw in due)
+            {
+                _draws.Remove(draw.Id);
+                _endedDraws.Add(draw.Id);
+            }
+        }
+        if (problems.LastOrDefault(p => p.Length > 0) is { } problem) DrawProblem = problem;
+        Changed?.Invoke();
+        return problems.Count(p => p.Length == 0);
+    }
+
+    /// <summary>At most one winner per gift, each entrant at most once, picked with a cryptographic random generator.</summary>
+    internal static FourthwallDrawEntrant[] PickWinners(IEnumerable<FourthwallDrawEntrant> entrants, int gifts)
+    {
+        var all = entrants.DistinctBy(e => e.UserId).ToArray();
+        RandomNumberGenerator.Shuffle<FourthwallDrawEntrant>(all);
+        return all[..Math.Min(all.Length, Math.Max(0, gifts))];
+    }
+
+    /// <summary>
+    /// Picks the winners once and sends them. When it is unclear whether Fourthwall took them (no answer, a server error),
+    /// Cuebot reads the draw and sends the same winners again while there is time. Returns "" or what went wrong.
+    /// </summary>
+    private async Task<string> FinishDrawAsync(GiftDraw draw, CancellationToken ct)
+    {
+        FourthwallDrawEntrant[] entrants;
+        lock (_gate) entrants = [.. draw.Entrants.Values];
+        var winners = PickWinners(entrants, draw.Gifts);
+
+        string Done()
+        {
+            _log.Info("Fourthwall", $"Gift draw finished: {winners.Length} winner(s) picked from {entrants.Length} entrant(s) for {draw.Gifts} gift(s)");
+            return "";
+        }
+
+        string Problem(string why)
+        {
+            var text = "The last gift draw was not finished: " + why;
+            _log.Warn("Fourthwall", text);
+            return text;
+        }
+
+        async Task<bool?> HasWinners()
+        {
+            try { return await Limited(t => Api.DrawHasWinnersAsync(draw.Id, t), ct).ConfigureAwait(false); }
+            catch (Exception ex) when (IsApiError(ex) && !ct.IsCancellationRequested) { return null; }
+        }
+
+        for (var attempt = 0; attempt < DrawTries; attempt++)
+        {
+            if (attempt > 0) await Api.Delay(DrawRetryAfter, ct).ConfigureAwait(false);
+            if (_time.GetUtcNow() > draw.Deadline + FinishGrace) break;
             try
             {
-                await Api.FinishDrawAsync(draw.Id, entrants, ct).ConfigureAwait(false);
-                _log.Info("Fourthwall", $"Gift draw finished with {entrants.Count} entrant(s); Fourthwall picks the winners");
-                finished++;
+                await Limited(async t =>
+                {
+                    await Api.FinishDrawAsync(draw.Id, winners, t).ConfigureAwait(false);
+                    return true;
+                }, ct).ConfigureAwait(false);
+                return Done();
             }
-            catch (Exception ex) when (IsApiError(ex))
+            catch (FourthwallApiException ex) when (ex.Code == "GIVEAWAY_DRAW_ALREADY_FINISHED")
             {
-                Fail(ex);
+                // An earlier try of ours may have worked although its answer never came.
+                if (winners.Length == 0) return Done();
+                return await HasWinners().ConfigureAwait(false) switch
+                {
+                    true when attempt > 0 => Done(),
+                    true => Problem("another tool had already finished it."),
+                    false => Problem("Fourthwall had already ended it without winners. You can redo the draw in Fourthwall."),
+                    null => Problem("Fourthwall says it has ended, but Cuebot could not read the winners. Look at the draw in Fourthwall before you redo it."),
+                };
             }
-            lock (_gate) _draws.Remove(draw.Id);
+            catch (FourthwallApiException ex) when (ex.Code == "GIVEAWAY_DRAW_UNSUPPORTED_PLATFORM_OPERATION")
+            {
+                return Problem("another platform runs this shop's gift draws. To change that, press \"Let Cuebot run gift draws\" on the Fourthwall extras card.");
+            }
+            catch (Exception ex) when (IsApiError(ex) && !ct.IsCancellationRequested)
+            {
+                if (ex is FourthwallAuthException) Fail(ex);
+                if (!MayHaveWorked(ex)) return Problem($"{ex.Message.TrimEnd('.')}. Nobody won. You can redo the draw in Fourthwall.");
+                if (winners.Length > 0 && await HasWinners().ConfigureAwait(false) == true) return Done();
+            }
         }
-        if (due.Count > 0) Changed?.Invoke();
-        return finished;
+        return Problem(winners.Length == 0 ? "Fourthwall did not answer in time. Nobody had entered, so it ends without winners."
+            : "Fourthwall did not answer in time, so Cuebot does not know if it has winners. Look at the draw in Fourthwall before you redo it.");
+    }
+
+    /// <summary>No answer, a server error or "too many requests": worth another try, unlike a refusal.</summary>
+    private static bool MayHaveWorked(Exception ex) => ex is OperationCanceledException
+        || ex is HttpRequestException { StatusCode: null or HttpStatusCode.TooManyRequests or >= HttpStatusCode.InternalServerError };
+
+    /// <summary>A draw has one minute to be finished, so its calls do not wait for the normal time limit.</summary>
+    private static async Task<T> Limited<T>(Func<CancellationToken, Task<T>> call, CancellationToken ct)
+    {
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        limit.CancelAfter(DrawCallTimeout);
+        return await call(limit.Token).ConfigureAwait(false);
+    }
+
+    // ---- who runs gift draws ----
+
+    /// <summary>The platform that has the shop's only gifting slot, as people know it ("" when not read yet).</summary>
+    public static string GiftingOwner(string platform) => platform switch
+    {
+        "TWITCH" => "Twitch", "STREAMELEMENTS" => "StreamElements", "OPEN_API" => "Open API (Cuebot)", "NOT_SELECTED" => "nobody yet", _ => platform,
+    };
+
+    /// <summary>
+    /// Reads who runs gift draws now. <c>Question</c> is what to ask before <see cref="TakeGiftingSlotAsync"/>, "" when
+    /// Cuebot can already run them; <c>Platform</c> goes back into that call.
+    /// </summary>
+    public async Task<(string Question, string Platform)> AskGiftingSlotAsync(CancellationToken ct = default)
+    {
+        var config = await Api.GiftingConfigAsync(ct).ConfigureAwait(false);
+        KeepGifting(config);
+        if (config is { Platform: "OPEN_API", Enabled: true }) return ("", config.Platform);
+        var now = config.Platform is "TWITCH" or "STREAMELEMENTS"
+            ? $"{GiftingOwner(config.Platform)} runs this shop's gift draws now. A shop has only one place for this. If you go on, Cuebot takes it over and {GiftingOwner(config.Platform)} can no longer run gift draws for the shop."
+            : "Cuebot will become the tool that runs this shop's gift draws.";
+        return (now + " This also turns on stream gifting in the shop. Your entry time, shipping and product rules stay the same.", config.Platform);
+    }
+
+    /// <summary>
+    /// Takes the shop's gifting slot for Cuebot after the user said yes to <see cref="AskGiftingSlotAsync"/>. Nothing is
+    /// changed when the slot has moved to another platform since then. Returns a line for the UI.
+    /// </summary>
+    public async Task<string> TakeGiftingSlotAsync(string askedAbout, CancellationToken ct = default)
+    {
+        var config = await Api.GiftingConfigAsync(ct).ConfigureAwait(false);
+        KeepGifting(config);
+        if (config.Platform != askedAbout) return Report("Nothing was changed: another platform runs the gift draws now. Press the button again.");
+        if (config.Shipping.Length == 0 || config.Products.Length == 0)
+            return Report("Nothing was changed: Fourthwall did not send your gifting rules. Set up stream gifting in your Fourthwall admin first.");
+        FourthwallGiftingConfig after;
+        try
+        {
+            after = await Api.TakeGiftingSlotAsync(config, ct).ConfigureAwait(false);
+        }
+        catch (FourthwallApiException ex)
+        {
+            return Report($"Fourthwall refused the change: {ex.Message}. It refuses this while the shop is live, so try again when you are not streaming.");
+        }
+        KeepGifting(after);
+        return Report(after.Platform == "OPEN_API"
+            ? "Cuebot can now run this shop's gift draws. Tick \"Run gift draws from Twitch chat with\" to start."
+            : $"Fourthwall did not make the change. Gift draws are still run by: {GiftingOwner(after.Platform)}.");
+    }
+
+    private void KeepGifting(FourthwallGiftingConfig config)
+    {
+        lock (_gate)
+        {
+            Data.GiftingPlatform = config.Platform;
+            Save();
+        }
+        Changed?.Invoke();
     }
 
     // ---- streaming ----
@@ -415,7 +600,7 @@ public sealed class FourthwallTracker : ISessionDataSource, IPeriodicService, ID
         try
         {
             if (online) await Api.StartStreamingAsync(broadcasterId, broadcasterLogin, "", ct).ConfigureAwait(false);
-            else await Api.EndStreamingAsync(broadcasterId, broadcasterLogin, ct).ConfigureAwait(false);
+            else await Api.EndStreamingAsync(ct).ConfigureAwait(false);
             _log.Info("Fourthwall", online ? "Told Fourthwall the stream is live" : "Told Fourthwall the stream ended");
             return Report(online ? "Fourthwall now shows the shop as streaming." : "Fourthwall now shows the stream as ended.");
         }
@@ -485,12 +670,7 @@ public sealed class FourthwallTracker : ISessionDataSource, IPeriodicService, ID
     {
         try
         {
-            var config = await Api.GiftingConfigAsync(ct).ConfigureAwait(false);
-            lock (_gate)
-            {
-                Data.GiftingPlatform = config.Platform;
-                Save();
-            }
+            KeepGifting(await Api.GiftingConfigAsync(ct).ConfigureAwait(false));
         }
         catch (HttpRequestException)
         {
@@ -548,6 +728,12 @@ public sealed class FourthwallTracker : ISessionDataSource, IPeriodicService, ID
         if (!HasCredentials) return Report("Connect the Fourthwall API first.");
         var hooks = await Api.WebhooksAsync(ct).ConfigureAwait(false);
         var hook = Pick(hooks, url);
+        if (hook is not null && SameUrl(hook.Url, url) && Options.WebhookId != hook.Id)
+        {
+            // Remembered so it is still found when Cuebot does not know its address (a check without the relay's URL).
+            Options.WebhookId = hook.Id;
+            _settings.ScheduleSave();
+        }
         lock (_gate)
         {
             Data.WebhookTypes = hook is null ? [] : [.. hook.AllowedTypes];
@@ -561,8 +747,11 @@ public sealed class FourthwallTracker : ISessionDataSource, IPeriodicService, ID
             : $"The Fourthwall webhook does not send: {string.Join(", ", missing)}. Press Set up webhook to add them.");
     }
 
+    private static bool SameUrl(string a, string b) =>
+        a.Trim().Length > 0 && string.Equals(a.Trim().TrimEnd('/'), b.Trim().TrimEnd('/'), StringComparison.OrdinalIgnoreCase);
+
     private FourthwallWebhookConfig? Pick(IReadOnlyList<FourthwallWebhookConfig> hooks, string url) =>
-        hooks.FirstOrDefault(h => url.Length > 0 && string.Equals(h.Url.TrimEnd('/'), url.Trim().TrimEnd('/'), StringComparison.OrdinalIgnoreCase))
+        hooks.FirstOrDefault(h => SameUrl(h.Url, url))
         ?? hooks.FirstOrDefault(h => h.Id == Options.WebhookId)
         ?? (url.Length == 0 && hooks.Count == 1 ? hooks[0] : null);
 
@@ -578,7 +767,7 @@ public sealed class FourthwallTracker : ISessionDataSource, IPeriodicService, ID
         try
         {
             var hooks = await Api.WebhooksAsync(ct).ConfigureAwait(false);
-            var hook = hooks.FirstOrDefault(h => string.Equals(h.Url.TrimEnd('/'), url.Trim().TrimEnd('/'), StringComparison.OrdinalIgnoreCase));
+            var hook = hooks.FirstOrDefault(h => SameUrl(h.Url, url));
             string result;
             if (hook is null)
             {
@@ -613,7 +802,9 @@ public sealed class FourthwallTracker : ISessionDataSource, IPeriodicService, ID
 
     /// <summary>
     /// Asks Fourthwall for the events it sent recently and replays those Cuebot never handled (newer than the first
-    /// connection and the last 24 hours; duplicates are skipped by envelope id). Returns a line for the UI.
+    /// connection and the last 24 hours; duplicates are skipped by event id). The list has the events of every webhook in
+    /// the shop, so only those of Cuebot's own webhook (its address) are used. Their state is not looked at: the shared
+    /// relay answers 200 even while Cuebot is closed, so Fourthwall calls them delivered. Returns a line for the UI.
     /// </summary>
     public async Task<string> CatchUpAsync(CancellationToken ct = default)
     {
@@ -626,9 +817,19 @@ public sealed class FourthwallTracker : ISessionDataSource, IPeriodicService, ID
             Data.CatchUpSince ??= now;
             since = Data.CatchUpSince.Value > now - CatchUpWindow ? Data.CatchUpSince.Value : now - CatchUpWindow;
         }
-        var events = await Api.WebhookEventsAsync(100, ct).ConfigureAwait(false);
+        var own = WebhookUrl;
+        if (own.Length == 0)
+        {
+            const string unknown = "Cannot catch up: Cuebot does not know which Fourthwall webhook is its own. Press Check webhook or Set up webhook.";
+            if (!_ownWebhookWarned) _log.Warn("Fourthwall", unknown);
+            _ownWebhookWarned = true;
+            return Report(unknown);
+        }
+        _ownWebhookWarned = false;
+        var events = await Api.WebhookEventsAsync(ct).ConfigureAwait(false);
+        if (events.Count >= FourthwallApi.EventPages * 100) _log.Warn("Fourthwall", $"The shop has more than {events.Count} events; catch-up may have missed some");
         var replayed = 0;
-        foreach (var info in events.Where(x => x.CreatedAt is { } at && at > since && !x.TestMode).OrderBy(x => x.CreatedAt))
+        foreach (var info in events.Where(x => x.CreatedAt is { } at && at > since && !x.TestMode && SameUrl(x.Url, own)).OrderBy(x => x.CreatedAt))
         {
             if (Envelope(info) is not { } envelope) continue;
             try

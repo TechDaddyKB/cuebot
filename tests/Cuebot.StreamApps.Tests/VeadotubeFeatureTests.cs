@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text;
 using System.Text.Json;
+using Cuebot.Core.Actions;
 using Cuebot.Core;
 using Cuebot.StreamApps.Tests.Support;
 using Cuebot.StreamApps.Veadotube;
@@ -56,7 +57,7 @@ public sealed class VeadotubeFeatureTests : IAsyncLifetime
                 new { type = "number", id = "n1", name = "hype" },
             },
         }));
-        for (var i = 0; i < 7; i++) await socket.NextSentAsync(); // listen/list/peek, listen/get, listen/get
+        for (var i = 0; i < 8; i++) await socket.NextSentAsync(); // listen/list/peek, listen/get, listen/get, node list again
         socket.Push(Nodes(new
         {
             @event = "payload", type = "stateEvents", id = "mini", name = "avatar state",
@@ -172,7 +173,22 @@ public sealed class VeadotubeFeatureTests : IAsyncLifetime
             Assert.Equal("set", (await NextCommandAsync(socket)).GetProperty("payload").Str("event"));
         }
         Assert.Equal("angry", await _veado.ChangeStateAsync("Random", "idle, angry", "", "", null));
-        await Assert.ThrowsAsync<StreamAppRequestException>(() => _veado.ChangeStateAsync("Random", "nope", "", "", null));
+        Assert.Equal(StepMiss.TargetNotFound, (await Assert.ThrowsAsync<StreamAppRequestException>(() => _veado.ChangeStateAsync("Random", "nope", "", "", null))).Miss());
+    }
+
+    [Fact]
+    public async Task A_name_that_two_open_veadotubes_share_is_logged_once_with_their_addresses()
+    {
+        var socket = await ConnectAsync();
+        await _veado.ChangeStateAsync("Set", "happy", "", "veadotube mini", null);
+        Assert.DoesNotContain(_env.Log.Recent(), e => e.Message.Contains("are called"));
+
+        _instances = [.. _instances, new("mini-08df3798638fd044-003c2d45", "veadotube mini", "2.2", "127.0.0.1:40700", DateTimeOffset.UtcNow)];
+        await _veado.ChangeStateAsync("Set", "angry", "", "veadotube mini", null);
+        await _veado.ChangeStateAsync("Set", "happy", "", "veadotube mini", null);
+        var warning = Assert.Single(_env.Log.Recent(), e => e.Message.Contains("are called"));
+        Assert.Contains("127.0.0.1:40657, 127.0.0.1:40700", warning.Message);
+        for (var i = 0; i < 3; i++) await NextCommandAsync(socket);   // still the connected one, as before
     }
 
     [Fact]
@@ -200,7 +216,7 @@ public sealed class VeadotubeFeatureTests : IAsyncLifetime
         Assert.Equal("#1", state);
         Assert.Equal(2, states.Count);
         Assert.Equal("", image);
-        await Assert.ThrowsAsync<StreamAppRequestException>(() => _veado.ChangeStateAsync("Set", "#1", "", "nonexistent", null));
+        Assert.Equal(StepMiss.TargetNotFound, (await Assert.ThrowsAsync<StreamAppRequestException>(() => _veado.ChangeStateAsync("Set", "#1", "", "nonexistent", null))).Miss());
     }
 
     [Fact]
@@ -218,6 +234,35 @@ public sealed class VeadotubeFeatureTests : IAsyncLifetime
         socket.Push(Nodes(new { @event = "payload", type = "boolean", id = "mini", name = "push-to-talk", payload = true }));
         var on = await _env.WaitForEventAsync(VeadotubeEvents.SwitchChanged);
         Assert.Equal("On", on.Args["state"]);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task The_node_list_after_the_first_read_tells_a_quick_press_from_a_switch_that_was_already_on(bool alreadyOn)
+    {
+        _veado.Settings.Instance = "mini";
+        await _veado.ConnectAsync();
+        var socket = await _env.Server.NextAsync();
+        await socket.NextSentAsync();
+        await socket.NextSentAsync();
+        var list = Nodes(new { @event = "list", entries = new[] { new { type = "boolean", id = "mini", name = "push-to-talk" } } });
+        string Value(bool on) => Nodes(new { @event = "payload", type = "boolean", id = "mini", name = "push-to-talk", payload = on });
+        socket.Push(list);
+        await socket.NextSentAsync(); // listen
+        await socket.NextSentAsync(); // get
+        Assert.Equal("list", Sent(await socket.NextSentAsync()).Str("event"));
+        // As veadotube mini 2.2 answers: an existing value twice (listen and get) before the list, no value: only the list.
+        if (alreadyOn)
+        {
+            socket.Push(Value(true));
+            socket.Push(Value(true));
+        }
+        socket.Push(list);
+        if (alreadyOn) socket.Push(Value(false));
+        else socket.Push(Value(true));
+        await _env.WaitForEventAsync(VeadotubeEvents.SwitchChanged);
+        Assert.Equal(alreadyOn ? "Off" : "On", Assert.Single(_env.Events(VeadotubeEvents.SwitchChanged)).Args["state"]);
     }
 
     [Fact]

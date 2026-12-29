@@ -55,12 +55,12 @@ public sealed class SubActionTests : IDisposable
     private const string GuestStarSession =
         """
         {"data":[{"id":"s1","guests":[
-          {"slot_id":"0","is_live":true,"user_id":"1337","user_display_name":"Streamer","user_login":"streamer","volume":100,
-           "audio_settings":{"is_host_enabled":true,"is_guest_enabled":true,"is_available":true},
-           "video_settings":{"is_host_enabled":true,"is_guest_enabled":true,"is_available":true}},
-          {"slot_id":"1","is_live":false,"user_id":"55","user_display_name":"Guest","user_login":"guest","volume":70,
-           "audio_settings":{"is_host_enabled":true,"is_guest_enabled":false,"is_available":true},
-           "video_settings":{"is_host_enabled":true,"is_guest_enabled":true,"is_available":true}}]}]}
+          {"slot_id":"0","is_live":true,"user_id":"1337","volume":100,"assigned_at":"2026-01-01T12:00:00Z",
+           "audio":{"is_host_enabled":true,"is_guest_enabled":true,"is_available":true},
+           "video":{"is_host_enabled":true,"is_guest_enabled":true,"is_available":true}},
+          {"slot_id":"1","is_live":false,"user_id":"55","volume":70,"assigned_at":"2026-01-01T12:00:00Z",
+           "audio":{"is_host_enabled":true,"is_guest_enabled":false,"is_available":true},
+           "video":{"is_host_enabled":true,"is_guest_enabled":true,"is_available":true}}]}]}
         """;
 
     public void Dispose()
@@ -91,9 +91,37 @@ public sealed class SubActionTests : IDisposable
         return (capture.Args is not null, capture.Args ?? [], provider.GetRequiredService<AppLog>());
     }
 
+    [Fact]
+    public async Task Imported_text_uses_one_channel_read_and_keeps_the_result_out_of_arguments()
+    {
+        var services = new ServiceCollection().AddCuebotCore(new AppPaths(_root)).AddTwitch();
+        services.AddSingleton(_h.Settings);
+        using var client = new HttpClient(_h.Http, disposeHandler: false);
+        services.AddSingleton(client);
+        await using var provider = services.BuildServiceProvider();
+        var engine = provider.GetRequiredService<ActionEngine>();
+        IReadOnlyDictionary<string, object?>? args = null;
+        engine.RunCompleted += run => args = run.Arguments;
+        var action = new ActionDefinition
+        {
+            SourceText = true,
+            SubActions =
+            [
+                new() { Type = "core.setArgument", Parameters = { ["name"] = "a", ["value"] = "$streamtitle ($streamgame)" } },
+                new() { Type = "core.setArgument", Parameters = { ["name"] = "b", ["value"] = "$streamerusername $streamtwitchtags" } },
+            ],
+        };
+        Assert.True(await engine.RunAsync(action, new Dictionary<string, object?> { ["platform"] = "Twitch" }));
+        Assert.Equal("Old (Art)", args!["a"]);
+        Assert.Equal("streamer Cozy, English", args["b"]);
+        Assert.False(args.ContainsKey("channelTitle"));
+        Assert.Equal("/helix/channels", Assert.Single(_h.Http.Requests).Path);
+    }
+
     public static TheoryData<string, string, string, string, string, string> HelixCases => new()
     {
         // type, parameters (k=v;k=v), method, path, query, body checks (path=json;...)
+        { "twitch.sendPinnedMessage", "message=hi", "POST", "/helix/chat/messages", "", "broadcaster_id=\"1337\";sender_id=\"1337\";message=\"hi\";pin=true" },
         { "twitch.sendMessage", "message=hi", "POST", "/helix/chat/messages", "", "broadcaster_id=\"1337\";sender_id=\"1337\";message=\"hi\"" },
         { "twitch.replyToMessage", "message=re", "POST", "/helix/chat/messages", "", "reply_parent_message_id=\"msg-9\"" },
         { "twitch.sendWhisper", "user=target;message=psst", "POST", "/helix/whispers", "from_user_id=1337&to_user_id=4242", "message=\"psst\"" },
@@ -231,8 +259,8 @@ public sealed class SubActionTests : IDisposable
 
         // Guest Star
         { "twitch.getGuestStarSettings", "", "GET", "/helix/guest_star/channel_settings", "broadcaster_id=1337&moderator_id=1337", "" },
-        { "twitch.updateGuestStarSettings", "slotCount=4;layout=TILED_LAYOUT;moderatorSendLive=On", "PUT", "/helix/guest_star/channel_settings",
-            "broadcaster_id=1337", "slot_count=4;group_layout=\"TILED_LAYOUT\";is_moderator_send_live_enabled=true;!is_browser_source_audio_enabled;!regenerate_browser_sources" },
+        { "twitch.updateGuestStarSettings", "slotCount=4;layout=TILED_LAYOUT;moderatorSendLive=On", "PATCH", "/helix/guest_star/channel_settings",
+            "broadcaster_id=1337", "slot_count=4;group_layout=\"TILED\";is_moderator_send_live_enabled=true;!is_browser_source_audio_enabled;!regenerate_browser_sources" },
         { "twitch.getGuestStarSession", "", "GET", "/helix/guest_star/session", "broadcaster_id=1337&moderator_id=1337", "" },
         { "twitch.createGuestStarSession", "", "POST", "/helix/guest_star/session", "broadcaster_id=1337", "" },
         { "twitch.endGuestStarSession", "", "DELETE", "/helix/guest_star/session", "broadcaster_id=1337&session_id=s1", "" },
@@ -247,8 +275,8 @@ public sealed class SubActionTests : IDisposable
             "broadcaster_id=1337&moderator_id=1337&session_id=s1&source_slot_id=1&destination_slot_id=3", "" },
         { "twitch.deleteGuestStarSlot", "user=id:55;slot=2;reinvite=true", "DELETE", "/helix/guest_star/slot",
             "broadcaster_id=1337&moderator_id=1337&session_id=s1&guest_id=55&slot_id=2&should_reinvite_guest=true", "" },
-        { "twitch.updateGuestStarSlotSettings", "slot=2;audio=Off;volume=50", "PATCH", "/helix/guest_star/slot_settings",
-            "broadcaster_id=1337&moderator_id=1337&session_id=s1&slot_id=2&is_audio_enabled=false&volume=50", "" },
+        { "twitch.updateGuestStarSlotSettings", "slot=2;audio=Off", "PATCH", "/helix/guest_star/slot_settings",
+            "broadcaster_id=1337&moderator_id=1337&session_id=s1&slot_id=2&is_audio_enabled=false", "" },
 
         // Added from the 2026 Twitch API reference
         { "twitch.createClipFromVod", "videoId=v1;endOffset=120;title=Nice;duration=20", "POST", "/helix/videos/clips",
@@ -271,12 +299,93 @@ public sealed class SubActionTests : IDisposable
         { "twitch.unblockUser", "user=target", "DELETE", "/helix/users/blocks", "target_user_id=4242", "" },
         { "twitch.getSchedule", "", "GET", "/helix/schedule", "broadcaster_id=1337&first=5", "" },
         { "twitch.addScheduleSegment", "start=2026-12-01T19:00:00Z;duration=120;title=Games;recurring=true", "POST", "/helix/schedule/segment",
-            "broadcaster_id=1337", "start_time=\"2026-12-01T19:00:00Z\";duration=\"120\";is_recurring=true;title=\"Games\";!category_id" },
+            "broadcaster_id=1337", "start_time=\"2026-12-01T19:00:00Z\";duration=120;is_recurring=true;title=\"Games\";!category_id" },
         { "twitch.cancelScheduleSegment", "segmentId=s1;canceled=true", "PATCH", "/helix/schedule/segment", "broadcaster_id=1337&id=s1", "is_canceled=true" },
         { "twitch.deleteScheduleSegment", "segmentId=s1", "DELETE", "/helix/schedule/segment", "broadcaster_id=1337&id=s1", "" },
         { "twitch.setVacation", "enabled=false", "PATCH", "/helix/schedule/settings", "broadcaster_id=1337&is_vacation_enabled=false", "" },
         { "twitch.getSharedChatSession", "", "GET", "/helix/shared_chat/session", "broadcaster_id=1337", "" },
     };
+
+    [Theory]
+    [InlineData(true, 500, true)]
+    [InlineData(false, 500, false)]
+    [InlineData(true, 501, false)]
+    public async Task A_twenty_minute_pin_sends_one_message_or_nothing(bool canPin, int length, bool sent)
+    {
+        _h.SignInBot();
+        _h.Settings.Value.SendChatAsBot = true;
+        if (!canPin) _h.Settings.Value.Scopes = [TwitchScopes.WriteChat];
+        var (ok, _, _) = await RunAsync("twitch.sendPinnedMessage", new() { ["message"] = new string('a', length) });
+        Assert.Equal(sent, ok);
+        if (!sent)
+        {
+            Assert.Empty(_h.Http.Requests);
+            return;
+        }
+        Assert.Equal("/helix/chat/messages", Assert.Single(_h.Http.Requests).Path);
+        Assert.True(_h.LastBody.GetProperty("pin").GetBoolean());
+        Assert.Equal("1337", _h.LastBody.GetProperty("sender_id").GetString());
+        Assert.False(_h.LastBody.TryGetProperty("for_source_only", out _));
+    }
+
+    [Fact]
+    public async Task A_sent_message_id_is_saved_when_asked_and_can_be_pinned()
+    {
+        _h.On("POST /helix/chat/messages", """{"data":[{"message_id":"new-1","is_sent":true}]}""");
+
+        var (ok, args, log) = await RunAsync("twitch.sendMessage", Parse("message=rules;messageIdVariable=sent"));
+
+        Assert.True(ok, string.Join(" | ", log.Recent().Select(e => e.Message)));
+        Assert.Equal("new-1", args["sent"]);
+    }
+
+    [Theory]
+    [InlineData("message= ;messageIdVariable=sent")]
+    [InlineData("message=rules")]
+    public async Task No_message_id_is_kept_without_a_message_or_without_a_variable(string parameters)
+    {
+        var (ok, args, log) = await RunAsync("twitch.sendMessage", Parse(parameters),
+            new Dictionary<string, object?> { ["sent"] = "old-7" });
+
+        Assert.True(ok, string.Join(" | ", log.Recent().Select(e => e.Message)));
+        Assert.Equal(parameters.Contains("Variable", StringComparison.Ordinal) ? "" : "old-7", args["sent"]);
+    }
+
+    [Theory]
+    [InlineData("""{"data":[{"message_id":"new-1","is_sent":true}]}""", 1)]
+    [InlineData("""{"data":[{"message_id":"","is_sent":false,"drop_reason":{"message":"held"}}]}""", 0)]
+    [InlineData("""{"data":[{"message_id":"held-1","is_sent":false}]}""", 0)]
+    [InlineData("""{"data":[]}""", 0)]
+    [InlineData("""{"data":[{"message_id":"new-1","is_sent":true}]}""", 0, false)]
+    public async Task Only_a_message_that_was_sent_gets_pinned(string reply, int pins, bool canPin = true)
+    {
+        _h.SignInBot();
+        _h.Settings.Value.SendChatAsBot = true;
+        if (!canPin) _h.Settings.Value.Scopes = [TwitchScopes.WriteChat];
+        _h.On("POST /helix/chat/messages", reply);
+        var services = new ServiceCollection().AddCuebotCore(new AppPaths(_root));
+        foreach (var spec in TwitchSubActions.All) services.AddSingleton<ISubActionHandler>(new TwitchSubAction(spec, () => _h.Api));
+        await using var provider = services.BuildServiceProvider();
+        var action = new ActionDefinition
+        {
+            Name = "send and pin", ContinueAfterFailure = true,
+            SubActions =
+            [
+                new() { Type = "twitch.sendMessage", Parameters = Parse("message=rules;sendAs=Broadcaster;messageIdVariable=sent") },
+                new() { Type = "twitch.pinMessage", Parameters = Parse("messageId=%sent%;duration=1200") },
+            ],
+        };
+
+        await provider.GetRequiredService<ActionEngine>().RunAsync(action, new Dictionary<string, object?> { ["sent"] = "old-7", ["messageId"] = "msg-9" });
+
+        var post = Assert.Single(_h.Http.Requests, r => r.Path == "/helix/chat/messages");
+        var body = JsonSerializer.Deserialize<JsonElement>(post.Body);
+        Assert.Equal("1337", body.GetProperty("sender_id").GetString());
+        Assert.False(body.TryGetProperty("for_source_only", out _));
+        var pinned = _h.Http.Requests.Where(r => r.Path == "/helix/chat/pins").ToList();
+        Assert.Equal(pins, pinned.Count);
+        if (pins > 0) Assert.Contains("message_id=new-1&duration_seconds=1200", pinned[0].Query);
+    }
 
     [Fact]
     public async Task Set_reward_colour_can_pick_a_random_colour()
@@ -295,7 +404,8 @@ public sealed class SubActionTests : IDisposable
         var (ok, _, log) = await RunAsync(type, Parse(parameters));
 
         Assert.True(ok, string.Join(" | ", log.Recent().Select(e => e.Message)));
-        var request = _h.Last;
+        // The names of Guest Star guests are looked up after the session.
+        var request = path == "/helix/guest_star/session" ? _h.Http.Requests.Last(r => r.Path == path) : _h.Last;
         Assert.Equal(method, request.Method.Method);
         Assert.Equal(path, request.Path);
         Assert.Equal(query, request.Query);
@@ -488,6 +598,74 @@ public sealed class SubActionTests : IDisposable
         Assert.Equal("Cozy,English", user["tagsDelimited"]);
     }
 
+    /// <summary>Twitch's documented names; the old ones of saved steps and imports keep working where Twitch still has the layout.</summary>
+    [Theory]
+    [InlineData("SCREENSHARE_LAYOUT", "SCREENSHARE")]
+    [InlineData("tiled", "TILED")]
+    [InlineData("HORIZONTAL_LAYOUT", null)]
+    [InlineData("VERTICAL_LAYOUT", null)]
+    public async Task Guest_Star_layouts_use_Twitchs_names_and_a_removed_one_says_so(string saved, string? sent)
+    {
+        var (ok, _, log) = await RunAsync("twitch.updateGuestStarSettings", new() { ["layout"] = saved });
+
+        Assert.Equal(sent is not null, ok);
+        if (sent is not null) Assert.Equal(sent, _h.LastBody.GetProperty("group_layout").GetString());
+        else
+        {
+            Assert.Empty(_h.Http.Requests);
+            Assert.Contains(log.Recent(), e => e.Message.Contains("Choose Tiled or Screen share", StringComparison.Ordinal));
+        }
+    }
+
+    /// <summary>What Twitch cannot do any more, or does without an error, is said instead of reported as done.</summary>
+    [Fact]
+    public async Task Steps_say_what_Twitch_silently_leaves_out()
+    {
+        var volume = await RunAsync("twitch.updateGuestStarSlotSettings", new() { ["slot"] = "2", ["audio"] = "On", ["volume"] = "50" });
+        Assert.True(volume.Ok);
+        Assert.DoesNotContain("volume", _h.Last.Query);
+        Assert.Contains(volume.Log.Recent(), e => e.Message.Contains("volume did not change"));
+
+        var onlyVolume = await RunAsync("twitch.updateGuestStarSlotSettings", new() { ["slot"] = "2", ["volume"] = "50" });
+        Assert.False(onlyVolume.Ok);
+        Assert.Contains(onlyVolume.Log.Recent(), e => e.Message.Contains("set Audio, Video or Live"));
+
+        var prompt = await RunAsync("twitch.setRewardPrompt", new() { ["reward"] = "Hydrate", ["prompt"] = " " });
+        Assert.Contains(prompt.Log.Recent(), e => e.Message.Contains("prompt did not change"));
+
+        var whisper = await RunAsync("twitch.sendWhisper", new() { ["user"] = "target", ["message"] = new string('a', 501) });
+        Assert.True(whisper.Ok);
+        Assert.Contains(whisper.Log.Recent(), e => e.Message.Contains("longer than 500 characters"));
+        var shorter = await RunAsync("twitch.sendWhisper", new() { ["user"] = "target", ["message"] = new string('a', 500) });
+        Assert.DoesNotContain(shorter.Log.Recent(), e => e.Message.Contains("longer than 500 characters"));
+    }
+
+    [Fact]
+    public async Task Snoozing_an_ad_keeps_what_Twitch_does_not_answer()
+    {
+        _h.On("POST /helix/channels/ads/schedule/snooze", """{"data":[{"snooze_count":1,"snooze_refresh_at":0,"next_ad_at":1767268800}]}""");
+
+        var args = (await RunAsync("twitch.snoozeAd", args: new() { ["adDuration"] = 60, ["lastAdAt"] = "earlier", ["prerollFree"] = true })).Args;
+
+        Assert.Equal((60, "earlier", true), (args["adDuration"], args["lastAdAt"], args["prerollFree"]));
+        Assert.Equal(1, args["snoozeCount"]);
+        Assert.StartsWith("2026-01-01", (string)args["nextAdAt"]!);
+    }
+
+    [Fact]
+    public async Task Stream_markers_have_their_link()
+    {
+        // Helix "Get Stream Markers" example response: the field really is upper case.
+        _h.On("GET /helix/streams/markers", """
+            {"data":[{"user_id":"1337","user_name":"Streamer","user_login":"streamer","videos":[{"video_id":"456","markers":[
+              {"id":"m1","created_at":"2026-01-01T12:00:00Z","description":"hello","position_seconds":244,"URL":"https://twitch.tv/streamer/manager/highlighter/456?t=0h4m06s"}]}]}],"pagination":{}}
+            """);
+
+        var marker = Assert.Single(await _h.Api.GetStreamMarkersAsync());
+
+        Assert.Equal("https://twitch.tv/streamer/manager/highlighter/456?t=0h4m06s", marker.Url);
+    }
+
     [Fact]
     public async Task New_get_actions_write_results_into_arguments()
     {
@@ -498,12 +676,18 @@ public sealed class SubActionTests : IDisposable
         Assert.Equal("Target", pinned["pinnedUser"]);
         Assert.Equal("", pinned["pinnedUntil"]);
 
+        _h.On("GET /helix/users", """{"data":[{"id":"55","login":"guest","display_name":"Guest"}]}""");
         var session = (await RunAsync("twitch.getGuestStarSession")).Args;
+        Assert.Equal("id=1337&id=55", _h.Last.Query);
         Assert.Equal("s1", session["guestStarSessionId"]);
         Assert.Equal(2, session["guestStarGuestCount"]);
         Assert.Equal("Guest", session["guestStarGuest1"]);
         Assert.Equal("1", session["guestStarGuest1Slot"]);
+        Assert.Equal("guest", session["guestStarGuest1UserName"]);
         Assert.Equal(70, session["guestStarGuest1Volume"]);
+        Assert.Equal("1337", session["guestStarGuest0"]);   // Twitch did not give this name: the id is better than nothing
+        var guests = (await _h.Api.GetGuestStarSessionAsync())!.Guests;
+        Assert.Equal((false, true), (guests[1].AudioEnabled, guests[1].VideoEnabled));
 
         _h.On("GET /helix/guest_star/invites", """{"data":[{"user_id":"55","invited_at":"2026-01-01T12:00:00Z","status":"READY","is_video_enabled":true}]}""");
         var invites = (await RunAsync("twitch.getGuestStarInvites")).Args;
@@ -613,7 +797,7 @@ public sealed class SubActionTests : IDisposable
         _h.On("POST /helix/streams/markers", """{"data":[{"id":"mk1","position_seconds":125,"description":"hi"}]}""");
         var functions = TwitchSubActions.ScriptFunctions(() => _h.Api).ToDictionary(f => f.Name);
         Assert.Contains("twitch.sendMessage", functions.Keys);
-        Assert.Equal(["message", "sendAs"], functions["twitch.sendMessage"].ParameterNames);
+        Assert.Equal(["message", "sendAs", "messageIdVariable"], functions["twitch.sendMessage"].ParameterNames);
 
         var services = new ServiceCollection().AddCuebotCore(new AppPaths(_root));
         var capture = new ScriptCapture(functions["twitch.createMarker"]);

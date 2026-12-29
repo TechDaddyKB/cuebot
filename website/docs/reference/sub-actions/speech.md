@@ -88,6 +88,9 @@ Reads a text out loud with a text-to-speech voice. Good for reading a viewer's m
 | **Voice alias** | The name of the voice to use (a "voice alias" from the Text to Speech page). Empty = the default voice. |
 | **Text** | What to say. You can use %variables%, like "%user% just followed". |
 | **Style** | How to say it, for voices that have styles. VoxCPM2 voices know neutral, grateful, hype, playful, whisper, deadpan and laugh. Empty = the voice's own style. Other voices ignore it. |
+| **Speed** | How fast to talk, just for this step: -10 (slow) to 10 (fast), 0 is normal. Empty = the voice alias's own speed. |
+| **Pitch** | How high or low to sound, just for this step: -10 (low) to 10 (high), 0 is normal. Empty = the voice alias's own pitch. |
+| **Volume** | How loud, just for this step: 0 to 100. Empty = the voice alias's own volume. |
 | **Wait until spoken** | Tick to wait until the speech is finished before the next step. Unticked, the next step starts right away. Starts as: `false`. |
 | **Silent (render to a file only)** | Tick to only create the speech as an audio file without playing it out loud. Starts as: `false`. |
 | **Apply filters (bad words, links, length)** | Tick to clean the text first: bad words, links and very long text are handled by your Text to Speech page filters. Starts as: `false`. |
@@ -124,7 +127,7 @@ Stops the text being read right now. The next text in line (if any) is read afte
 
 ## Stop user's speech
 
-Removes one viewer's waiting messages from the speech line and stops theirs if it is being read right now. Good when someone spams.
+Removes one viewer's waiting texts from the speech line and stops theirs if it is being read right now. That includes texts from Speak steps in actions this viewer started. Good when someone spams.
 
 | Setting | What to put in |
 | --- | --- |

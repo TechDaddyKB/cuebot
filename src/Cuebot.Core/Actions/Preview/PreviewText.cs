@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using Cuebot.Core.Transfer.Profile.Import;
 using Cuebot.Core.Variables;
 
 namespace Cuebot.Core.Actions.Preview;
@@ -24,6 +25,28 @@ internal sealed class PreviewText(PreviewRequest request, SortedSet<string> glob
         // Parse, not Get: the cache belongs to real runs.
         var parsed = TextTemplate.Parse(template);
         return parsed.Literal is { } literal ? new PreviewString(literal, null) : Render(parsed.Nodes, scope);
+    }
+
+    /// <summary>The text of an imported action: its old codes are gaps, since most of them ask a platform or a store.</summary>
+    public PreviewString ResolveSource(string template, PreviewScope scope)
+    {
+        if (string.IsNullOrEmpty(template)) return new PreviewString("", null);
+        if (template.Length > PreviewLimits.Text) return Gap("text", "too long to preview");
+        var text = new StringBuilder();
+        string? unavailable = null;
+        foreach (var piece in SourceTextPieces.Pieces(template))
+        {
+            var part = piece.Kind switch
+            {
+                SourceTextPiece.Native => Resolve(piece.Text, scope),
+                SourceTextPiece.Code => Gap(piece.Text, "an old code that only a run can fill in"),
+                _ => new PreviewString(piece.Text, null),
+            };
+            unavailable ??= part.Unavailable;
+            text.Append(part.Display);
+            if (text.Length > PreviewLimits.Text) return Gap("text", "too long to preview");
+        }
+        return new PreviewString(text.ToString(), unavailable);
     }
 
     private PreviewString Render(TemplateNode[] nodes, PreviewScope scope)

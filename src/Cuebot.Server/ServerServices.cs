@@ -189,6 +189,20 @@ public sealed class ServerServices
 
     private Cuebot.Core.Overlays.OverlayStore? _overlays;
 
+    public Cuebot.Core.Overlays.Wheels.WheelService? Wheels
+    {
+        get => _wheels ??= _provider?.GetService<Cuebot.Core.Overlays.Wheels.WheelService>();
+        init => _wheels = value;
+    }
+    private Cuebot.Core.Overlays.Wheels.WheelService? _wheels;
+
+    public Cuebot.Core.Overlays.OverlayLive? OverlayLive
+    {
+        get => _overlayLive ??= _provider?.GetService<Cuebot.Core.Overlays.OverlayLive>();
+        init => _overlayLive = value;
+    }
+    private Cuebot.Core.Overlays.OverlayLive? _overlayLive;
+
     public Cuebot.Core.Overlays.AssetStore? OverlayAssets
     {
         get => _overlayAssets ??= _provider?.GetService<Cuebot.Core.Overlays.AssetStore>();
@@ -240,6 +254,15 @@ public sealed class ServerServices
     }
 
     private Cuebot.Core.Giveaways.Giveaways? _giveaways;
+
+    /// <summary>The viewer queue (its state is sent to overlay pages when they connect).</summary>
+    public Cuebot.Core.ViewerQueues.ViewerQueue? ViewerQueue
+    {
+        get => _viewerQueue ??= _provider?.GetService<Cuebot.Core.ViewerQueues.ViewerQueue>();
+        init => _viewerQueue = value;
+    }
+
+    private Cuebot.Core.ViewerQueues.ViewerQueue? _viewerQueue;
 
     /// <summary>One-file overlay and widget packages.</summary>
     public Cuebot.Core.Overlays.Sharing.OverlayPackages? Packages

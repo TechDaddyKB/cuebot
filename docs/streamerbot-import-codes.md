@@ -31,9 +31,14 @@ Users can add or override codes with a `streamerbot-mapping.json` file
   a `#` line to replace with the full path, and the report names it. Code using Windows Forms or WPF is flagged.
 - **Commands**: `mode` 0 Basic / 1 Regex; `location` 0 Start / 1 Exact / 2 Anywhere; `grantType` 0 Allow /
   1 Deny for `permittedUsers` / `permittedGroups`; `sources` is a list of indexes in v10 (0 Twitch message,
-  1 YouTube message, 2 Twitch whisper, …) and a number in v23 (1 = Twitch message).
+  1 YouTube message, 2 Twitch whisper, …) and a number with one bit for each source in v23 and later (1 Twitch
+  message, 2 Twitch whisper, 4 Twitch whisper to the bot, 8 Twitch resub message, 16 Twitch shared chat, 1024 YouTube
+  message, 2097152 Kick message; read off 1.0.7. Any other bit: every source, reported).
 - **Timers**: `interval`, `randomInterval`, `upperInterval` (0 = unused), `lines`, `repeat`.
 - OBS steps reference connections by `connectionId` / `obsId`; Cuebot uses the default connection and warns.
+- A whole Streamer.bot folder also has the names behind the ids of OBS connections, WebSocket clients and servers, watchers, file
+  tails, voice commands and MIDI devices, so its steps and triggers name the right one and there is no warning. An export text has
+  only the ids; "reported" and "default connection" below are about that.
 
 ## Sub-actions
 
@@ -73,6 +78,12 @@ Settings conventions:
   0 global, 1 the user who ran the action, 2 the target user. If/Else (120) `operation`: 0 Equals, 1 Not Equals,
   2 Contains, 3 Regex Match, 4 Less Than, 5 Greater Than, 6 Does Not Exist, 7/8 Equals / Not Equals ignoring case,
   9 Is Null or Empty (all checked against Streamer.bot 1.0.7's UI text).
+- Streamer.bot goes on after most failed steps, so every mapped step that can fail gets `afterMiss: NextStep`.
+- Twitch messages: `useBot` with `fallback` is `sendAs: Default` (the bot, or the streamer while there is no bot);
+  `useBot` without `fallback` is `Bot`; no `useBot` is `Broadcaster`.
+- Permission groups Moderators, VIPs and Subscribers become Cuebot's `@Moderators`, `@VIPs` and `@Subscribers`; any other
+  name is a user group.
+- VTube Studio models and hotkeys keep their id, and their name where there is no id.
 - Ids (all-zero GUID or null = not set): actions, commands, timers and queues in the export are resolved; rewards
   are passed on (Cuebot takes a reward id); decks, VTube Studio models/hotkeys, Wave Link inputs and the like use
   the name saved next to the id; sub-action, trigger, file tail, group, MIDI device, remote instance and voice
@@ -531,7 +542,8 @@ Settings conventions:
   connections use the default connection, as for OBS sub-actions.
 - "Reported" means the import report warns when the field holds a value (not its default) that Cuebot's trigger
   cannot filter on; the trigger is then imported without that filter.
-- `tiers` is a bitmask; its default 16 (every tier) maps to Any. Other masks are not decoded: tier Any, reported.
+- `tiers` is a bitmask: 1 Prime, 2 Tier 1, 4 Tier 2, 8 Tier 3, and 16 (the default) every tier (read off 1.0.7). A trigger
+  for some tiers becomes one trigger for each. Cuebot counts Prime as Tier 1, which is reported when only one of them was ticked.
   Older exports' `tier` text ("1000", "prime", ...) still maps to the tier. `monthsGifted` 15 (all) and `subType`
   0 are the defaults.
 - `persisted` follows the documented order 0 Either (the default), 1 Yes, 2 No.
@@ -554,7 +566,7 @@ Settings conventions:
 | 32002 | Core > Groups > Removed | groups.removed |  |
 | 32004 | Core > Groups > Users Added | groups.usersAdded | `groupId` reported |
 | 32005 | Core > Groups > Users Removed | groups.usersRemoved | `groupId` reported |
-| 16001 | Core > Inputs > Key Press | hotkeys.pressed | imported disabled: `keyCode`/`mask` not decoded, set the hotkey |
+| 16001 | Core > Inputs > Key Press | hotkeys.pressed | hotkey (`keyCode` = Windows virtual key; `mask` Shift 1, Ctrl 2, Alt 8; anything else is imported disabled) |
 | 16002 | Core > Inputs > Mouse Click | input.mouseClick | imported disabled: `buttons` not decoded, set the button |
 | 15001 | Core > MIDI > MIDI Message | midi.message | `midiDevice`, `midiEvent` reported |
 | 703 | Core > Processes > Process Started | core.processStarted | `processName` reported: add a process watcher |
@@ -717,7 +729,7 @@ Settings conventions:
 | 35013 | Kick > Channel > Stream Offline | kick.streamOffline |  |
 | 35012 | Kick > Channel > Stream Online | kick.streamOnline |  |
 | 35023 | Kick > Channel > Viewer Count Update | kick.viewerCountUpdate | `min`, `max` reported |
-| 35024 | Kick > Channel Reward > Reward Redemption | kick.rewardRedemption | `rewardId` reported |
+| 35024 | Kick > Channel Reward > Reward Redemption | kick.rewardRedemption | the reward's title when a whole Streamer.bot folder is imported, else its `rewardId` (reported) |
 | 35010 | Kick > Chat > Chat Message | kick.chatMessage |  |
 | 35008 | Kick > Chat > First Words | users.firstWords | `username` filter reported |
 | 35021 | Kick > Emotes > SevenTV Emote Added | kick.sevenTvEmoteAdded |  |
@@ -767,8 +779,8 @@ Settings conventions:
 | 496 | Twitch > Channel Power-Ups > Custom Power-Up Redemption | twitch.customPowerUpRedemption | `customPowerUpId` → powerUp |
 | 196 | Twitch > Channel Power-Ups > Power Up Redemption | twitch.powerUp | `powerUpType` → powerUpType |
 | 194 | Twitch > Channel Reward > Automatic Reward Redemption | twitch.automaticRewardRedemption | `rewardType` → rewardType |
-| 112 | Twitch > Channel Reward > Reward Redemption | twitch.rewardRedemption | `rewardId` reported: set the reward title |
-| 171 | Twitch > Channel Reward > Reward Redemption Updated | twitch.rewardRedemptionUpdated | `rewardId` reported: set the reward title |
+| 112 | Twitch > Channel Reward > Reward Redemption | twitch.rewardRedemption | the reward's title, or its `rewardId` when there is no title (reported) |
+| 171 | Twitch > Channel Reward > Reward Redemption Updated | twitch.rewardRedemptionUpdated | the reward's title, or its `rewardId` when there is no title (reported) |
 | 142 | Twitch > Charity > Charity Completed | twitch.charityCompleted |  |
 | 141 | Twitch > Charity > Charity Donation | twitch.charityDonation | `min`, `max` reported |
 | 147 | Twitch > Charity > Charity Progress | twitch.charityProgress |  |

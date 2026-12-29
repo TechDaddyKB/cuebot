@@ -30,6 +30,20 @@ public static class WebhookVerification
         return CryptographicOperations.FixedTimeEquals(expected, given);
     }
 
+    /// <summary>Lower-case hex HMAC-SHA256 of <paramref name="body"/> (Buy Me a Coffee).</summary>
+    public static string HmacSha256Hex(string secret, byte[] body) =>
+        Convert.ToHexStringLower(HMACSHA256.HashData(Encoding.UTF8.GetBytes(secret), body));
+
+    /// <summary>True when the hex <paramref name="header"/> (any case) is the HMAC-SHA256 of the body.</summary>
+    public static bool CheckHmacSha256Hex(string secret, byte[] body, string header)
+    {
+        if (secret.Length == 0 || header.Trim().Length == 0) return false;
+        byte[] given;
+        try { given = Convert.FromHexString(header.Trim()); }
+        catch (FormatException) { return false; }
+        return CryptographicOperations.FixedTimeEquals(HMACSHA256.HashData(Encoding.UTF8.GetBytes(secret), body), given);
+    }
+
     /// <summary>True when the hex <paramref name="header"/> (any case) is the HMAC-MD5 of the body.</summary>
     public static bool CheckHmacMd5Hex(string secret, byte[] body, string header)
     {

@@ -233,7 +233,7 @@
             <Border BorderBrush="{DynamicResource CuebotLine}" BorderThickness="0,1,0,0" Padding="0,8">
               <WrapPanel ItemSpacing="8" LineSpacing="4">
                 <TextBlock Classes="muted" FontSize="12" Text="Coming from Streamer.bot?" VerticalAlignment="Center" />
-                <Button Classes="link" Content="Import your actions" Command="{Binding ImportActionsCommand}" ToolTip.Tip="Opens the Import / Export page." />
+                <Button Classes="link" Content="Bring your setup" Command="{Binding ImportActionsCommand}" ToolTip.Tip="Opens the Import / Export page. There you choose your Streamer.bot folder." />
                 <Button Classes="link" x:Name="HideSetup" Content="Hide this checklist" Command="{Binding HideCommand}"
                         ToolTip.Tip="Hides the list. Setup checklist, at the bottom of the Dashboard's right side, brings it back." />
               </WrapPanel>

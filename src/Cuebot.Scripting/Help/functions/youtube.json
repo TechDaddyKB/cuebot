@@ -45,7 +45,7 @@
       "example": {}
     },
     "youtube.createPoll": {
-      "description": "Starts a poll in your live YouTube chat. It needs a question and 2 to 4 options.",
+      "description": "Starts a poll in your live YouTube chat. It needs a question (up to 100 characters) and 2 to 4 options (up to 35 characters each).",
       "parameters": {
         "question": "The question, like \"Which game next?\"",
         "options": "The answers, as a list like [\"Minecraft\", \"Fortnite\"] or as text with commas.",
@@ -237,7 +237,7 @@
       "description": "Times out a viewer in your live YouTube chat for some seconds. Fails when YouTube is not connected or you are not live.",
       "parameters": {
         "user": "The viewer: their channel id (starts with UC), their @handle, or the name of someone who chatted recently.",
-        "duration": "Optional. How long, in seconds, like 300. Leave it out for 300 (5 minutes).",
+        "duration": "Optional. How long, in seconds, like 300. Leave it out for 300 (5 minutes). YouTube allows up to 86400 (24 hours); a longer time becomes 24 hours.",
         "broadcastId": "Optional. The id of a monitored broadcast. Leave it out for your latest live broadcast."
       },
       "returns": "Nothing.",
@@ -247,7 +247,7 @@
       }
     },
     "youtube.unbanUser": {
-      "description": "Lifts a ban or timeout. YouTube only lets Cuebot undo bans it placed itself since it started; use YouTube Studio for older ones.",
+      "description": "Lifts a ban. YouTube only lets Cuebot undo bans it placed itself since it started; use YouTube Studio for older ones. YouTube cannot end a timeout early.",
       "parameters": {
         "user": "The viewer: their channel id (starts with UC), their @handle, or the name of someone who chatted recently."
       },

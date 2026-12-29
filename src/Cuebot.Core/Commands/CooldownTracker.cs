@@ -12,7 +12,7 @@ public readonly record struct CooldownResult(bool Allowed, CooldownKind Kind, Ti
 /// Global and per-user cooldowns keyed by any string (a command id, a trigger id...). Thread-safe; uses the
 /// injected <see cref="TimeProvider"/> so tests control time.
 /// </summary>
-public sealed class CooldownTracker(TimeProvider? time = null)
+public sealed partial class CooldownTracker(TimeProvider? time = null)
 {
     private const int PruneThreshold = 1000;
     private readonly TimeProvider _time = time ?? TimeProvider.System;
@@ -131,6 +131,33 @@ public sealed class CooldownTracker(TimeProvider? time = null)
         lock (_gate)
         {
             foreach (var slot in _readyAt.Keys.Where(k => k.Key == key && k.User.Length > 0).ToArray()) _readyAt.Remove(slot);
+        }
+    }
+
+    /// <summary>Takes time off the global cooldown (<paramref name="userId"/> null) or one user's, if it is running.</summary>
+    public void Shorten(string key, string? userId, TimeSpan amount)
+    {
+        if (amount <= TimeSpan.Zero) return;
+        lock (_gate)
+        {
+            var slot = (key, userId is null ? "" : "user:" + userId);
+            if (Remaining(slot, _time.GetUtcNow()) > amount) _readyAt[slot] -= amount;
+            else _readyAt.Remove(slot);
+        }
+    }
+
+    /// <summary>Takes time off every running user cooldown of <paramref name="key"/>.</summary>
+    public void ShortenUsers(string key, TimeSpan amount)
+    {
+        if (amount <= TimeSpan.Zero) return;
+        lock (_gate)
+        {
+            var now = _time.GetUtcNow();
+            foreach (var slot in RunningUserSlots(key, now))
+            {
+                if (Remaining(slot, now) > amount) _readyAt[slot] -= amount;
+                else _readyAt.Remove(slot);
+            }
         }
     }
 

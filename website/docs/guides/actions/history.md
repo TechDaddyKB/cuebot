@@ -50,6 +50,9 @@ it before you share it.
   why: **Turned off**, or **Not reached** because the run ended before it.
 - A failed step shows its error in red (long errors are cut after 500 characters). **Open failed step** opens it on
   the Actions page. You can also click any step to open it.
+- **Carried on** next to a failed step: the step came from another bot, and that bot went on here too. For example, OBS
+  was closed or a scene was gone. The next steps still ran, except the ones that needed this step. The run counts as
+  failed, so you can see that something was missing.
 - An **If** or **Switch** shows which way it went, like `took True`. A **While** shows how often it ran. Steps inside
   another step are moved to the right.
 - Steps that ran at the same time show their lane, like `lane 2`.

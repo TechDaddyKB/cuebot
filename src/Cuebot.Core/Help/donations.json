@@ -238,7 +238,7 @@
         "message": "Their message",
         "isTest": "True when this is a test event, not a real one",
         "isBackfill": "True when Cuebot fetched this after a reconnect instead of hearing it live",
-        "redemptionId": "The redemption's id, for the Complete or Refund store redemption steps (when StreamElements sends it)",
+        "redemptionId": "The redemption's id, for the Complete or Refund store redemption steps (empty when StreamElements leaves it out: then use Get pending store redemptions)",
         "userInput": "What the viewer typed, for items that ask for text"
       }
     },
@@ -428,7 +428,7 @@
         "action": "Only run for these actions, like \"pause, skip\". Leave empty for any."
       },
       "variables": {
-        "action": "What was done: pause, unpause, mute, unmute, skip, playNext, emptyHypeCup or reload"
+        "action": "What was done: pause, unpause, mute, unmute, skip, playNext, emptyHypeCup, reload, resetBitBoss, resetRaidBitBoss, straightBitBucketCup, reloadBitBucketCup, kappagenEmotesplosion or overlayWidgetButton"
       }
     },
     "streamelements.overlayUpdated": {
@@ -466,6 +466,7 @@
       "description": "Runs when a viewer bets points on a StreamElements contest.",
       "fields": {},
       "variables": {
+        "contestId": "The contest's id, for the Run contest step",
         "optionId": "The option they bet on (its id)",
         "amount": "How many points",
         "userId": "The viewer's id"
@@ -478,13 +479,14 @@
       },
       "variables": {
         "state": "The new state",
-        "contestId": "The contest's id (sent when it starts)"
+        "contestId": "The contest's id, for the Run contest step"
       }
     },
     "streamelements.contestWinner": {
       "description": "Runs when the winning option of a StreamElements contest is picked.",
       "fields": {},
       "variables": {
+        "contestId": "The contest's id, for the Run contest step",
         "winnerId": "The winning option's id"
       }
     },
@@ -1153,6 +1155,378 @@
         "isTest": "True when this is a test event, not a real one"
       }
     },
+    "buymeacoffee.donation": {
+      "description": "Runs when someone buys you a coffee (a one-time donation). Great for a thank-you or an alert. Needs Buy Me a Coffee set up on the Webhooks page.",
+      "fields": {
+        "minAmount": "The smallest amount that runs this. Example: 5 ignores anything under 5. Leave 0 to run for any amount. Amounts are not converted between currencies.",
+        "maxAmount": "The biggest amount that runs this. Leave 0 for no upper limit.",
+        "currency": "Only run for these currencies. Type the short codes with commas, like \"USD, EUR\". Leave empty for every currency.",
+        "includeTests": "Tick to also run for test events (made with a \"send test\" button). Untick to run only for real ones.",
+        "skipLate": "Tick to not run for payments that reach Cuebot more than 10 minutes late, so old thank-yous do not pop up. They still count in totals."
+      },
+      "variables": {
+        "user": "The supporter's name (\"Someone\" if they gave none)",
+        "amount": "How much it was, as a number",
+        "currency": "The currency code, like USD",
+        "formattedAmount": "The amount written nicely, like \"$5.00\"",
+        "message": "Their note (empty if they hid it)",
+        "isPublic": "False if they hid their note",
+        "privateMessage": "The hidden note, only there if they hid it. Do not show it on stream",
+        "supporterId": "The supporter's number on Buy Me a Coffee",
+        "id": "The number of this payment or subscription on Buy Me a Coffee",
+        "eventType": "Buy Me a Coffee's own name for this event, like donation.created",
+        "isTest": "True when this is a test event, not a real one",
+        "isReplay": "True if it reached Cuebot more than 10 minutes late",
+        "delaySeconds": "How many seconds after it happened it reached Cuebot",
+        "transactionId": "The payment's number",
+        "coffees": "How many coffees they bought",
+        "coffeePrice": "The price of one coffee"
+      }
+    },
+    "buymeacoffee.shopOrder": {
+      "description": "Runs when someone buys something from your Buy Me a Coffee shop. Needs Buy Me a Coffee set up on the Webhooks page.",
+      "fields": {
+        "minAmount": "The smallest amount that runs this. Example: 5 ignores anything under 5. Leave 0 to run for any amount. Amounts are not converted between currencies.",
+        "maxAmount": "The biggest amount that runs this. Leave 0 for no upper limit.",
+        "currency": "Only run for these currencies. Type the short codes with commas, like \"USD, EUR\". Leave empty for every currency.",
+        "includeTests": "Tick to also run for test events (made with a \"send test\" button). Untick to run only for real ones.",
+        "skipLate": "Tick to not run for payments that reach Cuebot more than 10 minutes late, so old thank-yous do not pop up. They still count in totals."
+      },
+      "variables": {
+        "user": "The supporter's name (\"Someone\" if they gave none)",
+        "amount": "How much it was, as a number",
+        "currency": "The currency code, like USD",
+        "formattedAmount": "The amount written nicely, like \"$5.00\"",
+        "message": "Their note (empty if they hid it)",
+        "isPublic": "False if they hid their note",
+        "privateMessage": "The hidden note, only there if they hid it. Do not show it on stream",
+        "supporterId": "The supporter's number on Buy Me a Coffee",
+        "id": "The number of this payment or subscription on Buy Me a Coffee",
+        "eventType": "Buy Me a Coffee's own name for this event, like donation.created",
+        "isTest": "True when this is a test event, not a real one",
+        "isReplay": "True if it reached Cuebot more than 10 minutes late",
+        "delaySeconds": "How many seconds after it happened it reached Cuebot",
+        "transactionId": "The payment's number",
+        "items": "Everything they bought, with commas",
+        "itemCount": "How many different things they bought",
+        "item0": "The first thing they bought (then item1, item2 and so on)",
+        "item0.quantity": "How many of the first thing",
+        "item0.price": "The price of the first thing"
+      }
+    },
+    "buymeacoffee.shopOrderUpdated": {
+      "description": "Runs when a shop order on Buy Me a Coffee changes. Needs Buy Me a Coffee set up on the Webhooks page.",
+      "fields": {
+        "includeTests": "Tick to also run for test events (made with a \"send test\" button). Untick to run only for real ones."
+      },
+      "variables": {
+        "user": "The supporter's name (\"Someone\" if they gave none)",
+        "amount": "How much it was, as a number",
+        "currency": "The currency code, like USD",
+        "formattedAmount": "The amount written nicely, like \"$5.00\"",
+        "message": "Their note (empty if they hid it)",
+        "isPublic": "False if they hid their note",
+        "privateMessage": "The hidden note, only there if they hid it. Do not show it on stream",
+        "supporterId": "The supporter's number on Buy Me a Coffee",
+        "id": "The number of this payment or subscription on Buy Me a Coffee",
+        "eventType": "Buy Me a Coffee's own name for this event, like donation.created",
+        "isTest": "True when this is a test event, not a real one",
+        "isReplay": "True if it reached Cuebot more than 10 minutes late",
+        "delaySeconds": "How many seconds after it happened it reached Cuebot",
+        "transactionId": "The payment's number",
+        "items": "Everything they bought, with commas",
+        "itemCount": "How many different things they bought",
+        "item0": "The first thing they bought (then item1, item2 and so on)",
+        "item0.quantity": "How many of the first thing",
+        "item0.price": "The price of the first thing"
+      }
+    },
+    "buymeacoffee.commission": {
+      "description": "Runs when someone orders a commission from you. Their address and answers stay on Buy Me a Coffee. Needs Buy Me a Coffee set up on the Webhooks page.",
+      "fields": {
+        "minAmount": "The smallest amount that runs this. Example: 5 ignores anything under 5. Leave 0 to run for any amount. Amounts are not converted between currencies.",
+        "maxAmount": "The biggest amount that runs this. Leave 0 for no upper limit.",
+        "currency": "Only run for these currencies. Type the short codes with commas, like \"USD, EUR\". Leave empty for every currency.",
+        "includeTests": "Tick to also run for test events (made with a \"send test\" button). Untick to run only for real ones.",
+        "skipLate": "Tick to not run for payments that reach Cuebot more than 10 minutes late, so old thank-yous do not pop up. They still count in totals."
+      },
+      "variables": {
+        "user": "The supporter's name (\"Someone\" if they gave none)",
+        "amount": "How much it was, as a number",
+        "currency": "The currency code, like USD",
+        "formattedAmount": "The amount written nicely, like \"$5.00\"",
+        "message": "Their note (empty if they hid it)",
+        "isPublic": "False if they hid their note",
+        "privateMessage": "The hidden note, only there if they hid it. Do not show it on stream",
+        "supporterId": "The supporter's number on Buy Me a Coffee",
+        "id": "The number of this payment or subscription on Buy Me a Coffee",
+        "eventType": "Buy Me a Coffee's own name for this event, like donation.created",
+        "isTest": "True when this is a test event, not a real one",
+        "isReplay": "True if it reached Cuebot more than 10 minutes late",
+        "delaySeconds": "How many seconds after it happened it reached Cuebot",
+        "transactionId": "The payment's number",
+        "item": "The commission's name",
+        "items": "The commission's name"
+      }
+    },
+    "buymeacoffee.wishlistPayment": {
+      "description": "Runs when someone pays towards something on your Buy Me a Coffee wishlist. Needs Buy Me a Coffee set up on the Webhooks page.",
+      "fields": {
+        "minAmount": "The smallest amount that runs this. Example: 5 ignores anything under 5. Leave 0 to run for any amount. Amounts are not converted between currencies.",
+        "maxAmount": "The biggest amount that runs this. Leave 0 for no upper limit.",
+        "currency": "Only run for these currencies. Type the short codes with commas, like \"USD, EUR\". Leave empty for every currency.",
+        "includeTests": "Tick to also run for test events (made with a \"send test\" button). Untick to run only for real ones.",
+        "skipLate": "Tick to not run for payments that reach Cuebot more than 10 minutes late, so old thank-yous do not pop up. They still count in totals."
+      },
+      "variables": {
+        "user": "The supporter's name (\"Someone\" if they gave none)",
+        "amount": "How much it was, as a number",
+        "currency": "The currency code, like USD",
+        "formattedAmount": "The amount written nicely, like \"$5.00\"",
+        "message": "Their note (empty if they hid it)",
+        "isPublic": "False if they hid their note",
+        "privateMessage": "The hidden note, only there if they hid it. Do not show it on stream",
+        "supporterId": "The supporter's number on Buy Me a Coffee",
+        "id": "The number of this payment or subscription on Buy Me a Coffee",
+        "eventType": "Buy Me a Coffee's own name for this event, like donation.created",
+        "isTest": "True when this is a test event, not a real one",
+        "isReplay": "True if it reached Cuebot more than 10 minutes late",
+        "delaySeconds": "How many seconds after it happened it reached Cuebot",
+        "transactionId": "The payment's number",
+        "item": "The wishlist item",
+        "wishlistPrice": "What the item costs",
+        "wishlistPaid": "How much has been paid towards it so far",
+        "isCompleted": "True if the item is now fully paid"
+      }
+    },
+    "buymeacoffee.refunded": {
+      "description": "Runs when a donation, shop order, commission or wishlist payment is refunded. The money is not taken off your totals. Needs Buy Me a Coffee set up on the Webhooks page.",
+      "fields": {
+        "includeTests": "Tick to also run for test events (made with a \"send test\" button). Untick to run only for real ones."
+      },
+      "variables": {
+        "user": "The supporter's name (\"Someone\" if they gave none)",
+        "amount": "How much it was, as a number",
+        "currency": "The currency code, like USD",
+        "formattedAmount": "The amount written nicely, like \"$5.00\"",
+        "message": "Their note (empty if they hid it)",
+        "isPublic": "False if they hid their note",
+        "privateMessage": "The hidden note, only there if they hid it. Do not show it on stream",
+        "supporterId": "The supporter's number on Buy Me a Coffee",
+        "id": "The number of this payment or subscription on Buy Me a Coffee",
+        "eventType": "Buy Me a Coffee's own name for this event, like donation.created",
+        "isTest": "True when this is a test event, not a real one",
+        "isReplay": "True if it reached Cuebot more than 10 minutes late",
+        "delaySeconds": "How many seconds after it happened it reached Cuebot",
+        "transactionId": "The payment's number",
+        "refundOf": "What was refunded: Donation, Shop order, Commission or Wishlist"
+      }
+    },
+    "buymeacoffee.membershipStarted": {
+      "description": "Runs when someone starts a membership. Buy Me a Coffee does not tell Cuebot about later monthly payments. Needs Buy Me a Coffee set up on the Webhooks page.",
+      "fields": {
+        "tier": "Only run for these membership levels. Type the level's name; several with commas, like \"Gold, Silver\". Leave empty for every level.",
+        "minAmount": "The smallest amount that runs this. Example: 5 ignores anything under 5. Leave 0 to run for any amount. Amounts are not converted between currencies.",
+        "maxAmount": "The biggest amount that runs this. Leave 0 for no upper limit.",
+        "currency": "Only run for these currencies. Type the short codes with commas, like \"USD, EUR\". Leave empty for every currency.",
+        "includeTests": "Tick to also run for test events (made with a \"send test\" button). Untick to run only for real ones.",
+        "skipLate": "Tick to not run for payments that reach Cuebot more than 10 minutes late, so old thank-yous do not pop up. They still count in totals."
+      },
+      "variables": {
+        "user": "The supporter's name (\"Someone\" if they gave none)",
+        "amount": "How much it was, as a number",
+        "currency": "The currency code, like USD",
+        "formattedAmount": "The amount written nicely, like \"$5.00\"",
+        "message": "Their note (empty if they hid it)",
+        "isPublic": "False if they hid their note",
+        "privateMessage": "The hidden note, only there if they hid it. Do not show it on stream",
+        "supporterId": "The supporter's number on Buy Me a Coffee",
+        "id": "The number of this payment or subscription on Buy Me a Coffee",
+        "eventType": "Buy Me a Coffee's own name for this event, like donation.created",
+        "isTest": "True when this is a test event, not a real one",
+        "isReplay": "True if it reached Cuebot more than 10 minutes late",
+        "delaySeconds": "How many seconds after it happened it reached Cuebot",
+        "tier": "The membership level's name",
+        "interval": "\"month\" or \"year\"",
+        "status": "What Buy Me a Coffee says about it now, like active",
+        "isPaused": "True if it is paused",
+        "endsAtPeriodEnd": "True if it stops at the end of the paid time",
+        "startedAt": "When it started",
+        "periodEnd": "When the paid time ends"
+      }
+    },
+    "buymeacoffee.membershipUpdated": {
+      "description": "Runs when a membership changes, for example to another level. Needs Buy Me a Coffee set up on the Webhooks page.",
+      "fields": {
+        "tier": "Only run for these membership levels. Type the level's name; several with commas, like \"Gold, Silver\". Leave empty for every level.",
+        "includeTests": "Tick to also run for test events (made with a \"send test\" button). Untick to run only for real ones."
+      },
+      "variables": {
+        "user": "The supporter's name (\"Someone\" if they gave none)",
+        "amount": "How much it was, as a number",
+        "currency": "The currency code, like USD",
+        "formattedAmount": "The amount written nicely, like \"$5.00\"",
+        "message": "Their note (empty if they hid it)",
+        "isPublic": "False if they hid their note",
+        "privateMessage": "The hidden note, only there if they hid it. Do not show it on stream",
+        "supporterId": "The supporter's number on Buy Me a Coffee",
+        "id": "The number of this payment or subscription on Buy Me a Coffee",
+        "eventType": "Buy Me a Coffee's own name for this event, like donation.created",
+        "isTest": "True when this is a test event, not a real one",
+        "isReplay": "True if it reached Cuebot more than 10 minutes late",
+        "delaySeconds": "How many seconds after it happened it reached Cuebot",
+        "tier": "The membership level's name",
+        "interval": "\"month\" or \"year\"",
+        "status": "What Buy Me a Coffee says about it now, like active",
+        "isPaused": "True if it is paused",
+        "endsAtPeriodEnd": "True if it stops at the end of the paid time",
+        "startedAt": "When it started",
+        "periodEnd": "When the paid time ends"
+      }
+    },
+    "buymeacoffee.membershipPaused": {
+      "description": "Runs when a membership is paused. Needs Buy Me a Coffee set up on the Webhooks page.",
+      "fields": {
+        "tier": "Only run for these membership levels. Type the level's name; several with commas, like \"Gold, Silver\". Leave empty for every level.",
+        "includeTests": "Tick to also run for test events (made with a \"send test\" button). Untick to run only for real ones."
+      },
+      "variables": {
+        "user": "The supporter's name (\"Someone\" if they gave none)",
+        "amount": "How much it was, as a number",
+        "currency": "The currency code, like USD",
+        "formattedAmount": "The amount written nicely, like \"$5.00\"",
+        "message": "Their note (empty if they hid it)",
+        "isPublic": "False if they hid their note",
+        "privateMessage": "The hidden note, only there if they hid it. Do not show it on stream",
+        "supporterId": "The supporter's number on Buy Me a Coffee",
+        "id": "The number of this payment or subscription on Buy Me a Coffee",
+        "eventType": "Buy Me a Coffee's own name for this event, like donation.created",
+        "isTest": "True when this is a test event, not a real one",
+        "isReplay": "True if it reached Cuebot more than 10 minutes late",
+        "delaySeconds": "How many seconds after it happened it reached Cuebot",
+        "tier": "The membership level's name",
+        "interval": "\"month\" or \"year\"",
+        "status": "What Buy Me a Coffee says about it now, like active",
+        "isPaused": "True if it is paused",
+        "endsAtPeriodEnd": "True if it stops at the end of the paid time",
+        "startedAt": "When it started",
+        "periodEnd": "When the paid time ends"
+      }
+    },
+    "buymeacoffee.membershipCancelled": {
+      "description": "Runs when a membership is cancelled. Needs Buy Me a Coffee set up on the Webhooks page.",
+      "fields": {
+        "tier": "Only run for these membership levels. Type the level's name; several with commas, like \"Gold, Silver\". Leave empty for every level.",
+        "includeTests": "Tick to also run for test events (made with a \"send test\" button). Untick to run only for real ones."
+      },
+      "variables": {
+        "user": "The supporter's name (\"Someone\" if they gave none)",
+        "amount": "How much it was, as a number",
+        "currency": "The currency code, like USD",
+        "formattedAmount": "The amount written nicely, like \"$5.00\"",
+        "message": "Their note (empty if they hid it)",
+        "isPublic": "False if they hid their note",
+        "privateMessage": "The hidden note, only there if they hid it. Do not show it on stream",
+        "supporterId": "The supporter's number on Buy Me a Coffee",
+        "id": "The number of this payment or subscription on Buy Me a Coffee",
+        "eventType": "Buy Me a Coffee's own name for this event, like donation.created",
+        "isTest": "True when this is a test event, not a real one",
+        "isReplay": "True if it reached Cuebot more than 10 minutes late",
+        "delaySeconds": "How many seconds after it happened it reached Cuebot",
+        "tier": "The membership level's name",
+        "interval": "\"month\" or \"year\"",
+        "status": "What Buy Me a Coffee says about it now, like active",
+        "isPaused": "True if it is paused",
+        "endsAtPeriodEnd": "True if it stops at the end of the paid time",
+        "startedAt": "When it started",
+        "periodEnd": "When the paid time ends"
+      }
+    },
+    "buymeacoffee.monthlySupportStarted": {
+      "description": "Runs when someone starts to support you every month or year without a membership. Buy Me a Coffee does not tell Cuebot about later payments. Needs Buy Me a Coffee set up on the Webhooks page.",
+      "fields": {
+        "minAmount": "The smallest amount that runs this. Example: 5 ignores anything under 5. Leave 0 to run for any amount. Amounts are not converted between currencies.",
+        "maxAmount": "The biggest amount that runs this. Leave 0 for no upper limit.",
+        "currency": "Only run for these currencies. Type the short codes with commas, like \"USD, EUR\". Leave empty for every currency.",
+        "includeTests": "Tick to also run for test events (made with a \"send test\" button). Untick to run only for real ones.",
+        "skipLate": "Tick to not run for payments that reach Cuebot more than 10 minutes late, so old thank-yous do not pop up. They still count in totals."
+      },
+      "variables": {
+        "user": "The supporter's name (\"Someone\" if they gave none)",
+        "amount": "How much it was, as a number",
+        "currency": "The currency code, like USD",
+        "formattedAmount": "The amount written nicely, like \"$5.00\"",
+        "message": "Their note (empty if they hid it)",
+        "isPublic": "False if they hid their note",
+        "privateMessage": "The hidden note, only there if they hid it. Do not show it on stream",
+        "supporterId": "The supporter's number on Buy Me a Coffee",
+        "id": "The number of this payment or subscription on Buy Me a Coffee",
+        "eventType": "Buy Me a Coffee's own name for this event, like donation.created",
+        "isTest": "True when this is a test event, not a real one",
+        "isReplay": "True if it reached Cuebot more than 10 minutes late",
+        "delaySeconds": "How many seconds after it happened it reached Cuebot",
+        "interval": "\"month\" or \"year\"",
+        "status": "What Buy Me a Coffee says about it now, like active",
+        "isPaused": "True if it is paused",
+        "endsAtPeriodEnd": "True if it stops at the end of the paid time",
+        "startedAt": "When it started",
+        "periodEnd": "When the paid time ends"
+      }
+    },
+    "buymeacoffee.monthlySupportUpdated": {
+      "description": "Runs when someone's monthly or yearly support changes. Needs Buy Me a Coffee set up on the Webhooks page.",
+      "fields": {
+        "includeTests": "Tick to also run for test events (made with a \"send test\" button). Untick to run only for real ones."
+      },
+      "variables": {
+        "user": "The supporter's name (\"Someone\" if they gave none)",
+        "amount": "How much it was, as a number",
+        "currency": "The currency code, like USD",
+        "formattedAmount": "The amount written nicely, like \"$5.00\"",
+        "message": "Their note (empty if they hid it)",
+        "isPublic": "False if they hid their note",
+        "privateMessage": "The hidden note, only there if they hid it. Do not show it on stream",
+        "supporterId": "The supporter's number on Buy Me a Coffee",
+        "id": "The number of this payment or subscription on Buy Me a Coffee",
+        "eventType": "Buy Me a Coffee's own name for this event, like donation.created",
+        "isTest": "True when this is a test event, not a real one",
+        "isReplay": "True if it reached Cuebot more than 10 minutes late",
+        "delaySeconds": "How many seconds after it happened it reached Cuebot",
+        "interval": "\"month\" or \"year\"",
+        "status": "What Buy Me a Coffee says about it now, like active",
+        "isPaused": "True if it is paused",
+        "endsAtPeriodEnd": "True if it stops at the end of the paid time",
+        "startedAt": "When it started",
+        "periodEnd": "When the paid time ends"
+      }
+    },
+    "buymeacoffee.monthlySupportCancelled": {
+      "description": "Runs when someone stops their monthly or yearly support. Needs Buy Me a Coffee set up on the Webhooks page.",
+      "fields": {
+        "includeTests": "Tick to also run for test events (made with a \"send test\" button). Untick to run only for real ones."
+      },
+      "variables": {
+        "user": "The supporter's name (\"Someone\" if they gave none)",
+        "amount": "How much it was, as a number",
+        "currency": "The currency code, like USD",
+        "formattedAmount": "The amount written nicely, like \"$5.00\"",
+        "message": "Their note (empty if they hid it)",
+        "isPublic": "False if they hid their note",
+        "privateMessage": "The hidden note, only there if they hid it. Do not show it on stream",
+        "supporterId": "The supporter's number on Buy Me a Coffee",
+        "id": "The number of this payment or subscription on Buy Me a Coffee",
+        "eventType": "Buy Me a Coffee's own name for this event, like donation.created",
+        "isTest": "True when this is a test event, not a real one",
+        "isReplay": "True if it reached Cuebot more than 10 minutes late",
+        "delaySeconds": "How many seconds after it happened it reached Cuebot",
+        "interval": "\"month\" or \"year\"",
+        "status": "What Buy Me a Coffee says about it now, like active",
+        "isPaused": "True if it is paused",
+        "endsAtPeriodEnd": "True if it stops at the end of the paid time",
+        "startedAt": "When it started",
+        "periodEnd": "When the paid time ends"
+      }
+    },
     "patreon.followCreated": {
       "description": "Runs when someone joins your Patreon as a free member, or gets a gifted membership or a free trial (Patreon replaced following with free membership). Patreon may send this twice for the same person; Cuebot runs it once. Needs your Patreon webhook set up on the Webhooks page.",
       "fields": {
@@ -1439,7 +1813,7 @@
       }
     },
     "fourthwall.giftPurchase": {
-      "description": "Runs when someone buys gifts on Fourthwall for viewers to win. Shows as a merch alert (with gift set) in overlays. Needs your Fourthwall webhook set up on the Webhooks page.",
+      "description": "Runs when someone buys gifts on Fourthwall for viewers to win. Shows as a merch alert (with gift set) in overlays. It runs again when a gift's draw is redone, with amount 0. Needs your Fourthwall webhook set up on the Webhooks page.",
       "fields": {
         "minAmount": "The smallest amount that runs this. Example: 5 ignores anything under 5. Leave 0 to run for any amount. Amounts are not converted between currencies.",
         "maxAmount": "The biggest amount that runs this. Leave 0 for no upper limit.",
@@ -1458,12 +1832,13 @@
         "fw.quantity": "How many gifts were bought",
         "fw.offer.name": "The name of the gift item",
         "fw.offer.imageUrl": "A picture of the gift item (web link)",
-        "fw.giftUrls": "Where winners claim each gift (links separated by spaces; needs the shop address on the Webhooks page or the Fourthwall API)",
-        "fw.giftUrl": "The first claim link",
-        "fw.gifts[0].id": "The first gift's id (use 1, 2... for the next ones)",
+        "fw.giftUrls": "Private: each gift's own page (links separated by spaces). Whoever opens one can take the gift, so never post them. Needs the shop address on the Webhooks page or the Fourthwall API",
+        "fw.giftUrl": "Private: the first gift's own page. Never post it",
+        "fw.gifts[0].id": "Private: the first gift's id (use 1, 2... for the next ones). It is part of the gift's own page, so never post it",
         "fw.profit": "What you earn from the gifts",
         "fw.donation": "Always 0: gifts have no donation (kept for Streamer.bot)",
         "fw.discount": "Always 0: gifts have no discount (kept for Streamer.bot)",
+        "fw.isRepeatGift": "True when Fourthwall sent a gift purchase again because its draw was redone. Nobody paid again, so amount is 0",
         "isTest": "True when this is a test event, not a real one",
         "isReplay": "True when Cuebot found this event later in Fourthwall's event list (catch-up) instead of receiving it",
         "delaySeconds": "For a caught-up event: about how many seconds late it is"
@@ -1480,16 +1855,16 @@
         "fw.offer.name": "The name of the gift item",
         "fw.drawId": "Fourthwall's id for the draw",
         "fw.durationSeconds": "How long the draw lasts, in seconds",
-        "fw.cuebotRunsDraw": "True when Cuebot collects entries for this draw from Twitch chat",
+        "fw.cuebotRunsDraw": "True when Cuebot collects entries for this draw from Twitch chat. False when the draw reached Cuebot too late to enter",
         "fw.entryCommand": "What viewers type to enter, like !enter",
-        "fw.giftUrls": "Where winners will claim the gifts (needs the shop address or the API)",
+        "fw.giftUrls": "Private: each gift's own page. Whoever opens one can take the gift, so never post them (needs the shop address or the API)",
         "isTest": "True when this is a test event, not a real one",
         "isReplay": "True when Cuebot found this event later in Fourthwall's event list (catch-up) instead of receiving it",
         "delaySeconds": "For a caught-up event: about how many seconds late it is"
       }
     },
     "fourthwall.giftDrawEnded": {
-      "description": "Runs when a Fourthwall gift draw ends and the winners are known. Post the winners and their claim links in chat. Needs your Fourthwall webhook set up on the Webhooks page.",
+      "description": "Runs when a Fourthwall gift draw ends and the winners are known. Post the winners in chat with fw.gifts[0].redeemUri, the page where they sign in and claim. Never post fw.giftUrls: those links are private. Needs your Fourthwall webhook set up on the Webhooks page.",
       "fields": {
         "includeTests": "Tick to also run for test events (made with a \"send test\" button). Untick to run only for real ones.",
         "skipReplays": "Tick to skip events Cuebot found later in Fourthwall's event list because no delivery brought them (catch-up, needs the Fourthwall API). They still count in totals."
@@ -1502,9 +1877,9 @@
         "fw.winners": "The winners' names joined with commas (\"Anonymous\" for a blank name)",
         "fw.winnerCount": "How many winners there are",
         "fw.gifts[0].winner": "The first winner (use 1, 2... for the next ones)",
-        "fw.gifts[0].redeemUri": "The first winner's claim link from Fourthwall",
+        "fw.gifts[0].redeemUri": "The shop page where a winner signs in with Twitch and claims the gift. Safe to post in chat (it is the same for every winner)",
         "fw.gifts[0].selectedAt": "When the first winner was picked",
-        "fw.giftUrls": "Claim links for every gift, separated by spaces (needs the shop address or the API)",
+        "fw.giftUrls": "Private: each gift's own page, separated by spaces. Whoever opens one can take the gift, so never post them (needs the shop address or the API)",
         "isTest": "True when this is a test event, not a real one",
         "isReplay": "True when Cuebot found this event later in Fourthwall's event list (catch-up) instead of receiving it",
         "delaySeconds": "For a caught-up event: about how many seconds late it is"
@@ -1987,7 +2362,7 @@
       }
     },
     "shopify.lowStock": {
-      "description": "Runs once when an item's stock falls to the low stock number on the Webhooks page (5 by default) or below, for \"only 3 left!\". Needs the Inventory level update webhook.",
+      "description": "Runs once when an item's stock falls to the low stock number on the Webhooks page (5 by default) or below, for \"only 3 left!\". Needs the Inventory level update webhook. With more than one location, connect the Shopify API too, so Cuebot knows the stock everywhere.",
       "fields": {
         "product": "Only run for products whose name contains one of these words. Product names need the Shopify API connected.",
         "sku": "Only run for these SKUs or inventory item ids (with commas). Leave empty for any.",
@@ -2008,7 +2383,7 @@
       }
     },
     "shopify.soldOut": {
-      "description": "Runs once when an item sells out (no stock left at any location Cuebot knows). Needs the Inventory level update webhook.",
+      "description": "Runs once when an item sells out at every location. Needs the Inventory level update webhook. Shopify's message names only the location that changed, so without the Shopify API this waits until Cuebot has seen the item's stock everywhere.",
       "fields": {
         "product": "Only run for products whose name contains one of these words. Product names need the Shopify API connected.",
         "sku": "Only run for these SKUs or inventory item ids (with commas). Leave empty for any.",
@@ -2129,6 +2504,7 @@
         "user": "Who did it",
         "alertType": "The kind of alert",
         "alertMessage": "The alert text",
+        "isSubscriptionAlert": "True when the alert announces a new StreamLoots subscription",
         "message": "Their message",
         "isTest": "True when this is a test event, not a real one"
       }
@@ -2226,7 +2602,7 @@
       }
     },
     "crowdcontrol.effectRetry": {
-      "description": "Runs when the game asked Crowd Control to try a viewer's effect again.",
+      "description": "Runs when you (the streamer) asked Crowd Control to try a viewer's effect again.",
       "fields": {
         "effectName": "Only run for these effects. Type effect names (or ids) separated by commas, like \"Spawn Creeper\". Leave empty for any effect.",
         "gameName": "Only run for these games. Type game names (or ids) separated by commas. Leave empty for any game.",
@@ -2389,7 +2765,7 @@
     "streamlabs.sendTestAlert": {
       "description": "Asks Streamlabs to play one of its own test alerts in your alert box. Unlike \"Send test event\" on the Donations page, this shows on stream. Needs your own Streamlabs app connected (Donations → Streamlabs → Connect with Streamlabs).",
       "fields": {
-        "type": "Which test alert.",
+        "type": "Which test alert. Bits, host and raid exist only for Twitch; membership and Super Chat only for YouTube. Follow on YouTube shows the new subscriber alert.",
         "platform": "Twitch or YouTube style."
       },
       "variables": {}
@@ -2423,7 +2799,7 @@
       "description": "Controls Streamlabs media share: play, pause, skip, volume, and turning requests, autoplay, auto-show or moderation on or off. Needs your own Streamlabs app connected (Donations → Streamlabs → Connect with Streamlabs).",
       "fields": {
         "command": "What to do.",
-        "volume": "For the volume actions only: a level from 0 to 100. Leave empty to change by Streamlabs' own step."
+        "volume": "For the volume actions only: how much louder or quieter, 1 to 100. Leave empty for Streamlabs' own step of 1."
       },
       "variables": {}
     },
@@ -2431,7 +2807,7 @@
       "description": "Gets your latest Streamlabs donations, newest first. Handy for a \"last donation\" command or credits. Needs your own Streamlabs app connected (Donations → Streamlabs → Connect with Streamlabs).",
       "fields": {
         "count": "How many (1 to 100).",
-        "currency": "Only this currency, like USD. Leave empty for all."
+        "currency": "Amounts are converted to this currency, like USD. Leave empty to get each in its own currency."
       },
       "variables": {
         "slDonationCount": "How many came back",
@@ -2448,7 +2824,7 @@
       "description": "Adds up your last 100 Streamlabs donations per donor and lists the biggest givers. Needs your own Streamlabs app connected (Donations → Streamlabs → Connect with Streamlabs).",
       "fields": {
         "count": "How many donors.",
-        "currency": "Only donations in this currency are added up (amounts are not converted)."
+        "currency": "Amounts are converted to this currency and added up. Leave empty for a total per currency."
       },
       "variables": {
         "slTopDonorCount": "How many donors came back",
@@ -2756,7 +3132,7 @@
         "item": "The item's name as in your store, like \"Hydrate!\".",
         "state": "Keep leaves it as it is; On, Off or Toggle switches it.",
         "cost": "The new price in points. Leave empty to keep it.",
-        "stock": "How many are left. Leave empty to keep it."
+        "stock": "How many are left. Leave empty to keep it. A number also puts a limit on an item that had none."
       },
       "variables": {
         "seItemEnabled": "True when it can be bought now",
@@ -2767,14 +3143,14 @@
     "streamelements.completeRedemption": {
       "description": "Marks a StreamElements store redemption as done.",
       "fields": {
-        "redemptionId": "The redemption's id. %redemptionId% is the one that started this action."
+        "redemptionId": "The redemption's id. %redemptionId% is the one that started this action. If that is empty, use %seRedemption0Id% from Get pending store redemptions."
       },
       "variables": {}
     },
     "streamelements.refundRedemption": {
       "description": "Cancels a StreamElements store redemption and gives the viewer their points back.",
       "fields": {
-        "redemptionId": "The redemption's id. %redemptionId% is the one that started this action."
+        "redemptionId": "The redemption's id. %redemptionId% is the one that started this action. If that is empty, use %seRedemption0Id% from Get pending store redemptions."
       },
       "variables": {}
     },
@@ -2809,14 +3185,14 @@
       "fields": {
         "action": "start opens betting, close stops it, winner pays out, refund gives every bet back.",
         "winner": "For winner: the winning answer's name or number, like \"Yes\" or 1.",
-        "contestId": "Leave empty for the current contest."
+        "contestId": "Leave empty for the active contest. For winner and refund, a contest that is already closed also works when it is the only one. Otherwise the step does nothing and says so. To start a contest you just made, leave it empty after Create contest in the same action, or use %seContestId%."
       },
       "variables": {
         "seContestId": "The contest's id"
       }
     },
     "streamelements.getContest": {
-      "description": "Looks up the current StreamElements contest.",
+      "description": "Looks up the active StreamElements contest, or the first one StreamElements lists when none is active.",
       "fields": {},
       "variables": {
         "seContestFound": "True when there is one",
@@ -2831,14 +3207,14 @@
       "description": "Starts, closes, draws a winner for, completes, reopens or refunds a StreamElements giveaway.",
       "fields": {
         "action": "What to do with the giveaway.",
-        "giveawayId": "Leave empty for the current giveaway."
+        "giveawayId": "Leave empty for the active giveaway. After closing it you can also leave this empty, when it is the only closed one. Otherwise the step does nothing and says so."
       },
       "variables": {
         "seGiveawayId": "The giveaway's id"
       }
     },
     "streamelements.getGiveaway": {
-      "description": "Looks up the current StreamElements giveaway.",
+      "description": "Looks up the active StreamElements giveaway, or the first one StreamElements lists when none is active.",
       "fields": {},
       "variables": {
         "seGiveawayFound": "True when there is one",

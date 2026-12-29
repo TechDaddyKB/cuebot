@@ -21,12 +21,13 @@ public static class PreviewRequests
     private static ActionDefinition Copy(ActionDefinition a) => new()
     {
         Id = a.Id, Name = a.Name, Enabled = a.Enabled, Queue = a.Queue, RandomAction = a.RandomAction, ConcurrentSubActions = a.ConcurrentSubActions,
+        ContinueAfterFailure = a.ContinueAfterFailure, SourceText = a.SourceText,
         SubActions = [.. a.SubActions.Select(Copy)],
     };
 
     private static SubActionDefinition Copy(SubActionDefinition s) => new()
     {
-        Id = s.Id, Type = s.Type, Enabled = s.Enabled, Weight = s.Weight, EditedBy = s.EditedBy,
+        Id = s.Id, Type = s.Type, Enabled = s.Enabled, Weight = s.Weight, EditedBy = s.EditedBy, AfterMiss = s.AfterMiss, Names = s.Names,
         Parameters = new Dictionary<string, string>(s.Parameters),
         Branches = s.Branches.ToDictionary(b => b.Key, b => b.Value.Select(Copy).ToList()),
     };

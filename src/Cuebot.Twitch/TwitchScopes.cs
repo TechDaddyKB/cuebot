@@ -55,6 +55,9 @@ public static class TwitchScopes
     /// <summary>Reads the VIP list (Get VIPs, VIP events); Cuebot requests <see cref="ManageVips"/>, which covers it.</summary>
     public const string ChannelReadVips = "channel:read:vips";
 
+    /// <summary>For the AutoMod settings changed event, which the manage scope does not cover.</summary>
+    public const string ReadAutomodSettings = "moderator:read:automod_settings";
+
     public const string ManageAutomodSettings = "moderator:manage:automod_settings";
     public const string ManageSchedule = "channel:manage:schedule";
     public const string ManageBlockedUsers = "user:manage:blocked_users";
@@ -100,7 +103,8 @@ public static class TwitchScopes
         new(ManageSuspiciousUsers, "Moderation", "Add and remove a chatter's suspicious status"),
         new(ManageAutomod, "Moderation", "AutoMod held messages and term list events"),
         new(ManageBlockedTerms, "Moderation", "Add and remove blocked terms"),
-        new(ManageAutomodSettings, "Moderation", "AutoMod settings: read, change and change events"),
+        new(ManageAutomodSettings, "Moderation", "AutoMod settings: read and change"),
+        new(ReadAutomodSettings, "Moderation", "AutoMod settings changed events"),
         new(ManageBlockedUsers, "Moderation", "Block and unblock users"),
         new(ReadModerators, "Moderation", "Shared chat moderation events (with the ban, chat message, chat mode, term, unban request and warning scopes)"),
         new(ReadVips, "Moderation", "Shared chat moderation events (see above)"),

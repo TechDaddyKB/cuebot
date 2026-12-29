@@ -7,7 +7,12 @@ reference for both; the formats are covered by `tests/Cuebot.StreamDeck.Tests` (
 
 - WebSocket at `ws://<host>:<port>/api/v1/streamdeck` on the **REST API listener** (Servers page, default
   `127.0.0.1:7475`). The API must be on; it answers 404 otherwise.
-- `Authorization: Bearer <REST API token>` on the upgrade request, checked like every other API call (401 otherwise).
+- `Authorization: Bearer <token>` on the upgrade request (401 otherwise): the REST API token, or the plugin's own token
+  from pairing.
+- **Pairing** (loopback only, no token): `POST /api/v1/pair` with `{}` answers `{request, number, expiresInSeconds}`. The
+  plugin shows the number, Cuebot's window asks the streamer to compare it and click Allow. `POST /api/v1/pair/answer`
+  with `{request}` answers `{state}`: `waiting`, `denied`, `expired`, or `allowed` with `token`, to be used within 30 seconds. See
+  [SERVERS.md](../../docs/SERVERS.md).
   Origins follow the API rules: the plugin runs in Node and sends none.
 - Text frames, one JSON object each, at most 1 MB. Unknown types and fields are ignored, so either side can add fields.
 - The listener is generic: any module can register an `IApiWebSocketRoute` (`src/Cuebot.Server/Api/ApiWebSocketRoute.cs`)
@@ -156,6 +161,17 @@ Windows and macOS: not built yet; the status says so and the plugin remains the 
 ```
 
 On exit (and when turned off) decks are reset and set to the configured brightness, so another program can take over.
+
+## Tried with the real Stream Deck app
+
+2026-12-28, Stream Deck app 8.0.0.24582 on Windows, no device, keys looked at in the app's window: pairing with
+Connect/Allow, reconnecting without a new Allow (lost after 0.9 s, back 3 s after the app started), all four kinds of
+keys, and every step. The window does not show Show Ok and Show Alert. Triggers connected, disconnected and devices
+changed ran. Not tried: pressing a key, dials, touch, a Mac.
+
+- A picture the app cannot read gives no error and the key stays as it was, so Cuebot checks files first.
+- Titles set by the plugin are gone after the app restarts; the state stays.
+- Opening a plugin file with the installed version number does nothing, without a message.
 
 ## Versioning
 

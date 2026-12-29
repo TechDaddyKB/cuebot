@@ -15,13 +15,13 @@ internal static class ImportReview
         { "core.runAction", "core.setActionState", "core.setActionGroupState" };
 
     /// <summary>Action → why it needs a review; actions without a reason are left out. Switched-off steps count too.</summary>
-    public static Dictionary<ActionDefinition, string> Reasons(IReadOnlyList<ActionDefinition> actions)
+    public static Dictionary<ActionDefinition, string> Reasons(IReadOnlyList<ActionDefinition> actions, PayloadKind source = PayloadKind.Cuebot)
     {
         var reasons = new Dictionary<ActionDefinition, string>(ReferenceEqualityComparer.Instance);
         // What one action reads, another can send: variables are shared.
         var sends = actions.Any(a => TransferReferences.Walk(a.SubActions).Any(s => Sends(s.Type)));
         foreach (var action in actions)
-            if (OwnReason(action, sends) is { } reason) reasons[action] = reason;
+            if (OwnReason(action, sends, source) is { } reason) reasons[action] = reason;
         if (reasons.Count == 0) return reasons;
 
         for (var changed = true; changed;)
@@ -49,7 +49,8 @@ internal static class ImportReview
     /// <summary>Steps that read what is private: files, the clipboard, the stream key.</summary>
     private static readonly HashSet<string> Reads = new(StringComparer.OrdinalIgnoreCase)
     {
-        "core.readFile", "core.readLines", "core.readRandomLine", "core.readSpecificLine", "desktop.getClipboard", "obs.getStreamService",
+        "core.readFile", "core.readLines", "core.readRandomLine", "core.readSpecificLine", "core.editFileLines", "discord.sendFile", "desktop.getClipboard",
+        "obs.getStreamService",
     };
 
     /// <summary>
@@ -72,22 +73,30 @@ internal static class ImportReview
         return parts.Length == 2 && !Local.Contains(parts[0]) && !parts[1].StartsWith("get", StringComparison.OrdinalIgnoreCase);
     }
 
-    private static string? OwnReason(ActionDefinition action, bool importSends)
+    internal static bool ChangesModeration(string type) =>
+        type.StartsWith("automod.", StringComparison.OrdinalIgnoreCase) && StepApproval.KindOf(type) is not null;
+
+    private static string? OwnReason(ActionDefinition action, bool importSends, PayloadKind source)
     {
         foreach (var step in TransferReferences.Walk(action.SubActions))
         {
+            if (ChangesModeration(step.Type)) return "Changes automatic chat moderation or strikes.";
             if (step.Type.StartsWith("code.", StringComparison.OrdinalIgnoreCase)) return "Runs script code on your computer.";
             if (step.Type.Equals("core.runProgram", StringComparison.OrdinalIgnoreCase)) return "Runs a program on your computer.";
             if (step.Type.StartsWith("input.", StringComparison.OrdinalIgnoreCase)) return "Presses keys or moves the mouse.";
-            if (step.Type.Equals("core.writeFile", StringComparison.OrdinalIgnoreCase)
+            if (step.Type.Equals("core.editFileLines", StringComparison.OrdinalIgnoreCase)
+                || step.Type.Equals("core.writeFile", StringComparison.OrdinalIgnoreCase)
                 || step.Type.Equals("core.deleteFile", StringComparison.OrdinalIgnoreCase)) return "Changes files on your computer.";
             if (step.Type.StartsWith("remote.", StringComparison.OrdinalIgnoreCase)) return "Controls another Cuebot.";
             if (step.Type.Equals("core.httpRequest", StringComparison.OrdinalIgnoreCase)) return "Sends requests to the internet or to devices on your network.";
-            if (step.Type.Equals("fourthwall.sendThankYou", StringComparison.OrdinalIgnoreCase)) return "Sends a file from your computer.";
+            if (step.Type.Equals("discord.sendFile", StringComparison.OrdinalIgnoreCase)
+                || step.Type.Equals("fourthwall.sendThankYou", StringComparison.OrdinalIgnoreCase)) return "Sends a file from your computer.";
             if (RawRequests.Contains(step.Type)) return "Sends raw requests to another app, which can do anything that app can.";
             if (importSends && Reads.Contains(step.Type)) return "Reads files, the clipboard or your stream key, and the import can send them away.";
         }
-        return null;
+        // Every step of Streamer.bot goes on like this, and Cuebot's importer marked them; in a Cuebot file somebody else may have.
+        return source != PayloadKind.StreamerBot && TransferReferences.Walk(action.SubActions).Any(s => s.AfterMiss is not null)
+            ? "Can carry on when a program, file or viewer is missing." : null;
     }
 
     /// <summary>A target only known at run time (a variable, a group) could be any action of the import.</summary>

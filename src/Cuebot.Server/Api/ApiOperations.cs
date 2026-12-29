@@ -78,10 +78,17 @@ public sealed partial class ApiOperations(ServerServices services, Func<IReadOnl
         var action = FromNode<ActionDefinition>(body, "action");
         if (action.Id == Guid.Empty) action.Id = Guid.NewGuid();
         if (Profile.Snapshot.FindAction(action.Id) is not null) throw ApiException.Conflict($"An action with id {action.Id} already exists");
-        var result = ValidateOrThrow(action);
+        var result = ValidateOrThrow(action, body);
+        action.Review = ActionReview.Unapproved(action.Review);
         await Profile.EditAsync(p => p.Actions.Add(action)).ConfigureAwait(false);
         services.Log.Info(LogSource, $"Action '{action.Name}' created");
         return Saved("action", Profile.Snapshot.FindAction(action.Id) ?? action, result.Warnings);
+    }
+
+    /// <summary>Only the streamer approves an imported action, in Cuebot. Say so before anything is started or answered.</summary>
+    private void ThrowIfBlocked(ActionDefinition action)
+    {
+        if (services.Engine.WhyBlocked(action) is { } block) throw ApiException.Conflict(block.Message);
     }
 
     /// <summary>Replaces an action (<paramref name="merge"/> false) or changes only the given top-level fields.</summary>
@@ -92,11 +99,12 @@ public sealed partial class ApiOperations(ServerServices services, Func<IReadOnl
         var obj = merge ? Merge(ToObject(existing), patch) : (JsonObject)patch.DeepClone();
         obj["id"] = existing.Id.ToString();
         var action = FromNode<ActionDefinition>(obj, "action");
-        var result = ValidateOrThrow(action);
+        var result = ValidateOrThrow(action, patch);
         var found = await Profile.EditAsync(p =>
         {
             var index = p.Actions.FindIndex(a => a.Id == existing.Id);
             if (index < 0) return false;
+            action.Review = p.Actions[index].Review;   // nothing sent here approves or unlocks an action
             p.Actions[index] = action;
             return true;
         }).ConfigureAwait(false);
@@ -134,6 +142,7 @@ public sealed partial class ApiOperations(ServerServices services, Func<IReadOnl
     {
         var action = FindAction(idOrName);
         if (!action.Enabled) throw ApiException.Conflict($"Action '{action.Name}' is disabled; enable it first");
+        ThrowIfBlocked(action);
         if (args is not null and not JsonObject) throw ApiException.BadRequest("args must be a JSON object");
         var runArgs = StreamerBotRequests.ToArgs(args is null ? default : JsonSerializer.SerializeToElement(args));
         services.Log.Info(LogSource, $"{source} runs action '{action.Name}'");
@@ -165,10 +174,12 @@ public sealed partial class ApiOperations(ServerServices services, Func<IReadOnl
         }
     }
 
-    private ActionValidator.Result ValidateOrThrow(ActionDefinition action)
+    /// <param name="sent">What the caller wrote, to name what nothing reads.</param>
+    private ActionValidator.Result ValidateOrThrow(ActionDefinition action, JsonNode? sent)
     {
         var result = ActionValidator.Validate(action, Registry);
         if (!result.Ok) throw ApiException.BadRequest("The action is not valid", result.Errors);
+        ActionValidator.WarnUnread(sent, result.Warnings);
         return result;
     }
 
@@ -272,8 +283,9 @@ public sealed partial class ApiOperations(ServerServices services, Func<IReadOnl
         action.Triggers.RemoveAll(t => string.Equals(t.Type, "command.triggered", StringComparison.OrdinalIgnoreCase));
         action.Triggers.Insert(0, new TriggerDefinition { Type = "command.triggered", Settings = { ["command"] = command.Name } });
         if (Profile.Snapshot.FindAction(action.Id) is not null) throw ApiException.Conflict($"An action with id {action.Id} already exists");
-        var result = ValidateOrThrow(action);
+        var result = ValidateOrThrow(action, actionBody);
 
+        action.Review = ActionReview.Unapproved(action.Review);
         Commands.Save(command);
         await Profile.EditAsync(p => p.Actions.Add(action)).ConfigureAwait(false);
         services.Log.Info(LogSource, $"Command '{command.Name}' and its action '{action.Name}' created");
@@ -750,7 +762,7 @@ public sealed partial class ApiOperations(ServerServices services, Func<IReadOnl
         var store = services.Store ?? throw ApiException.Unavailable("The store is not available");
         var done = command switch
         {
-            "approve" => store.Approve(id),
+            "approve" => store.HeldBack(id) is { } block ? throw ApiException.Conflict(block.Message) : store.Approve(id),
             "reject" => store.Reject(id),
             _ => throw ApiException.NotFound($"Unknown command '{command}' (approve or reject)"),
         };
@@ -922,7 +934,7 @@ public sealed partial class ApiOperations(ServerServices services, Func<IReadOnl
             var kindText = choice["kind"]?.GetValue<string>() ?? "";
             if (!Enum.TryParse<TransferKind>(kindText, ignoreCase: true, out var kind))
             {
-                problems.Add(Problem($"items[{i}].kind", $"Unknown kind '{kindText}' (action, queue, command, timer, global)"));
+                problems.Add(Problem($"items[{i}].kind", $"Unknown kind '{kindText}' (action, queue, command, timer, timerGroup, global)"));
                 continue;
             }
             var name = choice["name"]?.GetValue<string>();

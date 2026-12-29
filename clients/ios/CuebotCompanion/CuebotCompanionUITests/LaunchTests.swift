@@ -60,7 +60,7 @@ final class LaunchTests: XCTestCase {
     }
 
     @MainActor
-    func testFeedbackNeedsTextAndShowsWhatIsIncluded() {
+    func testFeedbackNeedsTextAndShowsWhatIsIncluded() async throws {
         let app = launchUnpaired(tab: "settings")
         XCTAssertTrue(app.buttons["pair-button"].waitForExistence(timeout: wait))
         let row = app.buttons["settings-feedback"]
@@ -74,17 +74,55 @@ final class LaunchTests: XCTestCase {
         XCTAssertTrue(send.waitForExistence(timeout: wait))
         XCTAssertFalse(send.isEnabled)
         XCTAssertEqual(send.label, "Send publicly")
-        for _ in 0..<6 where !app.textFields["feedback-title"].isHittable { app.swipeDown() }
         let summary = app.descendants(matching: .any)["feedback-title"].firstMatch
-        summary.tap()
+        try await focusFeedbackField(summary, in: app)
         summary.typeText("Deck is blank")
+        XCTAssertEqual(summary.value as? String, "Deck is blank")
         let details = app.descendants(matching: .any)["feedback-details"].firstMatch
-        details.tap()
+        try await focusFeedbackField(details, in: app)
         details.typeText("It went blank")
+        XCTAssertEqual(details.value as? String, "It went blank")
         for _ in 0..<6 where !send.isHittable { app.swipeUp() }
         XCTAssertTrue(send.isEnabled)
         app.buttons["Cancel"].tap()
         XCTAssertTrue(app.buttons["settings-feedback"].waitForExistence(timeout: wait))
+    }
+
+    @MainActor
+    private func focusFeedbackField(_ field: XCUIElement, in app: XCUIApplication) async throws {
+        let bar = app.navigationBars["Send feedback"]
+        let keyboard = app.keyboards.firstMatch
+        func visible(_ frame: CGRect) -> Bool {
+            let bottom = keyboard.exists ? keyboard.frame.minY : app.frame.maxY
+            return field.isHittable && !frame.isEmpty
+                && frame.minY >= bar.frame.maxY && frame.maxY <= bottom
+        }
+
+        // XCTest can report a field as hittable while it is still moving behind the sheet's toolbar.
+        var stable = false
+        for _ in 0..<8 {
+            guard field.exists else {
+                app.swipeDown()
+                continue
+            }
+            let frame = field.frame
+            if !visible(frame) {
+                app.swipeDown()
+                continue
+            }
+            try await Task.sleep(for: .milliseconds(300))
+            if field.exists && field.frame == frame && visible(frame) {
+                stable = true
+                break
+            }
+        }
+        XCTAssertTrue(stable, "Feedback field never settled in the visible part of the form")
+        field.tap()
+        let deadline = Date().addingTimeInterval(wait)
+        while !field.hasFocus && !keyboard.exists && Date() < deadline {
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        XCTAssertTrue(field.hasFocus || keyboard.exists, "Feedback field did not receive keyboard focus")
     }
 
     @MainActor

@@ -17,6 +17,19 @@ public static class ChatArgs
             _ => false,
         };
 
+    /// <summary>
+    /// The message as commands read it. Twitch puts "@Name " (the person answered) in front of a reply's text, which would
+    /// keep a command from being first; it is left out here, and only when the event says whom the reply answers.
+    /// </summary>
+    public static string CommandText(this IReadOnlyDictionary<string, object?> args)
+    {
+        var text = args.GetString("message");
+        var platform = args.GetValueOrDefault(ChatHub.PlatformArgsKey) as IReadOnlyDictionary<string, object?> ?? args;
+        if (!platform.GetBool("isReply") || platform.GetString("replyParentUser") is not { Length: > 0 } name) return text;
+        var start = $"@{name} ";
+        return text.StartsWith(start, StringComparison.OrdinalIgnoreCase) ? text[start.Length..] : text;
+    }
+
     /// <summary>The highest role flagged on a chat event (isBroadcaster, isModerator, isVip, isSubscriber).</summary>
     public static ChatPermission RoleOf(IReadOnlyDictionary<string, object?> args) =>
         args.GetBool("isBroadcaster") ? ChatPermission.Broadcaster

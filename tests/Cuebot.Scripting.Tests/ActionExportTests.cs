@@ -62,6 +62,11 @@ public sealed class ActionExportTests : IAsyncLifetime
             If("%message%", "matches regex", "^!(?<cmd>\\w+)", [Record("command %cmd% %match.count%")], []),
             If("missing", "does not exist", "", [Record("no missing")], []),
             If("%user%", "contains", "zzz", [], [Record("no zzz")])),
+        ["condition modes"] = () => Action(
+            Both(Step("core.if", ("left", "5"), ("operator", "between"), ("right", "1..10"), ("combine", "Exactly one"),
+                ("left2", "%user%"), ("operator2", "is one of"), ("right2", "bob|zed")), "one", "not one"),
+            Both(Step("core.if", ("left", "%user%"), ("operator", "contains any"), ("right", "zz|qq"), ("combine", "None"),
+                ("left2", "1"), ("operator2", "equals"), ("right2", "2")), "none", "some")),
         ["switch"] = () => Action(
             Switch("%color%", "equals", "red | crimson\ngreen\n%favourite%",
                 ("red | crimson", [Record("warm %switchCase%")]), ("green", [Record("leafy")]),
@@ -173,6 +178,29 @@ public sealed class ActionExportTests : IAsyncLifetime
         var breaking = Export(SampleActions["break inside a lane in a loop"](), CodeLanguage.CSharp);
         Assert.Contains("Cb.RunSteps(", breaking.Code);
         Assert.Contains(breaking.Warnings, w => w.Contains("cannot leave a C# lane", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData(CodeLanguage.CSharp)]
+    [InlineData(CodeLanguage.Python)]
+    public void Exports_of_an_imported_action_say_that_its_old_codes_stay_behind(CodeLanguage language)
+    {
+        var action = Action(Record("$targetusername"));
+        Assert.DoesNotContain(ActionCodeExporter.Export(action, _bot.Registry, language).Warnings, w => w.Contains("$codes", StringComparison.Ordinal));
+        action.SourceText = true;
+        Assert.Contains(ActionCodeExporter.Export(action, _bot.Registry, language).Warnings, w => w.Contains("old $codes", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData(CodeLanguage.CSharp)]
+    [InlineData(CodeLanguage.Python)]
+    public void Code_says_that_it_does_not_carry_on_after_a_miss(CodeLanguage language)
+    {
+        var step = new SubActionDefinition { Type = "core.log", Parameters = new() { ["message"] = "hi" } };
+        var action = new ActionDefinition { Name = "Marked", SubActions = [step] };
+        Assert.DoesNotContain(ActionCodeExporter.Export(action, _bot.Registry, language).Warnings, w => w.Contains("carry on", StringComparison.Ordinal));
+        step.AfterMiss = AfterMiss.NextStep;
+        Assert.Contains(ActionCodeExporter.Export(action, _bot.Registry, language).Warnings, w => w.Contains("Some steps carry on", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -318,6 +346,13 @@ public sealed class ActionExportTests : IAsyncLifetime
         var step = Step("core.if", ("left", left), ("operator", op), ("right", right));
         step.Branch(IfSubAction.True).AddRange(whenTrue);
         step.Branch(IfSubAction.False).AddRange(whenFalse);
+        return step;
+    }
+
+    private static SubActionDefinition Both(SubActionDefinition step, string yes, string no)
+    {
+        step.Branch(IfSubAction.True).Add(Record(yes));
+        step.Branch(IfSubAction.False).Add(Record(no));
         return step;
     }
 

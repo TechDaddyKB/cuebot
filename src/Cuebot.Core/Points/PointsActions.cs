@@ -20,7 +20,10 @@ public static class PointsFeatures
         services.AddSingleton(sp => new PointsService(sp.GetRequiredService<UserVariables>(),
             sp.GetRequiredService<Storage.JsonFile<PointsSettings>>(), sp.GetRequiredService<EventBus>(), sp.GetRequiredService<AppLog>(),
             sp.GetRequiredService<UserRegistry>(), sp.GetServices<IChatEventAdapter>(), groups: sp.GetService<GroupStore>(),
-            liveSources: () => sp.GetServices<IStreamLiveStatus>(), links: sp.GetService<AccountLinks>()));
+            liveSources: () => sp.GetServices<IStreamLiveStatus>(), links: sp.GetService<AccountLinks>(),
+            status: () => sp.GetService<ViewerStatusCache>(), watch: sp.GetService<Users.WatchTime.WatchTimeService>()));
+        services.AddSingleton<ICommandRanks>(sp => sp.GetRequiredService<PointsService>());
+        services.AddSingleton<Users.IViewerDataStore>(sp => sp.GetRequiredService<PointsService>());
         // Ticked by the timer service (presence payouts); resolving TimerService at start-up creates the service.
         services.AddSingleton<IPeriodicService>(sp => sp.GetRequiredService<PointsService>());
         services.AddSettingsFile<PointsCommandsSettings>("points-commands.json");
@@ -37,12 +40,14 @@ public static class PointsFeatures
         services.AddSingleton<ISubActionHandler, RemovePointsSubAction>();
         services.AddSingleton<ISubActionHandler, SetPointsSubAction>();
         services.AddSingleton<ISubActionHandler, GetPointsSubAction>();
+        services.AddSingleton<ISubActionHandler, GetRankSubAction>();
         services.AddSingleton<ISubActionHandler, SpendPointsSubAction>();
         services.AddSingleton<ISubActionHandler, TransferPointsSubAction>();
         services.AddSingleton<ISubActionHandler, PointsLeaderboardSubAction>();
         services.AddSingleton<ISubActionHandler, ResetAllPointsSubAction>();
         services.AddSingleton<ISubActionHandler, AwardPointsToGroupSubAction>();
         services.AddSingleton<ISubActionHandler, AwardPointsToPresentSubAction>();
+        services.AddSingleton<ISubActionHandler, ChangePointsForManySubAction>();
         services.AddSingleton<ISubActionHandler, GetPointsMultiplierSubAction>();
         services.AddSingleton<ISubActionHandler, SetGroupMultiplierSubAction>();
         services.AddSingleton<ISubActionHandler, SetUserMultiplierSubAction>();
@@ -80,7 +85,23 @@ public sealed class PointsTriggers(Storage.JsonFile<PointsSettings> settings) : 
                 return (wanted.Length == 0 || string.Equals(e.Args.GetString("threshold"), wanted, StringComparison.Ordinal))
                        && (currency.Length == 0 || IsCurrency(e.Args.GetString("currency"), currency));
             }),
+        RankTrigger(PointsEvents.RankUp, "Rank up"),
+        RankTrigger(PointsEvents.RankDown, "Rank down"),
     ];
+
+    private EventTriggerType RankTrigger(string type, string name) =>
+        new(type, ExtrasCategories.Points, name, type,
+            [
+                new ParameterDescriptor("rank", "New rank") { Suggestions = () => All().SelectMany(c => c.Ranks ?? []).Select(r => r.Name).Distinct() },
+                new ParameterDescriptor("currency", "Currency") { Suggestions = () => All().Select(c => c.Name) },
+            ],
+            (e, s, _) =>
+            {
+                var rank = s["rank"].Trim();
+                var currency = s["currency"].Trim();
+                return (rank.Length == 0 || string.Equals(e.Args.GetString("rankName"), rank, StringComparison.OrdinalIgnoreCase))
+                       && (currency.Length == 0 || IsCurrency(e.Args.GetString("currency"), currency));
+            });
 
     private PointsCurrency[] All() => settings.Value.Currencies.Prepend(settings.Value).ToArray();
 
@@ -99,6 +120,19 @@ internal readonly record struct PointsUser(string Platform, string UserId, strin
 
 internal static class PointsParameters
 {
+    public static ParameterDescriptor OnlyIfPresent() =>
+        new("onlyIfPresent", "Only if they are here now", ParameterKind.Boolean) { DefaultValue = "false" };
+
+    /// <summary>True when "Only if they are here now" is on and they are not; the balance is stored unchanged.</summary>
+    public static bool Absent(PointsService points, ActionRunContext context, ParameterValues p, PointsUser user, string? currency)
+    {
+        if (!p.GetBool("onlyIfPresent")) return false;
+        var absent = !points.IsPresent(user.Platform, user.UserId);
+        context.Args["pointsSkipped"] = absent;
+        if (absent) Store(context, points, user, points.Get(user.Platform, user.UserId, currency), currency: currency);
+        return absent;
+    }
+
     private static readonly string[] KnownPlatforms = ["twitch", "youtube", "kick", "rumble"];
 
     public static ParameterDescriptor[] User(string userNameDefault = "") =>
@@ -154,9 +188,9 @@ internal static class PointsParameters
         var user = Find(points, context.Args, p[prefix + "platform"], p[prefix + "userId"], p[prefix + "userName"], fallBackToCaller);
         if (user is { } u) return u;
         var name = ExtrasText.Clean(p[prefix + "userName"]);
-        throw new InvalidOperationException(name.Length > 0
-            ? $"Unknown user '{name}': they need to chat (or have {points.NameOf(currency)}) first"
-            : "No user: set the platform and user name, or run from a trigger that provides platform and userId");
+        if (name.Length > 0)
+            throw new InvalidOperationException($"Unknown user '{name}': they need to chat (or have {points.NameOf(currency)}) first").AsMiss(StepMiss.TargetNotFound);
+        throw new InvalidOperationException("No user: set the platform and user name, or run from a trigger that provides platform and userId");
     }
 
     /// <summary>Parses a whole amount; "all" means <paramref name="all"/> (the current balance).</summary>
@@ -223,12 +257,18 @@ public sealed class AddPointsSubAction(PointsService points) : PointsSubActionBa
         .. PointsParameters.User(), PointsParameters.Amount("10"), PointsParameters.Currency(points),
         new("applyMultipliers", "Apply user/group multipliers", ParameterKind.Boolean) { DefaultValue = "false" },
         PointsParameters.Destination(),
+        PointsParameters.OnlyIfPresent(),
     ];
 
     public override Task<SubActionResult> ExecuteAsync(ActionRunContext context, ParameterValues p, CancellationToken ct)
     {
         var currency = PointsParameters.CurrencyOf(Points, p);
         var user = PointsParameters.Require(Points, context, p, currency: currency);
+        if (PointsParameters.Absent(Points, context, p, user, currency))
+        {
+            context.Args["pointsAdded"] = 0L;
+            return Task.FromResult(SubActionResult.Next);
+        }
         var amount = PointsParameters.ParseAmount(p["amount"]);
         if (p.GetBool("applyMultipliers")) amount = Points.Multiplied(amount, user.Platform, user.UserId, user.UserName, currency);
         var balance = Points.Add(user.Platform, user.UserId, user.UserName, amount, currency: currency);
@@ -244,12 +284,18 @@ public sealed class RemovePointsSubAction(PointsService points) : PointsSubActio
     public override string TypeId => "points.remove";
     public override string DisplayName => "Remove points";
     public override IReadOnlyList<ParameterDescriptor> Parameters { get; } =
-        [.. PointsParameters.User(), PointsParameters.Amount("10", "Whole number or 'all'; the balance never goes below 0"), PointsParameters.Currency(points)];
+        [.. PointsParameters.User(), PointsParameters.Amount("10", "Whole number or 'all'; the balance never goes below 0"), PointsParameters.Currency(points),
+            PointsParameters.OnlyIfPresent()];
 
     public override Task<SubActionResult> ExecuteAsync(ActionRunContext context, ParameterValues p, CancellationToken ct)
     {
         var currency = PointsParameters.CurrencyOf(Points, p);
         var user = PointsParameters.Require(Points, context, p, currency: currency);
+        if (PointsParameters.Absent(Points, context, p, user, currency))
+        {
+            context.Args["pointsRemoved"] = 0L;
+            return Task.FromResult(SubActionResult.Next);
+        }
         var before = Points.Get(user.Platform, user.UserId, currency);
         var amount = PointsParameters.ParseAmount(p["amount"], before);
         var balance = Points.Remove(user.Platform, user.UserId, user.UserName, amount, currency);
@@ -290,6 +336,28 @@ public sealed class GetPointsSubAction(PointsService points) : PointsSubActionBa
         var balance = Points.Get(user.Platform, user.UserId, currency);
         PointsParameters.Store(context, Points, user, balance, currency: currency);
         context.Args["pointsRank"] = Points.Rank(user.Platform, user.UserId, currency);
+        return Task.FromResult(SubActionResult.Next);
+    }
+}
+
+/// <summary>
+/// A viewer's named rank: %rankName%, %rankAmount%, %nextRankName%, %nextRankAmount%, %pointsToNextRank%, their place in
+/// %leaderboardPlace% (0 = not on it) and the balance variables of "Get points".
+/// </summary>
+public sealed class GetRankSubAction(PointsService points) : PointsSubActionBase(points)
+{
+    public override string TypeId => "points.getRank";
+    public override string DisplayName => "Get rank";
+    public override IReadOnlyList<ParameterDescriptor> Parameters { get; } = [.. PointsParameters.User("%input0%"), PointsParameters.Currency(points)];
+
+    public override Task<SubActionResult> ExecuteAsync(ActionRunContext context, ParameterValues p, CancellationToken ct)
+    {
+        var currency = PointsParameters.CurrencyOf(Points, p);
+        var user = PointsParameters.Require(Points, context, p, currency: currency);
+        var standing = Points.GetRank(user.Platform, user.UserId, currency);
+        PointsParameters.Store(context, Points, user, standing.Points, currency: currency);
+        PointsService.StoreRank(context.Args, standing);
+        context.Args["leaderboardPlace"] = Points.Rank(user.Platform, user.UserId, currency);
         return Task.FromResult(SubActionResult.Next);
     }
 }
@@ -354,9 +422,9 @@ public sealed class TransferPointsSubAction(PointsService points) : PointsSubAct
         {
             var toPlatform = ExtrasText.Clean(p["toPlatform"]) is { Length: > 0 } tp ? tp : from.Platform;
             var to = PointsParameters.Find(Points, context.Args, toPlatform, p["toUserId"], p["toUserName"], fallBackToCaller: false)
-                     ?? throw new InvalidOperationException(ExtrasText.Clean(p["toUserName"]) is { Length: > 0 } n
-                         ? $"Unknown user '{n.TrimStart('@')}'"
-                         : "No user to give to");
+                     ?? throw (ExtrasText.Clean(p["toUserName"]) is { Length: > 0 } n
+                         ? new InvalidOperationException($"Unknown user '{n.TrimStart('@')}'").AsMiss(StepMiss.TargetNotFound)
+                         : new InvalidOperationException("No user to give to"));
             var amount = PointsParameters.ParseAmount(p["amount"], Points.Get(from.Platform, from.UserId, currency));
             var (fromBalance, toBalance) = Points.Transfer(from.Platform, from.UserId, from.UserName, to.Platform, to.UserId, to.UserName, amount, currency);
             PointsParameters.Store(context, Points, from, fromBalance, currency: currency);
@@ -370,6 +438,7 @@ public sealed class TransferPointsSubAction(PointsService points) : PointsSubAct
             PointsParameters.Store(context, Points, from, Points.Get(from.Platform, from.UserId, currency), currency: currency);
             context.Args["pointsTransferred"] = 0;
             context.Args["pointsError"] = ex.Message;
+            if (p.CarriesOnAfterMiss && ex.Miss() is not null) throw;
             return Task.FromResult(SubActionResult.TakeBranch(Failed));
         }
     }
@@ -468,6 +537,51 @@ public sealed class AwardPointsToPresentSubAction(PointsService points) : Points
         var currency = PointsParameters.CurrencyOf(Points, p);
         context.Args["pointsAwarded"] = Points.AwardPresent(ExtrasText.Clean(p["platform"]), PointsParameters.ParseAmount(p["amount"]),
             p.GetBool("applyMultipliers", true), currency);
+        return Task.FromResult(SubActionResult.Next);
+    }
+}
+
+/// <summary>Adds, removes or sets points for many viewers at once (%pointsChanged% = how many).</summary>
+public sealed class ChangePointsForManySubAction(PointsService points, GroupStore groups) : PointsSubActionBase(points)
+{
+    public const string Present = "Everyone here now";
+    public const string Everyone = "Everyone Cuebot has seen";
+
+    public override string TypeId => "points.changeMany";
+    public override string DisplayName => "Change points for many viewers";
+    public override IReadOnlyList<ParameterDescriptor> Parameters { get; } =
+    [
+        new("change", "Do", ParameterKind.Choice) { DefaultValue = "Add", Choices = ["Add", "Remove", "Set"] },
+        PointsParameters.Amount("10"),
+        new("who", "For", ParameterKind.Choice) { DefaultValue = Present, Choices = [Present, Everyone] },
+        new("role", "Only", ParameterKind.Choice) { DefaultValue = "Anyone", Choices = ["Anyone", "Subscribers", "VIPs", "Moderators"] },
+        new("group", "Only this group") { Suggestions = () => groups.Names },
+        PointsParameters.Platform(),
+        new("applyMultipliers", "Apply multipliers", ParameterKind.Boolean) { DefaultValue = "false" },
+        PointsParameters.Currency(points),
+    ];
+
+    public override Task<SubActionResult> ExecuteAsync(ActionRunContext context, ParameterValues p, CancellationToken ct)
+    {
+        var currency = PointsParameters.CurrencyOf(Points, p);
+        var change = p["change"] switch
+        {
+            "Add" => PointsBulkChange.Add,
+            "Remove" => PointsBulkChange.Remove,
+            "Set" => PointsBulkChange.Set,
+            var other => throw new ArgumentException($"Unknown change '{other}'"),
+        };
+        if (p["who"] is not (Everyone or Present)) throw new ArgumentException($"Unknown audience '{p["who"]}'");
+        var role = p["role"] switch
+        {
+            "Anyone" => ChatRoles.None,
+            "Subscribers" => ChatRoles.Subscriber,
+            "VIPs" => ChatRoles.Vip,
+            "Moderators" => ChatRoles.Moderator,
+            var other => throw new ArgumentException($"Unknown role '{other}'"),
+        };
+        context.Args["pointsChanged"] = Points.ChangeMany(change, PointsParameters.ParseAmount(p["amount"]), p["who"] != Everyone, role,
+            ExtrasText.Clean(p["group"]), ExtrasText.Clean(p["platform"]), p.GetBool("applyMultipliers"), currency);
         return Task.FromResult(SubActionResult.Next);
     }
 }

@@ -125,7 +125,7 @@
       "description": "Runs when something happens to an item (a prop or picture in your VTube Studio scene), like being added, removed or clicked.",
       "fields": {
         "itemEventType": "Which kind of thing to react to. Pick Any to react to all of them.",
-        "itemFileName": "Only react to these item files (the picture or prop file names, like \"star.png\"). Separate several with commas. Leave empty for any item."
+        "itemFileName": "Only react to these item files (the picture or prop file names, like \"star.png\"). Separate several with commas. Leave empty for any item. A picture of your own that Cuebot put in gets a made-up name from VTube Studio, so its own file name does not work here."
       },
       "variables": {
         "itemEventType": "What happened to the item: Added, Removed, Clicked and so on",
@@ -138,20 +138,20 @@
     "vtubestudio.itemAdded": {
       "description": "Runs when an item (a prop or picture) is added to your VTube Studio scene.",
       "fields": {
-        "itemFileName": "Only react to these item files (the picture or prop file names, like \"star.png\"). Separate several with commas. Leave empty for any item."
+        "itemFileName": "Only react to these item files (the picture or prop file names, like \"star.png\"). Separate several with commas. Leave empty for any item. A picture of your own that Cuebot put in gets a made-up name from VTube Studio, so its own file name does not work here."
       },
       "variables": {
         "itemEventType": "What happened to the item: Added, Removed, Clicked and so on",
         "itemInstanceId": "The id of this copy of the item",
         "itemFileName": "The item's file name",
-        "itemX": "Where the item is, left to right",
-        "itemY": "Where the item is, bottom to top"
+        "itemX": "Where the item is, left to right (0 just after it was added)",
+        "itemY": "Where the item is, bottom to top (0 just after it was added)"
       }
     },
     "vtubestudio.itemRemoved": {
       "description": "Runs when an item (a prop or picture) is removed from your VTube Studio scene.",
       "fields": {
-        "itemFileName": "Only react to these item files (the picture or prop file names, like \"star.png\"). Separate several with commas. Leave empty for any item."
+        "itemFileName": "Only react to these item files (the picture or prop file names, like \"star.png\"). Separate several with commas. Leave empty for any item. A picture of your own that Cuebot put in gets a made-up name from VTube Studio, so its own file name does not work here."
       },
       "variables": {
         "itemEventType": "What happened to the item: Added, Removed, Clicked and so on",
@@ -461,7 +461,7 @@
       "fields": {
         "preset": "The preset name as VTube Studio shows it.",
         "fadeTime": "How long the change takes, from 0 to 2 seconds.",
-        "revertAfter": "Seconds until Cuebot puts it back the way it was. Leave empty to keep the change."
+        "revertAfter": "Seconds until the effects and their settings from before come back. If VTube Studio does not tell Cuebot those settings, only on or off goes back, and the log says so. Leave empty to keep the change."
       },
       "variables": {
         "vtsVfxOn": "True when visual effects are on",
@@ -473,7 +473,7 @@
       "description": "Turns VTube Studio's visual effects on or off, keeping their settings.",
       "fields": {
         "state": "Turn on, turn off, or switch.",
-        "revertAfter": "Seconds until Cuebot puts it back the way it was. Leave empty to keep the change."
+        "revertAfter": "Seconds until Cuebot turns them back on or off, as they were. The effect settings are never touched. Leave empty to keep the change."
       },
       "variables": {
         "vtsVfxOn": "True when visual effects are now on"
@@ -486,7 +486,7 @@
         "fadeTime": "How long the change takes, from 0 to 2 seconds.",
         "othersToDefault": "Tick to turn every other effect off.",
         "restricted": "Tick if you use effects VTube Studio marks as restricted (you must allow them in VTube Studio first).",
-        "revertAfter": "Seconds until Cuebot puts it back the way it was. Leave empty to keep the change."
+        "revertAfter": "Seconds until the effects and their settings from before come back. If VTube Studio does not tell Cuebot those settings, only on or off goes back, and the log says so. Leave empty to keep the change."
       },
       "variables": {
         "vtsVfxOn": "True when visual effects are on",
@@ -499,7 +499,7 @@
       "fields": {
         "chaos": "How wild it gets, from 0 (calm) to 1 (chaos).",
         "fadeTime": "How long the change takes, from 0 to 2 seconds.",
-        "revertAfter": "Seconds until Cuebot puts it back the way it was. Leave empty to keep the change."
+        "revertAfter": "Seconds until the effects and their settings from before come back. If VTube Studio does not tell Cuebot those settings, only on or off goes back, and the log says so. Leave empty to keep the change."
       },
       "variables": {
         "vtsVfxOn": "True when visual effects are on",

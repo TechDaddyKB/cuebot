@@ -69,7 +69,7 @@ longest timeout is 7 days.
 timeout, a ban or an unban costs 200. The tool notes say how much. See
 [YouTube quota](../chat/moderation.md#youtube-quota). Everything except **Delete message** only works while a
 broadcast is live. **Unban** only works for bans Cuebot made (Cuebot keeps YouTube's ban number); other bans are lifted
-in YouTube Studio, and the button opens it.
+in YouTube Studio, and the button opens it. YouTube cannot end a timeout early.
 
 **Rumble.** Rumble has no official way for apps to moderate. Normally **Delete message**, **Timeout** and **Ban** open
 Rumble's own chat page. If you switched on the unofficial Rumble moderation in Cuebot (**Connect › Rumble**, card
@@ -205,6 +205,7 @@ The result shows each platform:
 **Undo incident** lifts every ban and timeout of that decision that is still in force. It is in the dialog, and next to
 the incident in the **Mod log**, where the rows of one decision are grouped. Lifting needs the ban and unban right.
 Deleted messages cannot be restored, and bans done by hand are lifted by hand.
+A YouTube timeout ends by itself.
 
 When an account is newly linked to someone banned elsewhere, a **Banned elsewhere** strip above the chat asks
 "... is linked to a person banned on Twitch. Apply here too?". **Ban here too** needs a reason; **Dismiss** leaves it.

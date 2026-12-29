@@ -42,7 +42,8 @@ public sealed record StarterMissing(string Connection, string Text);
 /// anything, and switched on together only when the streamer says so.
 /// </summary>
 public sealed class CommandStarters(ProfileService profile, CommandStore commands, Registry registry,
-    Func<IEnumerable<IConnectionStatus>>? connections = null, Func<string, string?>? globals = null, Func<Media.MediaRequests?>? media = null)
+    Func<IEnumerable<IConnectionStatus>>? connections = null, Func<string, string?>? globals = null, Func<Media.MediaRequests?>? media = null,
+    Func<Giveaways.Giveaways?>? giveaways = null)
 {
     public const string Group = "Starters";
 
@@ -53,6 +54,7 @@ public sealed class CommandStarters(ProfileService profile, CommandStore command
 
     // Once: they live as long as Cuebot, and a late look at them may come while it closes.
     private readonly Lazy<Media.MediaRequests?> _media = new(() => media?.Invoke());
+    private readonly Lazy<Giveaways.Giveaways?> _giveaways = new(() => giveaways?.Invoke());
     private readonly Lazy<IReadOnlyList<IConnectionStatus>> _connections = new(() => connections?.Invoke().ToArray() ?? []);
 
     /// <summary>The checklist's first command.</summary>
@@ -148,15 +150,15 @@ public sealed class CommandStarters(ProfileService profile, CommandStore command
         },
     ];
 
-    public static IReadOnlyList<CommandStarter> All { get; } = [Hello, .. Templates];
+    public static IReadOnlyList<CommandStarter> All { get; } = [Hello, .. Templates, .. ViewerQueues.QueueStarters.List];
 
     /// <summary>The starter a command or an action was made from.</summary>
     public static CommandStarter? Of(Guid id) => All.FirstOrDefault(s => s.CommandId == id || s.ActionId == id);
 
-    private static SubActionDefinition Step(string type, params (string Key, string Value)[] parameters) =>
+    internal static SubActionDefinition Step(string type, params (string Key, string Value)[] parameters) =>
         new() { Type = type, Parameters = parameters.ToDictionary(p => p.Key, p => p.Value) };
 
-    private static SubActionDefinition Say(string message) =>
+    internal static SubActionDefinition Say(string message) =>
         Step(Send, ("platform", "All"), ("message", message), ("sameAsTrigger", "true"));
 
     private static SubActionDefinition If(string left, string op, string right, List<SubActionDefinition> yes, List<SubActionDefinition> no)
@@ -208,6 +210,9 @@ public sealed class CommandStarters(ProfileService profile, CommandStore command
         var lines = CommandConflicts.Find(command, commands.Snapshot, profile.Snapshot.Actions.Where(a => a.Id != starter.ActionId));
         if (_media.Value?.Settings is { Open: true } requests && command.Commands.Contains(requests.Command, StringComparer.OrdinalIgnoreCase))
             lines = [.. lines, $"{requests.Command} is also answered by Media Requests, which are open. Close them or change their word, or viewers get two replies."];
+        if (_giveaways.Value is { Status: Giveaways.Giveaways.OpenStatus } giveaway && giveaway.Snapshot()?["command"]?.GetValue<string>() is { } join
+            && command.Commands.Contains(join, StringComparer.OrdinalIgnoreCase))
+            lines = [.. lines, $"{join} also enters the giveaway that is open now. Use another word for one of them, or viewers join both."];
         return lines;
     }
 
@@ -321,7 +326,7 @@ public sealed class CommandStarters(ProfileService profile, CommandStore command
                 if (!step.Enabled) continue;
                 if (step.Type == Send && step.Parameters.GetValueOrDefault("message") is { Length: > 0 } text) lines.Add(new(when, Text(text)));
                 foreach (var (branch, children) in step.Branches)
-                    Collect(children, when == Otherwise || branch is BuiltIn.IfSubAction.False or "Not added" ? Otherwise : when);
+                    Collect(children, when == Otherwise || branch is BuiltIn.IfSubAction.False or "Not added" || ViewerQueues.QueueStarters.IsRefusal(branch) ? Otherwise : when);
             }
         }
 

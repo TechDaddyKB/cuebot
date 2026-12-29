@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Net.WebSockets;
 using System.Text.Json;
 using Cuebot.Core;
+using Cuebot.Core.Actions;
 using Cuebot.Core.Events;
 using Cuebot.Core.Logging;
 using Cuebot.Obs.Protocol;
@@ -35,6 +36,7 @@ public sealed partial class ObsConnection : IConnectable, IAsyncDisposable
     private volatile bool _manuallyDisconnected;
     private int _disposed;
     private string? _lastFailure;
+    private string _connectedMessage = "Connected";
     private string[] _scenes = [];
     private string[] _inputs = [];
     private string[] _transitions = [];
@@ -233,7 +235,7 @@ public sealed partial class ObsConnection : IConnectable, IAsyncDisposable
     }
 
     private ObsConnectionException NotConnected() =>
-        new(_isDefault ? "OBS is not connected." : $"OBS connection '{Name}' is not connected.");
+        new ObsConnectionException(_isDefault ? "OBS is not connected." : $"OBS connection '{Name}' is not connected.").AsMiss(StepMiss.NotConnected);
 
     public async ValueTask DisposeAsync()
     {
@@ -313,7 +315,8 @@ public sealed partial class ObsConnection : IConnectable, IAsyncDisposable
             _lastFailure = null;
             _authFailedFor = null;
             _exiting = false;
-            SetStatus(ConnectionState.Connected, $"Connected to {endpoint}");
+            _connectedMessage = $"Connected to {endpoint}";
+            SetStatus(ConnectionState.Connected, _connectedMessage);
             _log.Info(LogSource, $"Connected to {endpoint}");
             await RefreshCachesAsync(client.ServerVersion, ct).ConfigureAwait(false);
             Publish(new BotEvent(ObsEvents.Connected, new Dictionary<string, object?>
@@ -453,13 +456,19 @@ public sealed partial class ObsConnection : IConnectable, IAsyncDisposable
             case "ExitStarted":
                 _exiting = true;
                 break;
+            case "InputAudioMonitorTypeChanged" when LacksMonitorOnly(_studioVersion) && d.GetStringOrNull("monitorType") == MonitorTypeName(ObsMonitorType.MonitorAndOutput):
+                PublishMonitoringInBackground(e);
+                return;
+            case "InputAudioTracksChanged" when LacksMonitorOnly(_studioVersion) && d.TryGetProperty("inputAudioTracks", out var tracks) && ReadTracks(tracks).ContainsValue(true):
+                RefreshInBackground("audio tracks", ct => ForgetReplacedTracksAsync(d.GetStringOrNull("inputName") ?? "", ct));
+                break;
             case "StreamStateChanged":
-                IsStreaming = d.GetBoolOrNull("outputActive") ?? IsStreaming;
+                IsStreaming = IsOutputRunning(d) ?? IsStreaming;
                 ScenesChanged?.Invoke();
                 break;
             case "RecordStateChanged":
-                IsRecording = d.GetBoolOrNull("outputActive") ?? IsRecording;
-                IsRecordingPaused = IsRecording && d.GetStringOrNull("outputState") == "OBS_WEBSOCKET_OUTPUT_PAUSED";
+                IsRecording = IsOutputRunning(d) ?? IsRecording;
+                IsRecordingPaused = IsRecording && d.GetStringOrNull("outputState") == ObsEventMapper.OutputPaused;
                 ScenesChanged?.Invoke();
                 break;
             case "ReplayBufferStateChanged":
@@ -509,6 +518,11 @@ public sealed partial class ObsConnection : IConnectable, IAsyncDisposable
         HandleObsEventExtras(e);
         if (ObsEventMapper.Map(e) is { } botEvent) Publish(botEvent);
     }
+
+    // The events say outputActive false while a recording is paused or a stream reconnects; GetRecordStatus and
+    // GetStreamStatus say true for the same moment.
+    private static bool? IsOutputRunning(JsonElement d) =>
+        d.GetStringOrNull("outputState") is ObsEventMapper.OutputPaused or ObsEventMapper.OutputReconnecting ? true : d.GetBoolOrNull("outputActive");
 
     private void RaiseRenamed(ObsRenameKind kind, string? oldName, string? newName, string? sourceName = null)
     {
@@ -589,13 +603,48 @@ public sealed partial class ObsConnection : IConnectable, IAsyncDisposable
         "GetVirtualCamStatus", .. ExtraSnapshotRequests,
     ];
 
+    /// <summary>
+    /// How long to keep asking an OBS that is not ready, and how long to wait between two tries. OBS accepts Cuebot while
+    /// it still loads its scenes, answers every request with 207 (NotReady) then, and sends no event when it is done.
+    /// </summary>
+    internal TimeSpan NotReadyLimit { get; set; } = TimeSpan.FromSeconds(60);
+    internal TimeSpan NotReadyDelay { get; set; } = TimeSpan.FromMilliseconds(500);
+
+    private async Task<JsonElement> RequestSnapshotAsync(CancellationToken ct)
+    {
+        var requests = SnapshotRequests.Select(r => (object)new { requestType = r }).ToArray();
+        var started = Environment.TickCount64;
+        var waited = false;
+        while (true)
+        {
+            var results = await RequestBatchAsync(requests, ct: ct).ConfigureAwait(false);
+            if (!results.GetArrayItems().Any(IsNotReady))
+            {
+                if (waited) SetStatus(ConnectionState.Connected, _connectedMessage);
+                return results;
+            }
+            if (Environment.TickCount64 - started >= NotReadyLimit.TotalMilliseconds)
+            {
+                const string advice = "When OBS has finished loading, click Disconnect and then Connect.";
+                SetStatus(ConnectionState.Connected, $"{_connectedMessage}, but OBS is still not ready. {advice}");
+                _log.Warn(LogSource, $"OBS was still not ready after {NotReadyLimit.TotalSeconds:0} s, so its scenes and sources are not loaded. {advice}");
+                return results;
+            }
+            if (!waited) SetStatus(ConnectionState.Connected, $"{_connectedMessage}. Waiting for OBS to finish loading...");
+            waited = true;
+            await Task.Delay(NotReadyDelay, ct).ConfigureAwait(false);
+        }
+    }
+
+    private static bool IsNotReady(JsonElement result) =>
+        result.TryGetProperty("requestStatus", out var status) && status.GetIntOrNull("code") == ObsRequestException.NotReady;
+
     private async Task RefreshCachesAsync(string? webSocketVersion, CancellationToken ct)
     {
         JsonElement results;
         try
         {
-            results = await RequestBatchAsync(SnapshotRequests.Select(r => (object)new { requestType = r }).ToArray(), ct: ct)
-                .ConfigureAwait(false);
+            results = await RequestSnapshotAsync(ct).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -611,7 +660,7 @@ public sealed partial class ObsConnection : IConnectable, IAsyncDisposable
             if (result.GetStringOrNull("requestType") is not { } type) continue;
             if (!result.TryGetProperty("requestStatus", out var status) || status.GetBoolOrNull("result") != true)
             {
-                if (type is "GetSceneList" or "GetInputList")
+                if (type is "GetSceneList" or "GetInputList" && !IsNotReady(result))
                     _log.Warn(LogSource, $"Could not load {(type == "GetSceneList" ? "scenes" : "inputs")}: {status.GetStringOrNull("comment") ?? "request failed"}");
                 continue;
             }

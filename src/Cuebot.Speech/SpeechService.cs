@@ -257,15 +257,18 @@ public sealed class SpeechService : IAsyncDisposable
     }
 
     /// <summary>Drops a user's waiting texts and stops theirs if it is playing. Returns how many were affected.</summary>
-    public int StopUser(string? platform, string? userId, string? userName)
+    public int StopUser(string? platform, string? userId, string? userName) => StopUser(platform, userId, userName, ownWordsToo: true);
+
+    private int StopUser(string? platform, string? userId, string? userName, bool ownWordsToo)
     {
+        bool Matches(SpeechRequest r) => (ownWordsToo || !r.Options.OwnWords) && r.IsFrom(platform, userId, userName);
         if (string.IsNullOrWhiteSpace(userId) && string.IsNullOrWhiteSpace(userName)) return 0;
-        var removed = _queue.RemoveAll(r => r.IsFrom(platform, userId, userName));
+        var removed = _queue.RemoveAll(Matches);
         foreach (var request in removed) request.Cancel();
         var count = removed.Count;
         lock (_gate)
         {
-            if (_current is { } current && current.IsFrom(platform, userId, userName))
+            if (_current is { } current && Matches(current))
             {
                 _currentPlayback?.Cancel();
                 count++;
@@ -499,7 +502,8 @@ public sealed class SpeechService : IAsyncDisposable
     {
         var platform = Arg(e, "platform");
         if (platform.Length == 0 && e.Type.StartsWith("twitch.", StringComparison.OrdinalIgnoreCase)) platform = "Twitch";
-        StopUser(platform, Arg(e, "userId", "targetUserId"), Arg(e, "userName", "user", "targetUserName", "targetUser"));
+        StopUser(platform, Arg(e, "userId", "targetUserId"), Arg(e, "userName", "user", "targetUserName", "targetUser"),
+            ownWordsToo: false);
     }
 
     private static string Arg(BotEvent e, params string[] keys) =>
@@ -743,7 +747,7 @@ public sealed class SpeechService : IAsyncDisposable
 
         var voice = explicitVoice is not null
             ? _voices.Resolve(explicitVoice)
-            : await _voices.ResolveAsync(options.Alias, Settings.Aliases.ToArray(), ct, Settings.DefaultAlias).ConfigureAwait(false);
+            : await _voices.ResolveAsync(options.Alias, Settings.Aliases.ToArray(), ct, Settings.DefaultAlias, options.ImportId).ConfigureAwait(false);
         voice = Adjust(voice, options);
         SynthesizedAudio audio;
         try
@@ -772,6 +776,7 @@ public sealed class SpeechService : IAsyncDisposable
     {
         Rate = Math.Clamp(options.Rate ?? voice.Rate, -10, 10),
         Pitch = Math.Clamp(options.Pitch ?? voice.Pitch, -10, 10),
+        Volume = Math.Clamp(options.Volume ?? voice.Volume, 0, 100),
         Style = options.Style.Trim() is { Length: > 0 } style ? style : voice.Style,
     };
 
@@ -800,7 +805,8 @@ public sealed class SpeechService : IAsyncDisposable
 
     private void RememberVoice(SpeakOptions options, ResolvedVoice voice)
     {
-        if (options.UserId.Length == 0 && options.UserName.Length == 0) return;
+        // An action's voice is the streamer's choice, not a voice this viewer was heard with.
+        if (options.Source is "action" or "script" || (options.UserId.Length == 0 && options.UserName.Length == 0)) return;
         if (Users.Find(options.Platform, options.UserId, options.UserName) is null) return;
         var last = $"{voice.AliasName}|{voice.Engine.Id}|{voice.VoiceId}";
         Users.Update(options.Platform, options.UserId, options.UserName, u => u.LastVoice = last);

@@ -85,8 +85,8 @@
     "obsbot.wakeSleep": {
       "description": "Wakes the camera up or puts it to sleep. Handy to switch the camera off when you end your stream.",
       "fields": {
-        "state": "Wake wakes it, Sleep puts it to sleep, Toggle flips the current state.",
-        "device": "Which camera, from 1 to 4, in the order OBSBOT Center lists them. Leave empty to use the camera that is selected in OBSBOT Center."
+        "state": "Wake wakes it, Sleep puts it to sleep, Toggle flips the current state. OBSBOT Center only tells Cuebot if the selected camera is awake, so Toggle with a camera number stops with a message when that camera is not the selected one. Use Wake or Sleep for the others.",
+        "device": "Which camera: 1 is the first one in OBSBOT Center's list, 2 the second and so on. Leave empty to use the camera that is selected in OBSBOT Center."
       },
       "variables": {
         "obsbot.awake": "True when the camera is awake now"
@@ -95,7 +95,7 @@
     "obsbot.resetGimbal": {
       "description": "Turns the camera back to its centre position.",
       "fields": {
-        "device": "Which camera, from 1 to 4, in the order OBSBOT Center lists them. Leave empty to use the camera that is selected in OBSBOT Center."
+        "device": "Which camera: 1 is the first one in OBSBOT Center's list, 2 the second and so on. Leave empty to use the camera that is selected in OBSBOT Center."
       },
       "variables": {}
     },
@@ -104,7 +104,7 @@
       "fields": {
         "zoom": "How far to zoom, from 0 (widest) to 100 (closest).",
         "speed": "How fast to zoom, 0 to 11 (higher is faster, 0 is the normal speed). Leave empty to jump straight there. Only newer cameras support it.",
-        "device": "Which camera, from 1 to 4, in the order OBSBOT Center lists them. Leave empty to use the camera that is selected in OBSBOT Center."
+        "device": "Which camera: 1 is the first one in OBSBOT Center's list, 2 the second and so on. Leave empty to use the camera that is selected in OBSBOT Center."
       },
       "variables": {}
     },
@@ -112,7 +112,7 @@
       "description": "Zooms the camera all the way in or all the way out.",
       "fields": {
         "limit": "Max zooms all the way in. Min zooms all the way out.",
-        "device": "Which camera, from 1 to 4, in the order OBSBOT Center lists them. Leave empty to use the camera that is selected in OBSBOT Center."
+        "device": "Which camera: 1 is the first one in OBSBOT Center's list, 2 the second and so on. Leave empty to use the camera that is selected in OBSBOT Center."
       },
       "variables": {}
     },
@@ -122,7 +122,7 @@
         "direction": "Which way to move. Choose Stop to stop all movement.",
         "speed": "How fast to move, from 1 (slow) to 100 (fast).",
         "duration": "How long to move, in milliseconds (1000 is one second). Leave empty to keep moving until you run a Stop step.",
-        "device": "Which camera, from 1 to 4, in the order OBSBOT Center lists them. Leave empty to use the camera that is selected in OBSBOT Center."
+        "device": "Which camera: 1 is the first one in OBSBOT Center's list, 2 the second and so on. Leave empty to use the camera that is selected in OBSBOT Center."
       },
       "variables": {}
     },
@@ -133,7 +133,7 @@
         "pitch": "How far to tilt up or down, in degrees. 0 is level. About -59 to 59; a Tail 2 connected straight to Cuebot allows -62 to 62.",
         "speed": "How fast to turn, from 0 to 90.",
         "precise": "Tick to send angles with decimals, like 12.5, instead of whole degrees. Works only through OBSBOT Center.",
-        "device": "Which camera, from 1 to 4, in the order OBSBOT Center lists them. Leave empty to use the camera that is selected in OBSBOT Center."
+        "device": "Which camera: 1 is the first one in OBSBOT Center's list, 2 the second and so on. Leave empty to use the camera that is selected in OBSBOT Center."
       },
       "variables": {}
     },
@@ -141,7 +141,7 @@
       "description": "Changes how wide the camera sees (its field of view). A bigger angle shows more of the room.",
       "fields": {
         "view": "The angle: 86° (widest), 78° or 65° (narrowest).",
-        "device": "Which camera, from 1 to 4, in the order OBSBOT Center lists them. Leave empty to use the camera that is selected in OBSBOT Center."
+        "device": "Which camera: 1 is the first one in OBSBOT Center's list, 2 the second and so on. Leave empty to use the camera that is selected in OBSBOT Center."
       },
       "variables": {}
     },
@@ -149,7 +149,7 @@
       "description": "Flips the picture left to right, like a mirror.",
       "fields": {
         "state": "On flips the picture. Off shows it the normal way round.",
-        "device": "Which camera, from 1 to 4, in the order OBSBOT Center lists them. Leave empty to use the camera that is selected in OBSBOT Center."
+        "device": "Which camera: 1 is the first one in OBSBOT Center's list, 2 the second and so on. Leave empty to use the camera that is selected in OBSBOT Center."
       },
       "variables": {}
     },
@@ -158,7 +158,7 @@
       "fields": {
         "target": "PC recording and High-fps recording are made on your computer. Camera recording is made by the camera itself and only works on a Tail camera.",
         "state": "Start begins recording, Stop ends it.",
-        "device": "Which camera, from 1 to 4, in the order OBSBOT Center lists them. Leave empty to use the camera that is selected in OBSBOT Center."
+        "device": "Which camera: 1 is the first one in OBSBOT Center's list, 2 the second and so on. Leave empty to use the camera that is selected in OBSBOT Center."
       },
       "variables": {}
     },
@@ -166,7 +166,7 @@
       "description": "Takes a still photo with the camera.",
       "fields": {
         "target": "PC snapshot is taken on your computer. Camera snapshot is taken by the camera itself and only works on a Tail camera.",
-        "device": "Which camera, from 1 to 4, in the order OBSBOT Center lists them. Leave empty to use the camera that is selected in OBSBOT Center."
+        "device": "Which camera: 1 is the first one in OBSBOT Center's list, 2 the second and so on. Leave empty to use the camera that is selected in OBSBOT Center."
       },
       "variables": {}
     },
@@ -176,15 +176,15 @@
         "setting": "Which picture setting to change.",
         "value": "The new value. Auto settings: 1 is auto, 0 is manual. Manual focus: 0-100. Exposure compensation: -30 to 30. ISO: 100-6400. Color temperature: 2000-10000. Shutter speed: like 100 for 1/100.",
         "value2": "Only for Tail focus mode, White balance shift and Red/blue gain, which need two numbers. Leave empty for the others.",
-        "device": "Which camera, from 1 to 4, in the order OBSBOT Center lists them. Leave empty to use the camera that is selected in OBSBOT Center."
+        "device": "Which camera: 1 is the first one in OBSBOT Center's list, 2 the second and so on. Leave empty to use the camera that is selected in OBSBOT Center."
       },
       "variables": {}
     },
     "obsbot.aiLock": {
       "description": "Locks AI tracking onto the subject now in view, or lets go again. For Tiny cameras.",
       "fields": {
-        "state": "Lock keeps following the current subject. Unlock lets the camera choose again. Toggle flips the current state.",
-        "device": "Which camera, from 1 to 4, in the order OBSBOT Center lists them. Leave empty to use the camera that is selected in OBSBOT Center."
+        "state": "Lock keeps following the current subject. Unlock lets the camera choose again. Toggle flips the current state: Cuebot first asks OBSBOT Center for the state of that camera, and stops with a message when it gets no answer.",
+        "device": "Which camera: 1 is the first one in OBSBOT Center's list, 2 the second and so on. Leave empty to use the camera that is selected in OBSBOT Center."
       },
       "variables": {
         "obsbot.aiLocked": "True when tracking is locked now"
@@ -195,7 +195,7 @@
       "fields": {
         "preset": "Which saved position to go to: 1, 2 or 3.",
         "series": "Your camera model family: Tiny or Tail. Auto works it out from the camera's name or from the OBSBOT card's setting. Pick one yourself if Auto guesses wrong.",
-        "device": "Which camera, from 1 to 4, in the order OBSBOT Center lists them. Leave empty to use the camera that is selected in OBSBOT Center."
+        "device": "Which camera: 1 is the first one in OBSBOT Center's list, 2 the second and so on. Leave empty to use the camera that is selected in OBSBOT Center."
       },
       "variables": {}
     },
@@ -204,7 +204,7 @@
       "fields": {
         "mode": "A mode number. For Tiny 2: 0 off, 1 normal, 2 upper body, 3 close-up, 4 headless, 5 lower body, 6 desk, 7 whiteboard, 8 hand, 9 group. Other models use other numbers.",
         "series": "Your camera model family: Tiny or Tail. Auto works it out from the camera's name or from the OBSBOT card's setting. Pick one yourself if Auto guesses wrong.",
-        "device": "Which camera, from 1 to 4, in the order OBSBOT Center lists them. Leave empty to use the camera that is selected in OBSBOT Center."
+        "device": "Which camera: 1 is the first one in OBSBOT Center's list, 2 the second and so on. Leave empty to use the camera that is selected in OBSBOT Center."
       },
       "variables": {}
     },
@@ -212,7 +212,7 @@
       "description": "Chooses how a Tiny camera follows you: Headroom keeps space above your head, Standard follows you, Motion follows movement.",
       "fields": {
         "mode": "Headroom, Standard or Motion. Tiny 2, Tiny 2 Lite and Tiny SE only have Standard and Motion.",
-        "device": "Which camera, from 1 to 4, in the order OBSBOT Center lists them. Leave empty to use the camera that is selected in OBSBOT Center."
+        "device": "Which camera: 1 is the first one in OBSBOT Center's list, 2 the second and so on. Leave empty to use the camera that is selected in OBSBOT Center."
       },
       "variables": {}
     },
@@ -222,7 +222,7 @@
         "speed": "A number. Tiny 3 and Tail Air: 0 slow, 1 standard, 2 fast. Tail 2: 0 to 5, from very lazy to automatic. For one axis on a Tail 2: 1 to 10.",
         "axis": "Both changes everything at once. Pan is left-right and Tilt is up-down; picking one is only for the Tail 2.",
         "series": "Your camera model family: Tiny or Tail. Auto works it out from the camera's name or from the OBSBOT card's setting. Pick one yourself if Auto guesses wrong.",
-        "device": "Which camera, from 1 to 4, in the order OBSBOT Center lists them. Leave empty to use the camera that is selected in OBSBOT Center."
+        "device": "Which camera: 1 is the first one in OBSBOT Center's list, 2 the second and so on. Leave empty to use the camera that is selected in OBSBOT Center."
       },
       "variables": {}
     },
@@ -231,7 +231,7 @@
       "fields": {
         "axis": "Pan is left and right. Tilt is up and down.",
         "state": "Lock stops it from moving that way. Unlock lets it move again.",
-        "device": "Which camera, from 1 to 4, in the order OBSBOT Center lists them. Leave empty to use the camera that is selected in OBSBOT Center."
+        "device": "Which camera: 1 is the first one in OBSBOT Center's list, 2 the second and so on. Leave empty to use the camera that is selected in OBSBOT Center."
       },
       "variables": {}
     },
@@ -246,7 +246,7 @@
       "description": "Changes the background behind you without a green screen. For OBSBOT Meet cameras.",
       "fields": {
         "mode": "Disable shows your real room. Blur blurs what is behind you. Green screen and Replacement are the camera's other background modes; set their look in OBSBOT Center.",
-        "device": "Which camera, from 1 to 4, in the order OBSBOT Center lists them. Leave empty to use the camera that is selected in OBSBOT Center."
+        "device": "Which camera: 1 is the first one in OBSBOT Center's list, 2 the second and so on. Leave empty to use the camera that is selected in OBSBOT Center."
       },
       "variables": {}
     },
@@ -254,19 +254,19 @@
       "description": "Makes the camera crop and follow people on its own. For OBSBOT Meet cameras.",
       "fields": {
         "mode": "Disable turns it off. Single follows one person. Group fits everyone in the picture.",
-        "device": "Which camera, from 1 to 4, in the order OBSBOT Center lists them. Leave empty to use the camera that is selected in OBSBOT Center."
+        "device": "Which camera: 1 is the first one in OBSBOT Center's list, 2 the second and so on. Leave empty to use the camera that is selected in OBSBOT Center."
       },
       "variables": {}
     },
     "obsbot.standardMode": {
       "description": "Switches an OBSBOT Meet camera to its standard mode.",
       "fields": {
-        "device": "Which camera, from 1 to 4, in the order OBSBOT Center lists them. Leave empty to use the camera that is selected in OBSBOT Center."
+        "device": "Which camera: 1 is the first one in OBSBOT Center's list, 2 the second and so on. Leave empty to use the camera that is selected in OBSBOT Center."
       },
       "variables": {}
     },
     "obsbot.getState": {
-      "description": "Reads the camera's current zoom, angle, AI lock and more into variables you can use in later steps.",
+      "description": "Reads the camera's current zoom, angle, AI lock and more into variables you can use in later steps. When OBSBOT does not answer, the step still counts as done: %obsbot.isConnected% is then False and the other values are empty.",
       "fields": {},
       "variables": {
         "obsbot.deviceIndex": "Which camera is selected, counting from 0 (0 is the first camera)",

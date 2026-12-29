@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Cuebot.Core.Actions;
 using Cuebot.Core;
 using Cuebot.Integrations.Common;
 using Cuebot.Integrations.Tests.Support;
@@ -168,7 +169,7 @@ public sealed class VTubeStudioTests : IAsyncLifetime
 
         Assert.Equal("model-hiyori", await _vts.LoadModelAsync("Hiyori"));
         Assert.Equal("model-hiyori", fake.Of("ModelLoadRequest").Last().Data.GetProperty("modelID").GetString());
-        await Assert.ThrowsAsync<ArgumentException>(() => _vts.LoadModelAsync("Nobody"));
+        Assert.Equal(StepMiss.TargetNotFound, (await Assert.ThrowsAsync<ArgumentException>(() => _vts.LoadModelAsync("Nobody"))).Miss());
 
         await _vts.MoveModelAsync(0.5, relative: true, positionX: 0.25, positionY: null, rotation: 10, size: null);
         var move = fake.Of("MoveModelRequest").Last().Data;
@@ -223,7 +224,7 @@ public sealed class VTubeStudioTests : IAsyncLifetime
         var socket = _env.Server.Attempts.Count;
         _lastSocket!.Close();
         await _env.WaitForEventAsync(VTubeStudioEvents.Disconnected);
-        await Assert.ThrowsAsync<IntegrationNotConnectedException>(() => _vts.TriggerHotkeyAsync("Wave"));
+        Assert.Equal(StepMiss.NotConnected, (await Assert.ThrowsAsync<IntegrationNotConnectedException>(() => _vts.TriggerHotkeyAsync("Wave"))).Miss());
         var next = new FakeVts(await _env.Server.NextAsync());
         await Wait.UntilAsync(() => _vts.State == ConnectionState.Connected, "reconnected");
         Assert.Equal(socket + 1, _env.Server.Attempts.Count);

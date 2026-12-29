@@ -234,7 +234,7 @@ public sealed class PointsCurrencyTests : IDisposable
         {
             using var file = new JsonFile<PointsSettings>(path, _log);
             file.Value.Currencies.Add(new PointsCurrency { Name = "gems", VariableName = "gemVar" });
-            var trigger = new PointsTriggers(file).GetTriggers().Single();
+            var trigger = new PointsTriggers(file).GetTriggers().Single(t => t.TypeId == PointsEvents.ThresholdCrossed);
             bool Match(Core.Events.BotEvent e, string currency) => trigger.Matches(e, new Core.Actions.TriggerDefinition(),
                 Core.Actions.ParameterValues.From(trigger.Parameters, new Dictionary<string, string> { ["currency"] = currency }),
                 new Dictionary<string, object?>());

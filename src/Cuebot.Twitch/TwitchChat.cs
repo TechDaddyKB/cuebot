@@ -50,6 +50,9 @@ internal sealed class TwitchChatAdapter : IChatEventAdapter
                 with { Amount = $"{Int(e, "bits")} bits", Spend = Bits(e, "Cheer") },
             TwitchEventTypes.PowerUp => Item(e, FeedKind.Tip, user, $"{user} used a power-up ({PowerUpName(e)})", Str(e, "message"))
                 with { Amount = $"{Int(e, "bits")} bits", Spend = Bits(e, "Power-up") },
+            // The streamer pays nothing on their own channel, though Twitch still sends the price.
+            TwitchEventTypes.CustomPowerUpRedemption when Bool(e, "isBroadcaster") =>
+                Item(e, FeedKind.Tip, user, $"{user} used {Str(e, "rewardTitle")}", Str(e, "userInput")),
             TwitchEventTypes.CustomPowerUpRedemption => Item(e, FeedKind.Tip, user, $"{user} used {Str(e, "rewardTitle")}", Str(e, "userInput"))
                 with { Amount = $"{Int(e, "bits")} bits", Spend = Bits(e, "Power-up") },
             TwitchEventTypes.BitsBadgeTier => Item(e, FeedKind.Other, user, $"{user} reached the {Int(e, "tier")} bits badge"),

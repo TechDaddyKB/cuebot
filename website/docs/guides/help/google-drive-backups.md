@@ -38,8 +38,9 @@ The Google Drive sign-in is shared by every [profile](../platforms/profiles.md):
 - **Refresh** loads the list of backups on your Drive again.
 - **Restore...** gets a backup back from Drive: click the backup in the list first, then **Restore...**. Cuebot
   downloads it and asks **Restore this backup?**, just like a [normal restore](backups.md#getting-a-backup-back).
-- **Sign out** forgets your Google sign-in on this computer and removes Cuebot's access at Google. Your backups stay on
-  Drive.
+- **Sign out** forgets your Google sign-in on this computer. Your backups stay on Drive. If Cuebot has no other Google
+  sign-in (YouTube, in any profile), it also removes Cuebot's access at Google, also for Cuebot on your other computers.
+  Otherwise Cuebot stays listed in your Google account, because removing it could sign out YouTube too. The page tells you.
 
 ## What Cuebot can see
 

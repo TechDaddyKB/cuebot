@@ -71,13 +71,17 @@ internal static partial class TwitchSubActions
     private static IReadOnlyList<TwitchSubActionSpec> Core { get; } =
     [
         // ---------------------------------------------------------------- chat
-        new("twitch.sendMessage", "Send chat message", [new("message", "Message", ParameterKind.Multiline), SendAs()],
-            (api, _, p, ct) => api.SendChatMessageAsync(p["message"], Sender(p), null, ct)),
+        new("twitch.sendMessage", "Send chat message", [new("message", "Message", ParameterKind.Multiline), SendAs(), MessageIdParam()], SendMessageAsync),
         new("twitch.replyToMessage", "Reply to message",
             [new("message", "Message", ParameterKind.Multiline), new("messageId", "Reply to message id") { DefaultValue = "%messageId%" }, SendAs()],
             (api, _, p, ct) => api.SendChatMessageAsync(p["message"], Sender(p), p["messageId"].Trim(), ct)),
         new("twitch.sendWhisper", "Send whisper", [UserParam("To user"), new("message", "Message", ParameterKind.Multiline), SendAs()],
-            async (api, c, p, ct) => await api.SendWhisperAsync(UserOrTrigger(c, p["user"]), p["message"], Sender(p), ct).ConfigureAwait(false)),
+            async (api, c, p, ct) =>
+            {
+                await api.SendWhisperAsync(UserOrTrigger(c, p["user"]), p["message"], Sender(p), ct).ConfigureAwait(false);
+                if (p["message"].EnumerateRunes().Count() > 500)
+                    c.Log.Warn(c.Action.Name, "The whisper was longer than 500 characters. If this person never whispered you, Twitch cut off the rest.");
+            }),
         new("twitch.sendAnnouncement", "Send announcement",
             [
                 new("message", "Message", ParameterKind.Multiline),
@@ -98,6 +102,8 @@ internal static partial class TwitchSubActions
                 c.Args["presentViewerCount"] = chatters.Count;
                 c.Args["presentViewers"] = string.Join(",", chatters.Select(x => x.UserLogin));
             }),
+        new("twitch.sendPinnedMessage", "Send and pin chat message", [new("message", "Message", ParameterKind.Multiline)],
+            (api, _, p, ct) => api.SendPinnedMessageAsync(p["message"], ct)),
         new("twitch.pinMessage", "Pin chat message",
             [
                 new("messageId", "Message id") { DefaultValue = "%messageId%" },
@@ -136,7 +142,7 @@ internal static partial class TwitchSubActions
             async (api, c, p, ct) =>
             {
                 var category = await api.FindCategoryAsync(p["game"], ct).ConfigureAwait(false)
-                               ?? throw new TwitchApiException($"No Twitch category matches '{p["game"]}'.");
+                               ?? throw new TwitchApiException($"No Twitch category matches '{p["game"]}'.").AsMiss(StepMiss.TargetNotFound);
                 await api.UpdateChannelAsync(new ChannelUpdate { GameId = category.Id }, ct).ConfigureAwait(false);
                 c.Args["gameId"] = category.Id;
                 c.Args["gameName"] = category.Name;
@@ -186,7 +192,7 @@ internal static partial class TwitchSubActions
                 string? gameId = null;
                 if (p["game"].Trim().Length > 0)
                     gameId = (await api.FindCategoryAsync(p["game"], ct).ConfigureAwait(false)
-                              ?? throw new TwitchApiException($"No Twitch category matches '{p["game"]}'.")).Id;
+                              ?? throw new TwitchApiException($"No Twitch category matches '{p["game"]}'.").AsMiss(StepMiss.TargetNotFound)).Id;
                 await api.UpdateChannelAsync(new ChannelUpdate
                 {
                     Title = p["title"].Trim().Length > 0 ? p["title"] : null,
@@ -286,7 +292,7 @@ internal static partial class TwitchSubActions
         new("twitch.snoozeAd", "Snooze next ad (snoozeCount, nextAdAt, snooze.success)", [],
             async (api, c, _, ct) =>
             {
-                WriteAdSchedule(c, await api.SnoozeAdAsync(ct).ConfigureAwait(false));
+                WriteSnooze(c, await api.SnoozeAdAsync(ct).ConfigureAwait(false));
                 c.Args["snooze.success"] = true;
             }),
         new("twitch.getAdSchedule", "Get ad schedule (nextAdAt, prerollFreeTime, snoozeCount...)", [],
@@ -495,7 +501,14 @@ internal static partial class TwitchSubActions
         Reward("twitch.setRewardPaused", "Reward: set paused", Bool("paused", "Paused"), p => new RewardUpdate { IsPaused = p.GetBool("paused") }),
         Reward("twitch.setRewardCost", "Reward: set cost", Number("cost", "Cost", "100"), p => new RewardUpdate { Cost = p.GetInt("cost", 100) }),
         Reward("twitch.setRewardTitle", "Reward: set title", new("title", "Title"), p => new RewardUpdate { Title = p["title"] }),
-        Reward("twitch.setRewardPrompt", "Reward: set prompt", new("prompt", "Prompt"), p => new RewardUpdate { Prompt = p["prompt"] }),
+        new("twitch.setRewardPrompt", "Reward: set prompt", [RewardParam(), new("prompt", "Prompt")],
+            async (api, c, p, ct) =>
+            {
+                var reward = await RewardAsync(api, c, p, ct).ConfigureAwait(false);
+                await api.UpdateRewardAsync(reward.Id, new RewardUpdate { Prompt = p["prompt"] }, ct).ConfigureAwait(false);
+                if (string.IsNullOrWhiteSpace(p["prompt"]))
+                    c.Log.Warn(c.Action.Name, "The reward's prompt did not change: Twitch does not let apps empty it. Write a new text instead.");
+            }),
         Reward("twitch.setRewardColor", "Reward: set background colour",
             [new("color", "Colour (#RRGGBB)") { DefaultValue = "#9147FF" }, Bool("random", "Random colour", false)],
             (p, _) => new RewardUpdate { BackgroundColor = p.GetBool("random") ? $"#{Random.Shared.Next(0x1000000):X6}" : p["color"].Trim() }),
@@ -772,11 +785,10 @@ internal static partial class TwitchSubActions
                 Number("slotCount", "Slots (1 to 6, 0 = keep)", "0"),
                 new("layout", "Layout", ParameterKind.Choice)
                 {
-                    DefaultValue = "Keep", Choices = ["Keep", "TILED_LAYOUT", "SCREENSHARE_LAYOUT", "HORIZONTAL_LAYOUT", "VERTICAL_LAYOUT"],
+                    DefaultValue = "Keep", Choices = ["Keep", "TILED_LAYOUT", "SCREENSHARE_LAYOUT"],
                     ChoiceLabels = new Dictionary<string, string>
                     {
                         ["Keep"] = "Keep as it is", ["TILED_LAYOUT"] = "Tiled", ["SCREENSHARE_LAYOUT"] = "Screen share",
-                        ["HORIZONTAL_LAYOUT"] = "Side by side", ["VERTICAL_LAYOUT"] = "Stacked",
                     },
                 },
                 Keep("moderatorSendLive", "Moderators can send guests live"),
@@ -828,11 +840,32 @@ internal static partial class TwitchSubActions
         new("twitch.updateGuestStarSlotSettings", "Guest Star: update slot settings",
             [
                 SlotParam("slot", "Slot"), Keep("audio", "Audio"), Keep("video", "Video"), Keep("live", "Live"),
-                Number("volume", "Volume (0 to 100, -1 = keep)", "-1"), SessionParam(),
+                Number("volume", "Volume (no longer works, leave at -1)", "-1"), SessionParam(),
             ],
-            (api, _, p, ct) => api.UpdateGuestStarSlotSettingsAsync(p["slot"], KeepValue(p["audio"]), KeepValue(p["video"]), KeepValue(p["live"]),
-                p.GetInt("volume", -1) >= 0 ? p.GetInt("volume", -1) : null, p["sessionId"], ct)),
+            async (api, c, p, ct) =>
+            {
+                await api.UpdateGuestStarSlotSettingsAsync(p["slot"], KeepValue(p["audio"]), KeepValue(p["video"]), KeepValue(p["live"]),
+                    p["sessionId"], ct).ConfigureAwait(false);
+                if (p.GetInt("volume", -1) >= 0) c.Log.Warn(c.Action.Name, "The guest's volume did not change: Twitch does not let apps change it.");
+            }),
     ];
+
+    private static ParameterDescriptor MessageIdParam() =>
+        new("messageIdVariable", "Save the message id in") { OmitDefault = true, Help = "Optional variable that receives the id of the sent message, for example to pin it" };
+
+    private static async Task SendMessageAsync(TwitchApi api, ActionRunContext c, ParameterValues p, CancellationToken ct)
+    {
+        var variable = p["messageIdVariable"].Trim();
+        if (variable.Length == 0)
+        {
+            await api.SendChatMessageAsync(p["message"], Sender(p), null, ct).ConfigureAwait(false);
+            return;
+        }
+        // Empty until Twitch took the message, so that a later step can never act on the id of an older one.
+        if (!VariableNames.IsValid(variable)) throw new InvalidOperationException($"Argument name '{variable}' contains spaces");
+        c.Args[variable] = "";
+        c.Args[variable] = await api.SendChatMessageForIdAsync(p["message"], Sender(p), ct).ConfigureAwait(false);
+    }
 
     private static ParameterDescriptor PinnedIdParam() =>
         new("messageId", "Pinned message id") { Help = "Leave empty for the message pinned now" };
@@ -840,7 +873,7 @@ internal static partial class TwitchSubActions
     private static async Task<string> PinnedIdAsync(TwitchApi api, ParameterValues p, CancellationToken ct)
     {
         if (p["messageId"].Trim().Length > 0) return p["messageId"].Trim();
-        return (await api.GetPinnedMessageAsync(ct).ConfigureAwait(false))?.MessageId ?? throw new TwitchApiException("No chat message is pinned.");
+        return (await api.GetPinnedMessageAsync(ct).ConfigureAwait(false))?.MessageId ?? throw new TwitchApiException("No chat message is pinned.").AsMiss(StepMiss.TargetNotFound);
     }
 
     private static void WriteSubCounter(ActionRunContext c, SubCounterState s)
@@ -1048,7 +1081,7 @@ internal static partial class TwitchSubActions
         else
         {
             var user = await api.GetUserAsync(target, ct).ConfigureAwait(false)
-                       ?? throw new TwitchApiException($"Twitch user '{target}' was not found.");
+                       ?? throw new TwitchApiException($"Twitch user '{target}' was not found.").AsMiss(StepMiss.TargetNotFound);
             (id, login, name) = (user.Id, user.Login, user.DisplayName);
             await run(id, ct).ConfigureAwait(false);
         }
@@ -1217,14 +1250,20 @@ internal static partial class TwitchSubActions
         c.Args["followAgeShort"] = string.Join(", ", shortText);
     }
 
-    private static void WriteAdSchedule(ActionRunContext c, TwitchAdSchedule s)
+    /// <summary>What Twitch answers to a snooze; the rest of the ad schedule is not in it.</summary>
+    private static void WriteSnooze(ActionRunContext c, TwitchAdSchedule s)
     {
         c.Args["nextAdAt"] = s.NextAdAt?.ToString("o", CultureInfo.InvariantCulture) ?? "";
+        c.Args["snoozeCount"] = s.SnoozeCount;
+        c.Args["snoozeRefreshAt"] = s.SnoozeRefreshAt?.ToString("o", CultureInfo.InvariantCulture) ?? "";
+    }
+
+    private static void WriteAdSchedule(ActionRunContext c, TwitchAdSchedule s)
+    {
+        WriteSnooze(c, s);
         c.Args["lastAdAt"] = s.LastAdAt?.ToString("o", CultureInfo.InvariantCulture) ?? "";
         c.Args["adDuration"] = s.Duration;
         c.Args["prerollFreeTime"] = s.PrerollFreeTime;
-        c.Args["snoozeCount"] = s.SnoozeCount;
-        c.Args["snoozeRefreshAt"] = s.SnoozeRefreshAt?.ToString("o", CultureInfo.InvariantCulture) ?? "";
         c.Args["prerollFree"] = s.PrerollFreeTime > 0;
         c.Args["prerollFreeSeconds"] = s.PrerollFreeTime;
     }

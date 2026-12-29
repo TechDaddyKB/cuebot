@@ -203,6 +203,7 @@ public sealed class VnyanFeatureTests : IAsyncLifetime
     [Fact]
     public async Task Parameters_go_to_the_osc_port_as_float_or_string()
     {
+        _vnyan.Settings.OscPort = 0;
         var (ok, error) = await RunAsync("vnyan.setParameter", new() { ["name"] = "bits", ["value"] = "100" });
         Assert.False(ok);
         Assert.Contains("OSC port", error);
@@ -225,6 +226,16 @@ public sealed class VnyanFeatureTests : IAsyncLifetime
         (ok, error) = await RunAsync("vnyan.setParameter", new() { ["name"] = "bits", ["value"] = "1,5" });
         Assert.False(ok);
         Assert.Contains("must be a number", error);
+    }
+
+    [Fact]
+    public void The_osc_port_starts_at_VNyans_default_and_saved_settings_stay()
+    {
+        Assert.Equal(28569, _vnyan.Settings.OscPort);
+        Assert.Equal(0, Saved("""{"vnyan":{"port":8069,"oscPort":0}}"""));
+        Assert.Equal(9123, Saved("""{"vnyan":{"port":8069,"oscPort":9123}}"""));
+
+        static int Saved(string json) => JsonSerializer.Deserialize<StreamAppsSettings>(json, Cuebot.Core.Storage.Json.Options)!.Vnyan.OscPort;
     }
 
     [Fact]
@@ -343,7 +354,7 @@ public sealed class VnyanFeatureTests : IAsyncLifetime
     // ---- Names used in actions ----
 
     [Fact]
-    public void Used_action_names_are_listed_and_case_clashes_found()
+    public void Used_action_names_are_listed_once()
     {
         var actions = new[]
         {
@@ -362,8 +373,6 @@ public sealed class VnyanFeatureTests : IAsyncLifetime
                 ],
             },
         };
-        var names = VnyanSubActions.ActionNames(actions);
-        Assert.Equal(["Throw", "Wave", "wave"], names);
-        Assert.Equal(["Wave / wave"], VnyanService.CaseClashes(names));
+        Assert.Equal(["Throw", "Wave"], VnyanSubActions.ActionNames(actions));   // "wave" reaches the same node
     }
 }

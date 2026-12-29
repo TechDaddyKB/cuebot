@@ -62,7 +62,8 @@ public sealed class ServerManager : IAsyncDisposable
         CustomClients.Changed += RaiseChanged;
         ApiOperations = new Cuebot.Server.Api.ApiOperations(services, () => Statuses) { OverlayLink = OverlayUrl };
         Mcp = new Cuebot.Server.Mcp.McpServer(ApiOperations, services, () => Settings.Mcp);
-        Api = new Cuebot.Server.Api.ApiServer(() => Settings, services, ApiOperations, Mcp);
+        Pairing = new Cuebot.Server.Api.ApiPairing(() => Settings, SaveSettings, text => _services.Log.Info(LogSource, text));
+        Api = new Cuebot.Server.Api.ApiServer(() => Settings, services, ApiOperations, Mcp, Pairing);
         Overlays = new OverlayServer(() => Settings, services, OverlayPresence);
         MigrateSettings();
     }
@@ -93,6 +94,11 @@ public sealed class ServerManager : IAsyncDisposable
     /// <summary>Raised (from any thread) when a server starts, stops or its clients change.</summary>
     public event Action? StatusChanged;
 
+    /// <summary>Raised (from any thread) when an import changed the settings.</summary>
+    public event Action? SettingsImported;
+
+    internal void RaiseSettingsImported() => SettingsImported?.Invoke();
+
     /// <summary>Live settings; call <see cref="SaveSettings"/> after changing them and <see cref="ApplyAsync"/> to restart.</summary>
     public ServerSettings Settings => _file?.Value ?? _memorySettings;
 
@@ -107,6 +113,9 @@ public sealed class ServerManager : IAsyncDisposable
 
     /// <summary>The REST API (<c>/api/v1</c>) and MCP (<c>/mcp</c>) listener.</summary>
     public Cuebot.Server.Api.ApiServer Api { get; private set; }
+
+    /// <summary>Programs on this computer that connect after a click on Allow, without the API token.</summary>
+    public Cuebot.Server.Api.ApiPairing Pairing { get; }
 
     /// <summary>The operations behind the REST API and the MCP tools.</summary>
     public Cuebot.Server.Api.ApiOperations ApiOperations { get; }
@@ -458,7 +467,7 @@ public sealed class ServerManager : IAsyncDisposable
                     break;
                 case ServerKind.Api:
                     EnsureApiToken();
-                    Api = new Cuebot.Server.Api.ApiServer(() => Settings, _services, ApiOperations, Mcp);
+                    Api = new Cuebot.Server.Api.ApiServer(() => Settings, _services, ApiOperations, Mcp, Pairing);
                     await Api.StartAsync(address, ct).ConfigureAwait(false);
                     break;
                 case ServerKind.Overlays:

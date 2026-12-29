@@ -58,6 +58,32 @@ public sealed class ModerationServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task A_timeout_the_platform_cannot_end_early_is_not_offered_and_costs_nothing()
+    {
+        _youtube.WhyTimeoutsStay = "It ends by itself.";
+        foreach (var platform in (string[])["YouTube", "Twitch"])
+            Assert.True((await _service.ExecuteAsync(new ModerationCommand(platform, ModerationAction.Timeout)
+            {
+                TargetUserId = "u1", TargetName = "Bob", Duration = TimeSpan.FromMinutes(10),
+            }, ModActor.Streamer)).Ok);
+        var youtube = _log.Recent().Single(r => r.Platform == "YouTube");
+        var twitch = _log.Recent().Single(r => r.Platform == "Twitch");
+        Assert.False(_service.CanUndoIncident(youtube.IncidentId!));
+        Assert.True(_service.CanUndoIncident(twitch.IncidentId!));
+
+        _quota.Left = 0;   // the reason is the platform's, not the quota
+        var refused = await _service.ExecuteAsync(new ModerationCommand("YouTube", ModerationAction.Unban) { TargetUserId = "u1" }, ModActor.Streamer);
+        Assert.Equal((ModResult.Skipped, "It ends by itself."), (refused.Result, refused.Message));
+        Assert.DoesNotContain(_youtube.Calls, c => c.StartsWith("Unban", StringComparison.Ordinal));
+        Assert.Null(_log.Get(youtube.Id)!.UndoneBy);
+
+        Assert.True((await _service.ExecuteAsync(new ModerationCommand("Twitch", ModerationAction.Unban) { TargetUserId = "u1" }, ModActor.Streamer)).Ok);
+        _quota.Left = 10_000;
+        await _service.ExecuteAsync(Ban("u2", "YouTube"), ModActor.Streamer);
+        Assert.True((await _service.ExecuteAsync(new ModerationCommand("YouTube", ModerationAction.Unban) { TargetUserId = "u2" }, ModActor.Streamer)).Ok);
+    }
+
+    [Fact]
     public async Task Members_cannot_act_against_the_broadcaster_mods_vips_portal_members_or_bots_but_the_streamer_can()
     {
         var protectedTargets = new[]
@@ -80,6 +106,14 @@ public sealed class ModerationServiceTests : IDisposable
         Assert.True((await _service.ExecuteAsync(Ban("bot-1"), ModActor.Streamer)).Ok);
         // An unknown moderator lookup (null) does not protect.
         Assert.True((await _service.ExecuteAsync(Ban("unknown"), Sam)).Ok);
+    }
+
+    [Fact]
+    public async Task AutoModeration_waits_for_a_known_role()
+    {
+        var result = await _service.ExecuteAutomaticAsync(Ban("unknown"), ModActor.Automation("Auto-moderation"), default);
+        Assert.Equal(ModResult.Skipped, result.Result);
+        Assert.Empty(_twitch.Calls);
     }
 
     [Fact]
@@ -270,6 +304,7 @@ public sealed class ModerationServiceTests : IDisposable
         public string? Website { get; set; }
         public string? NextRef { get; set; }
         public bool Throw { get; set; }
+        public string? WhyTimeoutsStay { get; set; }
         public ModerationToolState WarnState { get; set; } = ModerationToolState.Works;
         public string Platform => platform;
         public ChatModerationActions Available => ChatModerationActions.Ban;
@@ -279,6 +314,7 @@ public sealed class ModerationServiceTests : IDisposable
 
         public ModerationCapability Capability(ModerationAction action) => action switch
         {
+            ModerationAction.Unban => ModerationCapability.Works(action) with { QuotaCost = QuotaCost, MaxReasonLength = MaxReason, DurationUnit = Unit, WhyTimeoutsStay = WhyTimeoutsStay },
             ModerationAction.SlowMode when Website is not null => ModerationCapability.Website(action, Website, "On the site."),
             ModerationAction.Warn => new ModerationCapability(action, WarnState) { QuotaCost = QuotaCost },
             _ => ModerationCapability.Works(action) with { QuotaCost = QuotaCost, MaxReasonLength = MaxReason, DurationUnit = Unit },

@@ -21,8 +21,18 @@ internal static partial class OverlayWidgetHost
 
     private const string DurationKey = "duration";
 
-    /// <summary>The page config entry for one layer (position, size and look; the document is fetched separately).</summary>
-    public static JsonObject LayerConfig(OverlayLayer layer) => new()
+    /// <summary>
+    /// The page config entry for one layer (position, size and look; the document is fetched separately). A layer whose
+    /// code waits for approval says so, and the page leaves it empty.
+    /// </summary>
+    public static JsonObject LayerConfig(OverlayLayer layer, WidgetLibrary? widgets)
+    {
+        var config = LayerConfig(layer);
+        if (widgets?.MayRun(layer) == false) config["needsApproval"] = true;
+        return config;
+    }
+
+    private static JsonObject LayerConfig(OverlayLayer layer) => new()
     {
         ["id"] = layer.Id.ToString("D"),
         ["name"] = layer.Name,
@@ -85,12 +95,21 @@ internal static partial class OverlayWidgetHost
         return Convert.ToBase64String(mac, 0, 24).Replace('+', '-').Replace('/', '_');
     }
 
+    private const string NoReferrer = "no-referrer";
+
+    /// <summary>
+    /// The referrer policy of a layer's widget document. YouTube's player rules ask the page around the player to say who it
+    /// is, so the media request player sends its origin (only that: never the path or the key). Every other widget sends nothing.
+    /// </summary>
+    public static string ReferrerPolicy(OverlayElement? element) =>
+        BuiltInWidgets.KindOf(element) == "media" ? "strict-origin-when-cross-origin" : NoReferrer;
+
     /// <summary>
     /// The widget document: panes with field placeholders filled in, after jQuery and Cuebot's SE_API shim. Streamlabs
     /// code (<see cref="StreamlabsWidget"/>) also gets <c>sl-widget.js</c>; a Streamlabs alert box's HTML and JS are
-    /// handed to it to run once per alert with that alert's tokens.
+    /// handed to it to run once per alert with that alert's tokens. Callers ask <see cref="LayerCodeReview"/> first.
     /// </summary>
-    public static string Document(WidgetCode code)
+    public static string Document(WidgetCode code, string referrerPolicy = NoReferrer)
     {
         var fieldData = code.FieldData();
         var streamlabs = StreamlabsWidget.IsStreamlabs(fieldData);
@@ -107,7 +126,7 @@ internal static partial class OverlayWidgetHost
             <html>
             <head>
             <meta charset="utf-8">
-            <meta name="referrer" content="no-referrer">
+            <meta name="referrer" content="{referrerPolicy}">
             <script src="{JQueryUrl}"></script>
             <script src="/runtime/se-widget.js"></script>
             {runtime}

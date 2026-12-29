@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Cuebot.Core.Chat;
 using Cuebot.Core.Users;
+using Cuebot.Core.Users.YouTube;
 
 namespace Cuebot.App.ViewModels;
 
@@ -78,26 +79,38 @@ public sealed partial class UsersViewModel : PageViewModel
     private readonly GroupStore _groups;
     private readonly ViewerData? _viewerData;
     private readonly string? _exportFolder;
+    private readonly YouTubeViewerKeeper? _youTube;
     private readonly Dictionary<string, GroupRowViewModel> _groupRows = new(StringComparer.OrdinalIgnoreCase);
     private bool _usersRefreshPosted;
+    private bool _refilling;
+    private int _known;
     private bool _loading;
 
-    public UsersViewModel(UserRegistry users, GroupStore groups, ViewerData? viewerData = null, string? exportFolder = null) : base("Users & Groups")
+    public UsersViewModel(UserRegistry users, GroupStore groups, ViewerData? viewerData = null, string? exportFolder = null,
+        YouTubeViewerKeeper? youTube = null, Cuebot.Core.Users.WatchTime.WatchTimeService? watch = null, ViewerNotes? notes = null) : base("Users & Groups")
     {
+        _notes = notes;
+        _watch = watch;
         _exportFolder = exportFolder;
         _users = users;
         _groups = groups;
         _viewerData = viewerData;
+        _youTube = youTube;
 
         _loading = true;
         var settings = users.Settings;
         _presentMinutes = settings.PresentMinutes;
         _presentIntervalMinutes = settings.PresentIntervalMinutes;
         _resetFirstWordsOnStreamOnline = settings.ResetFirstWordsOnStreamOnline;
+        _keepYouTubeViewers = youTube?.KeepInactive ?? false;
+        _keepYouTubeMonths = youTube?.Months ?? YouTubeViewerKeeper.MaxMonths;
+        LoadWatchTime();
         _loading = false;
 
         users.UserSeen += _ => OnUi(ScheduleUsersRefresh);
         groups.Changed += () => OnUi(RefreshGroups);
+        if (youTube is not null) youTube.Changed += () => OnUi(RefreshYouTube);
+        if (notes is not null) notes.Changed += () => OnUi(OnNotesChanged);
         RefreshUsers();
         RefreshGroups();
     }
@@ -112,7 +125,7 @@ public sealed partial class UsersViewModel : PageViewModel
     [ObservableProperty] private UserRowViewModel? _selectedUser;
     [ObservableProperty] private string _usersStatus = "";
 
-    public string UsersSummary => $"{Users.Count} of {_users.Count} user(s)";
+    public string UsersSummary => $"{Users.Count} of {_known} user(s)";
 
     partial void OnPlatformFilterChanged(string value)
     {
@@ -127,6 +140,8 @@ public sealed partial class UsersViewModel : PageViewModel
         ForgetSelectedUserCommand.NotifyCanExecuteChanged();
         ExportSelectedUserCommand.NotifyCanExecuteChanged();
         IsConfirmingForget = false;
+        SelectTimeOf(value);
+        SelectNoteOf(value);
     }
 
     // ---- forget a viewer ----
@@ -134,11 +149,26 @@ public sealed partial class UsersViewModel : PageViewModel
     /// <summary>True while the "Forget viewer" confirmation is shown.</summary>
     [ObservableProperty] private bool _isConfirmingForget;
 
-    public string ForgetPrompt => SelectedUser is { } u
-        ? $"Forget {u.Name} ({u.Platform}) everywhere? This removes their stored points and other values, group memberships, command counts and voice settings, and their name from quotes. " +
-          "With identity links it does the same for every account confirmed or verified as the same person, deletes their links and notes, and blanks their names and messages in the mod log (an active ban keeps its row and the platform user id, so the ban still works). " +
-          "It cannot be undone; daily logs and older backups keep what they already have. Export their data first if they asked for a copy."
-        : "";
+    private ViewerForgetPlan? _forget;
+    [ObservableProperty] private bool _canIncludeLinked;
+    [ObservableProperty] private bool _includeLinked;
+    [ObservableProperty] private string _forgetPrompt = "";
+
+    partial void OnIncludeLinkedChanged(bool value) => PreviewForget();
+
+    private void PreviewForget()
+    {
+        if (SelectedUser is not { } row || _viewerData is null) return;
+        var viewer = new ViewerRef(row.User.Platform, row.User.UserId, row.User.UserName);
+        _forget = _viewerData.PreviewForget(viewer, IncludeLinked);
+        static string Label(ViewerRef v) => $"{(v.UserName.Length > 0 ? v.UserName : v.UserId)} ({AccountLinks.DisplayName(v.Platform)})";
+        var names = string.Join(", ", _forget.Accounts.Select(Label));
+        var points = _forget.Moves.Count == 0 ? "Their points, watch time and strikes will be deleted. "
+            : string.Join(" ", _forget.Moves.Select(m => $"YouTube points, refunds, watch time and strikes move to {Label(m.To)}.")) + (_forget.Accounts.Count > 1 ? " Other points, watch time and strikes on the listed accounts are deleted. " : " ");
+        ForgetPrompt = $"Forget {names}? " + points
+            + "Cuebot removes their saved details, links and notes. Active bans keep the account ID. "
+            + "Logs and older backups can still contain their data. Restoring a backup can bring it back. You cannot undo this.";
+    }
 
     private bool CanExportSelectedUser() => SelectedUser is not null && _viewerData is not null && _exportFolder is not null;
 
@@ -172,7 +202,11 @@ public sealed partial class UsersViewModel : PageViewModel
     [RelayCommand(CanExecute = nameof(CanForgetSelectedUser))]
     private void ForgetSelectedUser()
     {
-        OnPropertyChanged(nameof(ForgetPrompt));
+        if (SelectedUser is not { } row || _viewerData is null) return;
+        var youtube = string.Equals(row.Platform, ViewerData.YouTube, StringComparison.OrdinalIgnoreCase);
+        CanIncludeLinked = youtube && _viewerData.AccountsOf(row.Platform, row.User.UserId, row.User.UserName).Count > 1;
+        IncludeLinked = !youtube;
+        PreviewForget();
         IsConfirmingForget = true;
     }
 
@@ -180,12 +214,14 @@ public sealed partial class UsersViewModel : PageViewModel
     private void CancelForget() => IsConfirmingForget = false;
 
     [RelayCommand]
-    private void ConfirmForget()
+    private async Task ConfirmForget()
     {
+        if (!IsConfirmingForget || SelectedUser is not { } row || _viewerData is null || _forget is not { } plan) return;
         IsConfirmingForget = false;
-        if (SelectedUser is not { } row || _viewerData is null) return;
-        var result = _viewerData.Forget(row.User.Platform, row.User.UserId, row.User.UserName);
-        UsersStatus = $"Forgot {row.Name} ({result.Total} record(s) removed).";
+        _forget = null;
+        ForgetPrompt = "";
+        var result = await Task.Run(() => _viewerData.Forget(plan));
+        UsersStatus = result.Incomplete ? "Could not finish. Check links and saves, then retry." : $"Forgot {row.Name}.";
         RefreshUsers();
     }
 
@@ -203,7 +239,8 @@ public sealed partial class UsersViewModel : PageViewModel
 
     internal void RefreshUsers()
     {
-        var all = _users.All();
+        var all = WithNotes(_users.All());
+        _known = all.Count;
         foreach (var platform in all.Select(u => u.Platform).Distinct(StringComparer.OrdinalIgnoreCase)
                      .Where(p => !Platforms.Contains(p, StringComparer.OrdinalIgnoreCase)).Order(StringComparer.OrdinalIgnoreCase))
             Platforms.Add(platform);
@@ -220,9 +257,12 @@ public sealed partial class UsersViewModel : PageViewModel
             .OrderByDescending(u => u.LastSeen)
             .Select(u => new UserRowViewModel(u))
             .ToArray();
+        _refilling = true;
         Users.Clear();
         foreach (var row in rows) Users.Add(row);
         SelectedUser = Users.FirstOrDefault(u => u.Key == selectedKey);
+        _refilling = false;
+        if (SelectedUser is null) SelectNoteOf(null);
         OnPropertyChanged(nameof(UsersSummary));
     }
 
@@ -251,6 +291,35 @@ public sealed partial class UsersViewModel : PageViewModel
     private void UpdateSettings(Action<UserSettings> change)
     {
         if (!_loading) _users.UpdateSettings(change);
+    }
+
+    // ---- YouTube viewers who stay away ----
+
+    [ObservableProperty] private bool _keepYouTubeViewers;
+    [ObservableProperty] private decimal? _keepYouTubeMonths;
+
+    public bool HasYouTubeKeeper => _youTube is not null;
+
+    /// <summary>How many are kept, the next check, and who was erased.</summary>
+    public string YouTubeViewersLine => _youTube is null ? "" : YouTubeKeepText.Line(_youTube.Status, _youTube.KeepInactive);
+
+    /// <summary>What stops the checks and when viewers would be erased; empty when all is well.</summary>
+    public string YouTubeViewersWarning => _youTube is null ? "" : YouTubeKeepText.Warning(_youTube.Status);
+
+    partial void OnKeepYouTubeViewersChanged(bool value) => UpdateYouTube();
+
+    partial void OnKeepYouTubeMonthsChanged(decimal? value) => UpdateYouTube();
+
+    private void UpdateYouTube()
+    {
+        // An empty box is somebody still typing: the months stay as they were.
+        if (!_loading) _youTube?.UpdateSettings(KeepYouTubeViewers, (int?)KeepYouTubeMonths ?? _youTube.Months);
+    }
+
+    private void RefreshYouTube()
+    {
+        OnPropertyChanged(nameof(YouTubeViewersLine));
+        OnPropertyChanged(nameof(YouTubeViewersWarning));
     }
 
     // ---- groups ----

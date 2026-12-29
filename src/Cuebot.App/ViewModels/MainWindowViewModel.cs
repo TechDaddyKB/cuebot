@@ -33,7 +33,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
                 new("Pair the Cuebot phone app", "Servers", "servers.rest"),
             ],
         },
-        new("Chat", "Chat", "message-square", ["Chat", "Chat Commands", "Timers", "Quotes", "Users & Groups", ModPortalViewModel.PageTitle]),
+        new("Chat", "Chat", "message-square", ["Chat", "Chat Commands", "Timers", "Quotes", "Users & Groups", Chat.AutoModViewModel.PageTitle, ModPortalViewModel.PageTitle]),
         new("Automation", "Automation", "zap", ["Actions", "Queues", "Variables", "Watchers", "Scripting"])
         {
             Extras = ["Queues", "Variables", "Watchers", "Scripting"],
@@ -59,7 +59,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
         {
             SeeAlso = [new("Play a sound for follows, subs and more", "Actions")],
         },
-        new("Community", "Community", "users", ["Points", Extras.PointsCommandsViewModel.PageTitle, Extras.GiveawaysStoreViewModel.PageTitle]),
+        new("Community", "Community", "users", ["Points", Extras.PointsCommandsViewModel.PageTitle, Extras.ChatGamesViewModel.PageTitle, Extras.ViewerQueueViewModel.PageTitle,
+            Extras.GiveawaysStoreViewModel.PageTitle]),
         new("Buttons & Keys", "Buttons", "layout-grid", ["Phone & Web Decks", "Stream Deck", "Hotkeys", InputPageViewModel.PageTitle])
         {
             SeeAlso = [new("Pair the Cuebot phone app", "Servers", "servers.rest")],
@@ -86,9 +87,12 @@ public sealed partial class MainWindowViewModel : ObservableObject
         ["Chat"] = "Read and answer chat across platforms.",
         ["History"] = "What ran, and what triggered it.",
         ["Users & Groups"] = "Viewers Cuebot knows, and the groups you put them in.",
+        [Chat.AutoModViewModel.PageTitle] = "Rules that keep unwanted messages out of chat by themselves, with strikes.",
         [ModPortalViewModel.PageTitle] = "Let your mods manage commands, actions and alerts from their phone or browser.",
         ["Points"] = "Your channel currency.",
         [Extras.PointsCommandsViewModel.PageTitle] = "!points, leaderboards, account linking and points games in every chat.",
+        [Extras.ChatGamesViewModel.PageTitle] = "Set up Spin, Slots, Duel, Steal and Heist with your channel points.",
+        [Extras.ViewerQueueViewModel.PageTitle] = "Viewers join in chat to play with you, and you pick who is next.",
         [Extras.GiveawaysStoreViewModel.PageTitle] = "Giveaways and a store viewers spend their points in.",
         ["Quotes"] = "Quotes saved from your streams.",
         ["Credits"] = "End-of-stream credits.",
@@ -114,7 +118,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         ["Webhooks"] = "Events from web services, through your relay.",
         ["Servers"] = "Local servers for decks, docks, other apps and AI tools.",
         ["Settings"] = "Window, appearance, backups and more.",
-        ["Import / Export"] = "Bring in Streamer.bot data, or share your own.",
+        ["Import / Export"] = "Bring in Streamer.bot data, import a backup of another bot, or share your own.",
         ["Support"] = "Report a problem and check for updates.",
     };
 
@@ -169,7 +173,9 @@ public sealed partial class MainWindowViewModel : ObservableObject
             queues,
             new TimersViewModel(host.Get<ProfileService>(), host.Get<TimerService>()),
             new UsersViewModel(host.Get<Cuebot.Core.Users.UserRegistry>(), host.Get<Cuebot.Core.Users.GroupStore>(), host.Get<Cuebot.Core.Users.ViewerData>(),
-                Path.Combine(host.Get<Cuebot.Core.AppPaths>().Root, "exports")),
+                Path.Combine(host.Get<Cuebot.Core.AppPaths>().Root, "exports"), host.Get<Cuebot.Core.Users.YouTube.YouTubeViewerKeeper>(),
+                host.Get<Cuebot.Core.Users.WatchTime.WatchTimeService>(), host.Get<Cuebot.Core.Users.ViewerNotes>()),
+            new Chat.AutoModViewModel(host.Get<Cuebot.Core.Chat.AutoModeration.AutoModService>(), host.Get<ProfileService>()),
             new VariablesViewModel(host.Get<Cuebot.Core.Variables.VariableViewer>()),
             new WatchersViewModel(host.Get<Cuebot.Core.SystemTools.WatcherService>()),
             new TwitchViewModel(host.Get<TwitchService>()),
@@ -209,6 +215,9 @@ public sealed partial class MainWindowViewModel : ObservableObject
             new Extras.PointsViewModel(host.Get<Cuebot.Core.Points.PointsService>()),
             new Extras.PointsCommandsViewModel(host.Get<Cuebot.Core.Points.PointsChatCommands>(), host.Get<Cuebot.Core.Points.PointsService>(),
                 host.Get<Cuebot.Core.Users.AccountLinks>()),
+            new Extras.ChatGamesViewModel(host.Get<Cuebot.Core.Actions.ProfileService>(), host.Get<Cuebot.Core.Points.PointsService>(),
+                host.Get<Cuebot.Core.ChatGames.RoundCoordinator>()),
+            new Extras.ViewerQueueViewModel(host.Get<Cuebot.Core.ViewerQueues.ViewerQueue>(), host.Get<Cuebot.Core.Commands.CommandStarters>(), host.Get<EventBus>()),
             new Extras.GiveawaysStoreViewModel(host.Get<Cuebot.Core.Giveaways.Giveaways>(), host.Get<Cuebot.Core.Store.PointsStore>()),
             new Extras.DecksViewModel(host.Get<Cuebot.Core.Decks.DeckService>(),
                 () => host.Get<Cuebot.Server.ServerManager>().DockUrls[0].Url.Replace("/feed/chat", "", StringComparison.Ordinal),
@@ -241,7 +250,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
                 host.Get<Cuebot.Portal.Uploads.PortalMediaStore>()),
             new Transfer.ImportExportViewModel(host.Get<Cuebot.Core.Transfer.TransferService>(), host.Get<Cuebot.Core.Actions.ProfileService>(),
                 host.Get<Cuebot.Core.Commands.CommandStore>(), host.Get<Cuebot.Core.Actions.GlobalVariables>(),
-                host.Get<Cuebot.Core.Desktop.Clipboard.IClipboardService>()),
+                host.Get<Cuebot.Core.Desktop.Clipboard.IClipboardService>(), host.Get<Transfer.MoveReportViewModel>(),
+                host.Get<Transfer.StreamerBotFolderViewModel>()),
             new ScriptingViewModel(host.Get<PythonRuntime>(), host.Get<Cuebot.Core.Scripting.ScriptApi>()),
             new OverlaysViewModel(host.Get<Cuebot.Core.Overlays.OverlayStore>(), host.Get<Cuebot.Server.ServerManager>(),
                 host.Get<Cuebot.Core.Overlays.Widgets.WidgetLibrary>(), host.Get<Cuebot.Core.Overlays.OverlayAlertQueue>(),
@@ -266,6 +276,16 @@ public sealed partial class MainWindowViewModel : ObservableObject
         {
             if (actions.SelectAction(id)) SelectedPage = actions;
             else history.Status = "That action no longer exists.";
+        };
+        var afterImport = host.Get<Transfer.MoveAfterViewModel>();
+        afterImport.ActionRequested += id =>
+        {
+            if (actions.SelectAction(id)) SelectedPage = actions;
+        };
+        afterImport.PlaceRequested += place =>
+        {
+            if (place.Card is { } card) ShowCard(card);
+            else if (Pages.FirstOrDefault(p => p.Title == place.Page) is { } page) SelectedPage = page;
         };
         history.OpenStepRequested += (id, steps) =>
         {
@@ -301,6 +321,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         WatchModApprovals(host);
         WatchModerationNotices(host);
         WatchRequests(host);
+        WatchPairing(host);
 
         PageViewModel Page(string title) => Pages.First(p => p.Title == title);
         void OpenTransfer(int tab)

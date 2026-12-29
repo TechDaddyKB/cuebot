@@ -35,6 +35,13 @@ On Windows, clone to a short folder (for example `C:\cb\cuebot`) or run `git con
 first: some repository paths are long, and deep folders can pass Windows' 260-character path limit. A Windows build
 copies only the Windows native libraries into `bin` (set `-p:CuebotLocalRuntimeFamily=` to keep every platform's).
 
+Golden tests compare what the Streamer.bot import, imported actions and command handling give with files under
+`tests/Cuebot.Tests/TestData/StreamerBotGolden`. After an intended change, run
+`CUEBOT_UPDATE_GOLDEN=1 dotnet test tests/Cuebot.Tests --filter Golden` and review the diff of those files.
+The rule matrices keep one action and one review item per line. Their default and filled inputs exercise different
+paths through the same rules. Snapshots sort JSON object keys, keep array order, and normalize line endings and
+generated IDs. The import header's clock value is fixed for comparison.
+
 Linux tests that use Python or espeak-ng need `python3` and `espeak-ng` installed.
 
 The mod portal's upload tests use Cuebot's own ffmpeg when `CUEBOT_FFMPEG_DIR` points at it. To build it, install `nasm`
@@ -126,7 +133,7 @@ downloads and installs the new build for real.
 Push a tag such as `v0.1.0`. The release workflow builds and tests everything, publishes a GitHub release (Windows
 zip, AppImage, Flatpak, Linux tarballs) and prepares the AUR `PKGBUILD`/`.SRCINFO` files, pushing them to the AUR when
 the repository has an `AUR_SSH_PRIVATE_KEY` secret. Windows packages are code-signed with Azure Artifact Signing when the signing environment is
-set up; see [docs/CODE_SIGNING.md](docs/CODE_SIGNING.md). The tag must be the `<Version>` in `Directory.Build.props`. Add the version to `packaging/linux/io.github.cuebot.Cuebot.metainfo.xml` too: software centers show the newest one there. Write the phone apps' notes in
+set up; see [docs/CODE_SIGNING.md](docs/CODE_SIGNING.md). The tag must be the `<Version>` in `Directory.Build.props`. Give the Stream Deck plugin the same version (`manifest.json`, `package.json`, `package-lock.json` in `plugins/streamdeck`): the Stream Deck app ignores a file with the version it already has. Add the version to `packaging/linux/io.github.cuebot.Cuebot.metainfo.xml` too: software centers show the newest one there. Write the phone apps' notes in
 `clients/android/release-notes/<version>.txt` (at most 500 characters) and `clients/ios/release-notes/<version>.txt`. In the
 guides, rename "Next version" in `whats-new.md`, empty `guides_ahead_of_release` in `website/mkdocs.yml`, and take "next
 version" and the old page names out of `README.md` and `website/docs/index.md`. Releases carry a signed list of their files, and installed

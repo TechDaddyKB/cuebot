@@ -137,7 +137,7 @@ internal static class FourthwallSubActions
                 if (id.Length == 0 || login.Length == 0) throw new ArgumentException("The Twitch user id and login are needed");
                 var online = p.GetBool("online", true);
                 if (online) await tracker.Api.StartStreamingAsync(id, login, "", ct).ConfigureAwait(false);
-                else await tracker.Api.EndStreamingAsync(id, login, ct).ConfigureAwait(false);
+                else await tracker.Api.EndStreamingAsync(ct).ConfigureAwait(false);
                 return online ? "Fourthwall shows the shop as streaming" : "Fourthwall shows the stream as ended";
             }),
         new Step("fourthwall.getMembers", "Get Fourthwall members",

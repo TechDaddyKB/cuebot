@@ -4,6 +4,7 @@ using Cuebot.Core.Chat;
 using Cuebot.Core.Events;
 using Cuebot.Core.Logging;
 using Cuebot.Core.Users;
+using Cuebot.Core.Users.WatchTime;
 
 namespace Cuebot.Core.Commands;
 
@@ -12,15 +13,19 @@ namespace Cuebot.Core.Commands;
 /// enforces sources, permissions and cooldowns (the broadcaster is exempt from both), counts uses and publishes
 /// "command.triggered" or "command.cooldown". Subscribes to the bus when constructed.
 /// </summary>
-public sealed class CommandService : IPeriodicService, IDisposable
+public sealed partial class CommandService : IPeriodicService, IDisposable
 {
     public const string TriggeredEvent = "command.triggered";
     public const string CooldownEvent = "command.cooldown";
     public const string DeniedEvent = "command.denied";
+    private const string WaitingEvent = "command.waiting";   // carries a hint for the replier; not a trigger
     private const string Source = "Commands";
 
     /// <summary>One "denied" event per viewer and command in this time, so spamming cannot flood chat with replies.</summary>
     private static readonly TimeSpan DeniedThrottle = TimeSpan.FromSeconds(5);
+
+    /// <summary>A command that is held back says so in the log once in this time.</summary>
+    private static readonly TimeSpan LockedThrottle = TimeSpan.FromMinutes(1);
 
     private readonly CommandStore _store;
     private readonly GroupStore _groups;
@@ -30,11 +35,17 @@ public sealed class CommandService : IPeriodicService, IDisposable
     private readonly IDisposable _subscription;
     private readonly ViewerStatusCache? _status;
     private readonly AccountStandings? _standings;
+    private readonly WatchTimeService? _watch;
+    private readonly ProfileService? _profile;
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> _lookups = new(StringComparer.Ordinal);
 
     public CommandService(CommandStore store, GroupStore groups, EventBus bus, AppLog log, TimeProvider? time = null,
-        ViewerStatusCache? status = null, AccountStandings? standings = null, Chat.StreamLiveState? live = null)
+        ViewerStatusCache? status = null, AccountStandings? standings = null, Chat.StreamLiveState? live = null,
+        Func<CommandRequirements>? requirements = null, Func<ActionEngine>? engine = null, CooldownTracker? cooldowns = null,
+        ProfileService? profile = null, WatchTimeService? watch = null)
     {
+        _watch = watch;
+        _profile = profile;
         _live = live ?? new Chat.StreamLiveState();
         _status = status;
         _standings = standings;
@@ -42,12 +53,15 @@ public sealed class CommandService : IPeriodicService, IDisposable
         _groups = groups;
         _bus = bus;
         _log = log;
-        Cooldowns = new CooldownTracker(time);
+        Cooldowns = cooldowns ?? new CooldownTracker(time);
+        _engine = engine;
+        _requirements = new(requirements ?? (() => new(time: time, groups: groups, status: status, cooldowns: Cooldowns)));
         groups.Renamed += OnGroupRenamed;
         _subscription = bus.Subscribe(OnEvent);
     }
 
     public CooldownTracker Cooldowns { get; }
+    internal CommandRequirements Requirements => _requirements.Value;
 
     /// <summary>
     /// Evaluates one "chat.message" event against every command and publishes the resulting events, which are also
@@ -59,7 +73,9 @@ public sealed class CommandService : IPeriodicService, IDisposable
         var args = message.Args;
         var text = args.GetString("message");
         if (text.Length == 0) return results;
+        var reply = args.CommandText();   // tried second, so a command that matches the "@Name" of a reply still does
 
+        CommandCandidate? winner = null;
         foreach (var command in _store.Snapshot)
         {
             if (!command.Enabled || command.Commands.Count == 0) continue;
@@ -73,27 +89,66 @@ public sealed class CommandService : IPeriodicService, IDisposable
             CommandMatch? match;
             try
             {
-                match = CommandMatcher.MatchAny(text, command.Commands, command.Mode, command.Location, command.CaseSensitive);
+                if (command.ExtraRules?.Routing is { } routing)
+                {
+                    if (CommandCandidate.OwnerMatches(routing, args))
+                        winner = CommandCandidate.Choose(winner, command, CommandCandidate.Choose(null, command, text) is null ? reply : text);
+                    continue;
+                }
+                match = CommandMatcher.MatchAny(text, command.Commands, command.Mode, command.Location, command.CaseSensitive)
+                        ?? (reply == text ? null : CommandMatcher.MatchAny(reply, command.Commands, command.Mode, command.Location, command.CaseSensitive));
             }
             catch (Exception ex)
             {
                 _log.Error(Source, $"Matching '{command.Name}' failed", ex);
                 continue;
             }
-            if (match is null) continue;
+            if (match is not null) Process(command, match);
+        }
+        if (winner is not null) Process(winner.Command, winner.Match);
+        return results;
 
+        void Process(CommandDefinition command, CommandMatch match)
+        {
+            if (IsHeldBack(command)) return;
             var decision = Decide(command, args, finalAnswer: false);
+            if (decision.Allowed && command.ExtraRules?.Requirements is { } rules && _status is not null)
+            {
+                var names = rules.Where(r => r.Kind == RequirementKind.Roles).SelectMany(r => r.Groups ?? []).ToArray();
+                var platform = args.GetString("platform");
+                var id = args.GetString("userId");
+                var follower = names.Any(BuiltInGroups.NeedsFollower) && _status.Follower(platform, id) == ViewerFact.Unknown;
+                var tier = names.Any(BuiltInGroups.NeedsTier) && args.GetBool("isSubscriber") &&
+                    _status.TierAtLeast(platform, id, 2) == ViewerFact.Unknown;
+                decision = decision with { NeedsFollower = follower, NeedsTier = tier };
+            }
             if (decision.NeedsLookup)
             {
                 StartLookup(command, match, args, decision);
-                continue;
+                return;
+            }
+            if (decision.Allowed && command.ExtraRules is not null)
+            {
+                ApplyRules(command, match, args, results);
+                return;
             }
             var e = decision.Allowed ? Evaluate(command, match, args) : Denied(command, match, args, decision.Reason);
-            if (e is null) continue;
+            if (e is null) return;
             results.Add(e);
             _bus.Publish(e);
         }
-        return results;
+    }
+
+    /// <summary>
+    /// The command starts an action that may not run (<see cref="ActionReadiness.OfCommand"/>). Asked before anything is
+    /// looked up, counted, answered or put on a cooldown: the command does nothing at all, and the log says why.
+    /// </summary>
+    private bool IsHeldBack(CommandDefinition command)
+    {
+        if (_profile is null || ActionReadiness.OfCommand(_profile.Snapshot, command) is not { } block) return false;
+        if (Cooldowns.TryStart("locked:" + command.Id, "", LockedThrottle, TimeSpan.Zero).Allowed)
+            _log.Warn(Source, $"The command '{command.Name}' did nothing. {block.Message}");
+        return true;
     }
 
     /// <summary>
@@ -111,7 +166,14 @@ public sealed class CommandService : IPeriodicService, IDisposable
             try
             {
                 await _status.RefreshAsync(platform, userId, decision.NeedsFollower, decision.NeedsTier).ConfigureAwait(false);
+                if (IsHeldBack(command)) return;   // locked meanwhile
                 var final = Decide(command, args, finalAnswer: true);
+                if (final.Allowed && command.ExtraRules is not null)
+                {
+                    if (_store.Get(command.Id) is { Enabled: true } current && Storage.Json.Same(command, current))
+                        ApplyRules(command, match, args, []);
+                    return;
+                }
                 var e = final.Allowed ? Evaluate(command, match, args) : Denied(command, match, args, final.Reason);
                 if (e is not null) _bus.Publish(e);
             }
@@ -216,6 +278,7 @@ public sealed class CommandService : IPeriodicService, IDisposable
             return Fact(_standings?.IsBanned(platform, userId, userName) == true);
         if (group.Equals(BuiltInGroups.KnownBots, StringComparison.OrdinalIgnoreCase))
             return Fact(_standings?.IsKnownBot(userName) == true);
+        if (BuiltInGroups.IsRegulars(group)) return Fact(_watch?.IsRegularForAccess(platform, userId) == true);
         if (_status is null) return ViewerFact.No;
         if (group.Equals(BuiltInGroups.Followers, StringComparison.OrdinalIgnoreCase)) return _status.Follower(platform, userId);
         // Only a subscriber can have a tier, so nobody else costs an API call.
@@ -280,6 +343,13 @@ public sealed class CommandService : IPeriodicService, IDisposable
             }
         }
 
+        return Trigger(command, match, userKey, args);
+    }
+
+    private BotEvent Trigger(CommandDefinition command, CommandMatch match, string userKey,
+        Dictionary<string, object?> args, IReadOnlyDictionary<string, object?>? inputs = null,
+        IReadOnlyDictionary<string, object?>? rank = null)
+    {
         var (counter, userCounter) = _store.Increment(command.Id, userKey);
         args["counter"] = counter;
         args["userCounter"] = userCounter;
@@ -298,6 +368,10 @@ public sealed class CommandService : IPeriodicService, IDisposable
                 args[int.TryParse(name, NumberStyles.None, CultureInfo.InvariantCulture, out _) ? "group" + name : name] = value;
             }
         }
+        if (inputs is not null)
+            foreach (var (name, input) in inputs) args.TryAdd(name, input);
+        if (rank is not null)
+            foreach (var (name, value) in rank) args.TryAdd(name, value);
         // Presets come last so they can use the input, and never replace what the chat event set.
         foreach (var (name, value) in command.Arguments)
             if (name.Trim().Length > 0) args.TryAdd(name.Trim(), VariableResolver.Resolve(value, args));
@@ -340,7 +414,11 @@ public sealed class CommandService : IPeriodicService, IDisposable
         if (e.Type == ChatHub.MessageEvent) Handle(e);
     }
 
-    void IPeriodicService.Tick(DateTimeOffset now) => Cooldowns.Prune();
+    void IPeriodicService.Tick(DateTimeOffset now)
+    {
+        if (_requirements.IsValueCreated) _requirements.Value.Prune(_store.Snapshot);
+        else Cooldowns.Prune();
+    }
 
     // Commands name the user groups they allow or deny, so a rename in the Users & Groups page carries over.
     private void OnGroupRenamed(string oldName, string newName) => _store.RenameUserGroup(oldName, newName);
@@ -349,5 +427,6 @@ public sealed class CommandService : IPeriodicService, IDisposable
     {
         _groups.Renamed -= OnGroupRenamed;
         _subscription.Dispose();
+        RefundWaiting();
     }
 }

@@ -24,7 +24,22 @@ public static class Program
 
     private static int App(string folder, string version, string behaviour, string data, string[] args)
     {
-        void Say(string what) => File.AppendAllText(Path.Combine(data, "..", "started.txt"), $"{version} {what}\n");
+        void Say(string what)
+        {
+            // One writer at a time, or lines get lost. Another version may be writing right now.
+            for (var tries = 0; ; tries++)
+            {
+                try
+                {
+                    using var file = new FileStream(Path.Combine(data, "..", "started.txt"), FileMode.Append, FileAccess.Write, FileShare.Read | FileShare.Delete);
+                    file.Write(System.Text.Encoding.UTF8.GetBytes($"{version} {what}\n"));
+                    return;
+                }
+                catch (IOException) when (tries < 100) { Thread.Sleep(20); }
+            }
+        }
+        // A test that fails because this program crashed then says why.
+        AppDomain.CurrentDomain.UnhandledException += (_, e) => Say("crashed: " + e.ExceptionObject.ToString()!.ReplaceLineEndings(" "));
         Say(string.Join(' ', args.Prepend("start")));
         if (behaviour == "crash-at-once") return 3;   // before it could count
 

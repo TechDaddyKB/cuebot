@@ -98,7 +98,7 @@ Removes every tag from your YouTube broadcast.
 
 ## youtube.createPoll
 
-Starts a poll in your live YouTube chat. It needs a question and 2 to 4 options.
+Starts a poll in your live YouTube chat. It needs a question (up to 100 characters) and 2 to 4 options (up to 35 characters each).
 
 | Value | In Python | What to put in |
 | --- | --- | --- |
@@ -516,7 +516,7 @@ Times out a viewer in your live YouTube chat for some seconds. Fails when YouTub
 | Value | In Python | What to put in |
 | --- | --- | --- |
 | `user` | `user` | The viewer: their channel id (starts with UC), their @handle, or the name of someone who chatted recently. |
-| `duration` | `duration` | Optional. How long, in seconds, like 300. Leave it out for 300 (5 minutes). |
+| `duration` | `duration` | Optional. How long, in seconds, like 300. Leave it out for 300 (5 minutes). YouTube allows up to 86400 (24 hours); a longer time becomes 24 hours. |
 | `broadcastId` | `broadcast_id` | Optional. The id of a monitored broadcast. Leave it out for your latest live broadcast. |
 
 **Gives back:** Nothing.
@@ -535,7 +535,7 @@ Times out a viewer in your live YouTube chat for some seconds. Fails when YouTub
 
 ## youtube.unbanUser
 
-Lifts a ban or timeout. YouTube only lets Cuebot undo bans it placed itself since it started; use YouTube Studio for older ones.
+Lifts a ban. YouTube only lets Cuebot undo bans it placed itself since it started; use YouTube Studio for older ones. YouTube cannot end a timeout early.
 
 | Value | In Python | What to put in |
 | --- | --- | --- |

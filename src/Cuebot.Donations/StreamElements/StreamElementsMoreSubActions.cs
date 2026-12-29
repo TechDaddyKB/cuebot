@@ -215,7 +215,11 @@ internal static class StreamElementsMoreSubActions
                     Text("contestId", "Contest id")],
                 async (ctx, p, ct) =>
                 {
-                    var contest = await se.ContestActionAsync(p["action"].Trim().ToLowerInvariant(), p["contestId"], p["winner"], ct).ConfigureAwait(false);
+                    var action = p["action"].Trim().ToLowerInvariant();
+                    var id = p["contestId"].Trim();
+                    // A new contest is not active yet: "start" after "Create contest" means the one this action just made.
+                    if (id.Length == 0 && action == "start" && ctx.Args.TryGetValue("seContestId", out var created)) id = created?.ToString() ?? "";
+                    var contest = await se.ContestActionAsync(action, id, p["winner"], ct).ConfigureAwait(false);
                     ctx.Args["seContestId"] = contest.Id;
                 }),
             new StreamElementsStep("streamelements.getContest", "Get contest", [], async (ctx, _, ct) =>

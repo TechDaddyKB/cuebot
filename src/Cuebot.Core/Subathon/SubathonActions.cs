@@ -21,6 +21,7 @@ public static class SubathonFeatures
     {
         services.AddSingleton(sp => new SubathonService(sp.GetRequiredService<AppPaths>(), sp.GetRequiredService<ChatHub>(),
             sp.GetRequiredService<EventBus>(), sp.GetRequiredService<AppLog>()));
+        services.AddSingleton<Users.IViewerDataStore>(sp => sp.GetRequiredService<SubathonService>());
         // Ticked every second by the timer service, which also creates it at start-up.
         services.AddSingleton<IPeriodicService>(sp => sp.GetRequiredService<SubathonService>());
         services.AddSingleton<ISessionDataSource>(sp => new SubathonSessionData(sp.GetRequiredService<SubathonService>(), TimeProvider.System));
@@ -59,7 +60,7 @@ internal static class SubathonParams
         }
         catch (ArgumentException ex)
         {
-            throw new InvalidOperationException(ex.Message);
+            throw new InvalidOperationException(ex.Message).AsMissOf(ex);
         }
         return Task.FromResult(SubActionResult.Next);
     }

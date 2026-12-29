@@ -5,11 +5,12 @@ using Cuebot.Core.Actions;
 using Cuebot.Core.Commands;
 using Cuebot.Core.Desktop.Clipboard;
 using Cuebot.Core.Transfer;
+using Cuebot.Core.Transfer.StreamerBot.Folder;
 
 namespace Cuebot.App.ViewModels.Transfer;
 
 /// <summary>
-/// "Import / Export": paste or open a Cuebot or Streamer.bot import string, review it as a tree (include checkboxes,
+/// "Import / Export": read a whole Streamer.bot folder, or paste or open a Cuebot or Streamer.bot import string, review it as a tree (include checkboxes,
 /// conflict markers, add as copy / overwrite / skip), settle what it needs (OBS scenes, files, voices, accounts), import,
 /// then pick what to switch on (all automation comes in off). The review stays until it is closed. The export tab builds a
 /// Cuebot string or .cuebot file from selected actions, commands, timers and global variables.
@@ -22,6 +23,7 @@ public sealed class ImportExportViewModel : PageViewModel
     private readonly GlobalVariables _globals;
     private readonly IClipboardService? _clipboard;
     private ImportPlan? _plan;
+    private StreamerBotFolderPlan? _folderPlan;
     private ImportChanges? _imported;
     private string _importText = "";
     private string _importStatus = "";
@@ -34,22 +36,48 @@ public sealed class ImportExportViewModel : PageViewModel
 
     public const int ImportTab = 0;
     public const int ExportTab = 1;
+    public const int OtherBotTab = 2;
 
     /// <summary>The Import or the Export tab, so the Import and Export shortcuts open the right one.</summary>
     public int SelectedTab
     {
         get => _selectedTab;
-        set => SetProperty(ref _selectedTab, value);
+        set
+        {
+            if (!SetProperty(ref _selectedTab, value)) return;
+            if (value != OtherBotTab && OtherBot is { IsBusy: true }) OtherBot.CancelCommand.Execute(null);
+            OnPropertyChanged(nameof(ShowsIntro));
+        }
     }
 
+    /// <summary>The page's own words are about Cuebot and Streamer.bot exports; the other tab has its own.</summary>
+    public bool ShowsIntro => SelectedTab != OtherBotTab;
+
+    /// <summary>"Import from another bot": the report on a backup. Null hides the tab.</summary>
+    public MoveReportViewModel? OtherBot { get; }
+
+    /// <summary>"Bring everything from Streamer.bot". Null hides it.</summary>
+    public StreamerBotFolderViewModel? Folder { get; }
+
     public ImportExportViewModel(TransferService transfer, ProfileService profile, CommandStore commands, GlobalVariables globals,
-        IClipboardService? clipboard = null) : base("Import / Export")
+        IClipboardService? clipboard = null, MoveReportViewModel? otherBots = null, StreamerBotFolderViewModel? folder = null) : base("Import / Export")
     {
         _transfer = transfer;
         _profile = profile;
         _commands = commands;
         _globals = globals;
         _clipboard = clipboard;
+        OtherBot = otherBots;
+        Folder = folder;
+        if (folder is not null)
+        {
+            folder.Opened += ShowFolder;
+            folder.Said += text => ImportStatus = text;
+            folder.Work.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(MoveWork.IsOn)) OnPropertyChanged(nameof(IsWorking));
+            };
+        }
         PreviewCommand = new RelayCommand(Preview);
         ImportCommand = new AsyncRelayCommand(ImportAsync, () => HasPlan && !_importing);
         ImportWithoutBackupCommand = new AsyncRelayCommand(() => ImportAsync(withoutBackup: true), () => HasPlan && !_importing);
@@ -61,6 +89,8 @@ public sealed class ImportExportViewModel : PageViewModel
         CheckAgainCommand = new RelayCommand(CheckAgain);
         LeaveOffCommand = new RelayCommand(LeaveOff);
         ClearImportCommand = new RelayCommand(ClearImport);
+        OverwriteAllCommand = new RelayCommand(() => SetClashes("Overwrite"));
+        SkipAllCommand = new RelayCommand(() => SetClashes("Skip"));
         PasteCommand = new AsyncRelayCommand(PasteAsync);
         BuildExportCommand = new RelayCommand(BuildExport);
         CopyExportCommand = new AsyncRelayCommand(CopyExportAsync);
@@ -91,8 +121,33 @@ public sealed class ImportExportViewModel : PageViewModel
         private set => SetProperty(ref _previewHeader, value);
     }
 
-    public bool HasPlan => _plan is not null;
+    public bool HasPlan => _plan is not null || _folderPlan is not null;
+
+    /// <summary>The actions, commands and timers under review. Null also for a Streamer.bot folder that has none.</summary>
     public ImportPlan? Plan => _plan;
+    public bool HasItems => _plan is not null;
+
+    /// <summary>Some of it is here already, so one press can choose for all of it.</summary>
+    public bool HasItemClashes => _plan?.Items.Any(i => i.HasConflict) == true;
+    public IRelayCommand OverwriteAllCommand { get; }
+    public IRelayCommand SkipAllCommand { get; }
+
+    private void SetClashes(string mode)
+    {
+        foreach (var group in PreviewGroups) group.SetClashes(mode);
+        RefreshNeeds();
+    }
+
+    /// <summary>A whole Streamer.bot folder is under review, so the box for a code is not needed.</summary>
+    public bool IsFolder => _folderPlan is not null;
+
+    /// <summary>Nothing is under review or reported: the page offers the Streamer.bot folder first.</summary>
+    public bool ShowsFolderStart => Folder is not null && !HasReport;
+
+    public MoveWork? FolderWork => Folder?.Work;
+
+    /// <summary>A Streamer.bot folder is read or imported.</summary>
+    public bool IsWorking => Folder is { Work.IsOn: true };
 
     public ObservableCollection<ImportGroupViewModel> PreviewGroups { get; } = [];
     public ObservableCollection<string> ReportMapped { get; } = [];
@@ -197,74 +252,100 @@ public sealed class ImportExportViewModel : PageViewModel
             RaisePlanChanged();
             return;
         }
+        Show(plan, null);
+    }
+
+    private void ShowFolder(StreamerBotFolderPlan folder)
+    {
+        ImportText = "";
+        Show(folder.Items, folder);
+    }
+
+    private void Show(ImportPlan? plan, StreamerBotFolderPlan? folder)
+    {
         ClearPreview();
         ClearReport();
         _plan = plan;
+        _folderPlan = folder;
+        Folder?.Show(folder);
+        if (plan is not null) ShowItems(plan);
+        if (folder is not null)
+        {
+            PreviewHeader = (folder.Source.IsZip ? "From your Streamer.bot zip" : "From your Streamer.bot folder")
+                + (folder.Source.SavedAt is { } saved ? $" · last saved {saved.ToLocalTime():d MMMM yyyy}" : "");
+            if (folder.Parts.Count > 0) ImportStatus = (plan is null ? "" : ImportStatus + " ") + "Look at Also in this folder, too.";
+        }
+        RaisePlanChanged();
+    }
 
-        var header = _plan.Bundle.Header;
+    private void ShowItems(ImportPlan plan)
+    {
+        var header = plan.Bundle.Header;
         PreviewHeader = string.Join(" · ", new[]
         {
             header.Name.Length > 0 ? header.Name : "Untitled import",
             header.Author.Length > 0 ? "by " + header.Author : "",
             header.BundleVersion.Length > 0 ? "v" + header.BundleVersion : "",
-            _plan.Source == PayloadKind.StreamerBot ? "from Streamer.bot" : "Cuebot bundle",
+            plan.Source == PayloadKind.StreamerBot ? "from Streamer.bot" : "Cuebot bundle",
         }.Where(s => s.Length > 0)) + (header.Description.Length > 0 ? "\n" + header.Description : "");
 
         foreach (var (kind, title) in new[]
                  {
                      (TransferKind.Action, "Actions"), (TransferKind.Queue, "Queues"), (TransferKind.Command, "Commands"),
-                     (TransferKind.Timer, "Timers"), (TransferKind.Global, "Global variables"),
+                     (TransferKind.Timer, "Timers"), (TransferKind.TimerGroup, "Timer groups"), (TransferKind.ChatGame, "Chat games"), (TransferKind.Global, "Global variables"),
                  })
         {
-            var items = _plan.Of(kind).Select(i => new ImportItemViewModel(i)).ToList();
+            var items = plan.Of(kind).Select(i => new ImportItemViewModel(i)).ToList();
             if (items.Count > 0) PreviewGroups.Add(new ImportGroupViewModel(title, items, RefreshNeeds));
         }
         RefreshNeeds();
-        foreach (var line in _plan.Report.Mapped) ReportMapped.Add(line);
-        foreach (var p in _plan.Report.Placeholders) ReportPlaceholders.Add($"{p.ActionName}: {p.ItemKind} type {p.OriginalType}");
-        foreach (var w in _plan.Report.Warnings) ReportWarnings.Add(w);
-        var conflicts = _plan.Items.Count(i => i.HasConflict);
-        ImportStatus = $"{_plan.Items.Count} item(s) ready to import" + (conflicts > 0 ? $", {conflicts} conflict(s): yours stay as they are unless you choose Overwrite" : "")
+        foreach (var line in plan.Report.Mapped) ReportMapped.Add(line);
+        foreach (var p in plan.Report.Placeholders) ReportPlaceholders.Add($"{p.ActionName}: {p.ItemKind} type {p.OriginalType}");
+        foreach (var w in plan.Report.Warnings) ReportWarnings.Add(w);
+        var conflicts = plan.Items.Count(i => i.HasConflict);
+        ImportStatus = $"{plan.Items.Count} item(s) ready to import" + (conflicts > 0 ? $", {conflicts} you already have: choose below what happens with them" : "")
                        + (ReportPlaceholders.Count > 0 ? $", {ReportPlaceholders.Count} placeholder(s)" : "")
                        + (Needs.Any(n => n.IsUnresolved) ? ". Look at What it needs before you import" : "") + ".";
-        RaisePlanChanged();
     }
 
     public Task ImportAsync() => ImportAsync(withoutBackup: false);
 
     private async Task ImportAsync(bool withoutBackup)
     {
-        if (_plan is null) return;
+        if (!HasPlan) return;
+        var isFolder = IsFolder;
         _importing = true;
         BackupProblem = null;
         NotifyImport();
         try
         {
-            var changes = await _transfer.ApplyAsync(_plan, new ImportOptions { ContinueWithoutBackup = withoutBackup });
+            var options = new ImportOptions { ContinueWithoutBackup = withoutBackup };
+            StreamerBotFolderResult? folder = null;
+            if (isFolder && (folder = await Folder!.ApplyAsync(options)) is null) return;
+            var changes = folder?.Items ?? await _transfer.ApplyAsync(_plan!, options);
+            var hadItems = HasItems;
             ClearPreview();   // the report stays, to read what still needs a look
-            ImportStatus = "Imported: " + changes.Summary + ".";
+            ImportStatus = hadItems ? "Imported: " + changes.Summary + "." : "Imported your Streamer.bot data.";
             ResultLines.Add(ImportStatus);
+            foreach (var line in folder?.Lines ?? []) ResultLines.Add(line);
+            Folder?.ShowToDo(folder?.ToDo ?? []);
             if (changes.Renamed.Count > 0) ResultLines.Add("Renamed: " + string.Join("; ", changes.Renamed));
             if (changes.Backup is { } backup) ResultLines.Add($"A backup of what you had before is in Settings > Backups ({backup}).");
             else if (withoutBackup) ResultLines.Add("No backup was made before this import.");
             _imported = changes;
             foreach (var item in changes.Unresolved) UnresolvedLines.Add(Line(item));
-            foreach (var item in changes.SwitchedOff)
-            {
-                var row = new EnableItemViewModel(item);
-                row.PropertyChanged += (_, e) =>
-                {
-                    if (e.PropertyName == nameof(EnableItemViewModel.IsSelected)) EnableProblem = null;   // it asked about other ticks
-                    EnableCommand.NotifyCanExecuteChanged();
-                };
-                EnableItems.Add(row);
-            }
+            ShowEnableItems(changes.SwitchedOff);
             if (HasEnableItems) ImportStatus += " Everything that starts by itself is switched off. Pick what to switch on under Enable imported items.";
         }
         catch (ImportBackupException ex)
         {
-            BackupProblem = ex.Message + " Import anyway? Things you chose to overwrite cannot be brought back without a backup.";
+            BackupProblem = ex.Message + (isFolder ? " Import anyway? Without a backup you cannot go back to how it was."
+                : " Import anyway? Things you chose to overwrite cannot be brought back without a backup.");
             ImportStatus = "Not imported yet: the backup failed.";
+        }
+        catch (ImportFailedException ex) when (ex is { RolledBack: true, InnerException: OperationCanceledException })
+        {
+            ImportStatus = "Stopped. Nothing was imported; everything is as it was before.";
         }
         catch (Exception ex) when (ex is ImportFailedException or ImportProfileChangedException)
         {
@@ -274,6 +355,62 @@ public sealed class ImportExportViewModel : PageViewModel
         {
             _importing = false;
             RaisePlanChanged();
+        }
+    }
+
+    private void ShowEnableItems(IReadOnlyCollection<ImportedOffItem> items)
+    {
+        EnableItems.Clear();
+        var rows = items.Select(i => new EnableItemViewModel(i)).ToList();
+        var starts = _transfer.StartedBy(items);
+        foreach (var row in rows)
+        {
+            row.Starts = [.. rows.Where(r => r.Item.Kind == TransferKind.Action && starts[row.Item.Id].Contains(r.Item.Id))];
+            // A command that starts something Cuebot cannot do yet would only be silent in chat.
+            if (row.StartsNothing) row.IsSelected = false;
+        }
+        foreach (var row in rows)
+        {
+            row.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName != nameof(EnableItemViewModel.IsSelected)) return;
+                EnableProblem = null;   // it asked about other ticks
+                foreach (var starter in EnableItems.Where(r => r.Starts.Contains(row)))
+                {
+                    if (row.IsSelected && starter.CanTickItself) starter.IsSelected = true;
+                    else if (starter.StartsNothing) starter.IsSelected = false;
+                    starter.RaiseNote();
+                }
+                EnableCommand.NotifyCanExecuteChanged();
+            };
+            EnableItems.Add(row);
+        }
+    }
+
+    /// <summary>The page is shown: what an earlier import left off is offered again, until it is on or the user leaves it off.</summary>
+    public void ShowWaiting()
+    {
+        if (HasReport || _importing) return;
+        if (Folder is { HasToDo: false }) Folder.ShowToDo(_transfer.ToDo);
+        if (HasEnableItems) return;
+        var waiting = _transfer.Waiting();
+        if (waiting.Count == 0) return;
+        var needs = _transfer.Recheck(waiting);
+        ShowEnableItems([.. waiting]);
+        ShowNeeds(needs);
+        RaisePlanChanged();
+    }
+
+    private void ShowNeeds(IReadOnlyList<ImportUnresolvedItem> now)
+    {
+        UnresolvedLines.Clear();
+        foreach (var item in now) UnresolvedLines.Add(Line(item));
+        foreach (var row in EnableItems)
+        {
+            var before = row.HasNeeds;
+            row.Needs = now.FirstOrDefault(u => u.Id == row.Item.Id)?.Needs ?? [];
+            if (row.HasNeeds && !before) row.IsSelected = false;
+            else if (!row.HasNeeds && before && row.CanTickItself && !row.StartsNothing) row.IsSelected = true;   // it only waited for this
         }
     }
 
@@ -297,6 +434,9 @@ public sealed class ImportExportViewModel : PageViewModel
             {
                 var waiting = _transfer.Recheck(picked).Select(u => u.Id).ToHashSet();
                 picked.RemoveAll(i => waiting.Contains(i.Id));
+                // Nor what only starts one that stays off.
+                var on = picked.Select(i => i.Id).ToHashSet();
+                picked.RemoveAll(i => EnableItems.First(r => r.Item == i).Starts is { Count: > 0 } starts && starts.All(s => EnableItems.Contains(s) && !on.Contains(s.Item.Id)));
             }
             if (picked.Count == 0)
             {
@@ -319,7 +459,12 @@ public sealed class ImportExportViewModel : PageViewModel
             return;
         }
         ResultLines.Add(ImportStatus);
-        foreach (var row in EnableItems.Where(i => picked.Contains(i.Item)).ToList()) EnableItems.Remove(row);
+        foreach (var row in EnableItems.Where(i => picked.Contains(i.Item)).ToList())
+        {
+            EnableItems.Remove(row);
+            row.IsOn = true;
+        }
+        foreach (var row in EnableItems) row.RaiseNote();
         RaisePlanChanged();
     }
 
@@ -333,12 +478,9 @@ public sealed class ImportExportViewModel : PageViewModel
         {
             RefreshNeeds();
         }
-        else if (_imported is { } imported)
+        else
         {
-            var now = _transfer.Recheck(imported);
-            UnresolvedLines.Clear();
-            foreach (var item in now) UnresolvedLines.Add(Line(item));
-            foreach (var row in EnableItems) row.Needs = now.FirstOrDefault(u => u.Id == row.Item.Id)?.Needs ?? [];
+            ShowNeeds(_imported is { } imported ? _transfer.Recheck(imported) : _transfer.Recheck([.. EnableItems.Select(r => r.Item)]));
         }
         RaisePlanChanged();
     }
@@ -386,6 +528,7 @@ public sealed class ImportExportViewModel : PageViewModel
 
     private void LeaveOff()
     {
+        _transfer.LeaveOff(EnableItems.Select(r => r.Item));
         EnableItems.Clear();
         EnableProblem = null;
         ImportStatus = "Left switched off. You can switch them on later on the Actions, Commands and Timers pages.";
@@ -422,6 +565,8 @@ public sealed class ImportExportViewModel : PageViewModel
     private void ClearPreview()
     {
         _plan = null;
+        _folderPlan = null;
+        Folder?.Show(null);
         PreviewHeader = "";
         PreviewGroups.Clear();
         Needs.Clear();
@@ -435,6 +580,7 @@ public sealed class ImportExportViewModel : PageViewModel
         ReportPlaceholders.Clear();
         ReportWarnings.Clear();
         ResultLines.Clear();
+        Folder?.ShowToDo([]);
         UnresolvedLines.Clear();
         _imported = null;
         EnableItems.Clear();
@@ -445,6 +591,10 @@ public sealed class ImportExportViewModel : PageViewModel
     {
         OnPropertyChanged(nameof(HasPlan));
         OnPropertyChanged(nameof(Plan));
+        OnPropertyChanged(nameof(HasItems));
+        OnPropertyChanged(nameof(HasItemClashes));
+        OnPropertyChanged(nameof(IsFolder));
+        OnPropertyChanged(nameof(ShowsFolderStart));
         OnPropertyChanged(nameof(HasPlaceholders));
         OnPropertyChanged(nameof(HasReportWarnings));
         OnPropertyChanged(nameof(HasMapped));
@@ -461,6 +611,8 @@ public sealed class ImportExportViewModel : PageViewModel
     public ObservableCollection<ExportChoiceViewModel> ExportActions { get; } = [];
     public ObservableCollection<ExportChoiceViewModel> ExportCommands { get; } = [];
     public ObservableCollection<ExportChoiceViewModel> ExportTimers { get; } = [];
+    public ObservableCollection<ExportChoiceViewModel> ExportTimerGroups { get; } = [];
+    public ObservableCollection<ExportChoiceViewModel> ExportChatGames { get; } = [];
     public ObservableCollection<ExportChoiceViewModel> ExportGlobals { get; } = [];
 
     public string ExportName
@@ -528,6 +680,8 @@ public sealed class ImportExportViewModel : PageViewModel
         foreach (var a in ExportActions.Where(c => c.IsSelected)) selection.ActionIds.Add(a.Id);
         foreach (var c in ExportCommands.Where(c => c.IsSelected)) selection.CommandIds.Add(c.Id);
         foreach (var t in ExportTimers.Where(c => c.IsSelected)) selection.TimerIds.Add(t.Id);
+        foreach (var g in ExportTimerGroups.Where(c => c.IsSelected)) selection.TimerGroupIds.Add(g.Id);
+        foreach (var g in ExportChatGames.Where(c => c.IsSelected)) selection.ChatGameIds.Add(g.Id);
         foreach (var g in ExportGlobals.Where(c => c.IsSelected)) selection.GlobalNames.Add(g.Name);
         return selection;
     }
@@ -538,12 +692,15 @@ public sealed class ImportExportViewModel : PageViewModel
         if (bundle.IsEmpty)
         {
             ExportString = "";
-            ExportStatus = "Select at least one action, command, timer or global variable.";
+            ExportStatus = "Select at least one action, command, timer, timer group, chat game or global variable.";
             return;
         }
         ExportString = TransferCodec.Encode(bundle);
         ExportStatus = $"{bundle.Actions.Count} action(s), {bundle.Queues.Count} queue(s), {bundle.Commands.Count} command(s), "
-                       + $"{bundle.Timers.Count} timer(s), {bundle.Globals.Count} global(s) · {ExportString.Length:N0} characters.";
+                       + $"{bundle.Timers.Count} timer(s), "
+                       + (bundle.TimerGroups is { Count: > 0 } groups ? $"{groups.Count} timer group(s), " : "")
+                       + (bundle.ChatGames is { Count: > 0 } games ? $"{games.Count} chat game(s), " : "")
+                       + $"{bundle.Globals.Count} global(s) · {ExportString.Length:N0} characters.";
     }
 
     /// <summary>Indented bundle JSON for a .cuebot file, or null when nothing is selected.</summary>
@@ -552,7 +709,7 @@ public sealed class ImportExportViewModel : PageViewModel
         var bundle = _transfer.Export(Selection());
         if (bundle.IsEmpty)
         {
-            ExportStatus = "Select at least one action, command, timer or global variable.";
+            ExportStatus = "Select at least one action, command, timer, timer group, chat game or global variable.";
             return null;
         }
         return TransferCodec.ToJson(bundle);
@@ -579,6 +736,8 @@ public sealed class ImportExportViewModel : PageViewModel
         Sync(ExportActions, snapshot.Actions.OrderBy(a => a.Group).ThenBy(a => a.Name).Select(a => (a.Id, a.Name, a.Group)));
         Sync(ExportCommands, _commands.Snapshot.OrderBy(c => c.Group).ThenBy(c => c.Name).Select(c => (c.Id, c.Name, c.Group)));
         Sync(ExportTimers, snapshot.Timers.OrderBy(t => t.Name).Select(t => (t.Id, t.Name, "")));
+        Sync(ExportTimerGroups, snapshot.TimerGroups.OrderBy(g => g.Name).Select(g => (g.Id, g.Name, "")));
+        Sync(ExportChatGames, snapshot.ChatGames.OrderBy(g => g.Name).Select(g => (g.Id, g.Name, "")));
         Sync(ExportGlobals, _globals.Snapshot().OrderBy(g => g.Name).Select(g => (Guid.Empty, g.Name, g.Persisted ? "" : "temporary")));
     }
 
@@ -637,6 +796,14 @@ public sealed class ImportGroupViewModel : ObservableObject
     public string Title { get; }
     public string Header => $"{Title} ({Items.Count})";
     public IReadOnlyList<ImportItemViewModel> Items { get; }
+
+    /// <summary>The same choice for every item that is here already.</summary>
+    internal void SetClashes(string mode)
+    {
+        _settingAll = true;
+        foreach (var item in Items.Where(i => i.HasConflict)) item.Mode = mode;
+        _settingAll = false;
+    }
 
     /// <summary>Ticks or clears every item; null when mixed.</summary>
     public bool? IncludeAll
@@ -738,14 +905,40 @@ public sealed class EnableItemViewModel(ImportedOffItem item) : ObservableObject
 {
     // Code, programs and the like need the user's own tick; so does what its author had switched off, or misses something.
     private bool _isSelected = item.WasOn && !item.NeedsReview && item.Unresolved.Count == 0;
+    private bool _isOn;
     private IReadOnlyList<ImportDependency> _needs = item.Unresolved;
 
     public ImportedOffItem Item { get; } = item;
     public string Text { get; } = $"{item.Name} ({item.Kind.ToString().ToLowerInvariant()})";
     public bool NeedsReview => Item.NeedsReview;
 
-    public string Note { get; } = item.NeedsReview ? item.ReviewReason + " Tick it only after you have read it on the Actions page."
-        : item.WasOn ? "" : "Was switched off in the import.";
+    /// <summary>For a command or timer: the actions it starts that came in switched off, too.</summary>
+    public IReadOnlyList<EnableItemViewModel> Starts { get; internal set; } = [];
+
+    /// <summary>It was switched on from the list.</summary>
+    internal bool IsOn
+    {
+        get => _isOn;
+        set => _isOn = value;
+    }
+
+    /// <summary>Nothing speaks against switching it on once what it needs is there.</summary>
+    internal bool CanTickItself => Item is { WasOn: true, NeedsReview: false };
+
+    /// <summary>Everything it starts is off and not ticked.</summary>
+    internal bool StartsNothing => Starts.Count > 0 && Starts.All(s => !s.IsOn && !s.IsSelected);
+    public bool CanTick => !StartsNothing;
+
+    internal void RaiseNote()
+    {
+        OnPropertyChanged(nameof(CanTick));
+        OnPropertyChanged(nameof(Note));
+        OnPropertyChanged(nameof(HasNote));
+    }
+
+    public string Note => StartsNothing ? $"Tick {string.Join(" or ", Starts.Take(3).Select(s => s.Item.Name))} first. Without it, this does nothing."
+        : Item.NeedsReview ? Item.ReviewReason + " Tick it only after you have read it on the Actions page."
+        : Item.WasOn ? "" : "Was switched off in the import.";
     public bool HasNote => Note.Length > 0;
 
     /// <summary>What it needs that is missing or was not checked; switching it on asks first.</summary>
@@ -767,7 +960,11 @@ public sealed class EnableItemViewModel(ImportedOffItem item) : ObservableObject
     public bool IsSelected
     {
         get => _isSelected;
-        set => SetProperty(ref _isSelected, value);
+        set
+        {
+            if (value && StartsNothing) OnPropertyChanged();   // the box goes back to empty
+            else SetProperty(ref _isSelected, value);
+        }
     }
 }
 

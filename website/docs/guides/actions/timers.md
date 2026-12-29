@@ -20,6 +20,44 @@ The quick way to a message every so many minutes:
 Cuebot makes the timer and the action that posts the message. It posts only while you are live, and only when someone
 has chatted since the last one, so it never talks to an empty room.
 
+## Take turns with a timer group
+
+Have several reminders? Put them in one group. Each time the wait is over, the next one gets its turn, so chat never
+gets them all at once.
+
+1. Open the **Timer groups** card and click **+ Timer group**. Give it a name, like `Reminders`.
+2. Set **Every … seconds**, like `600` for 10 minutes. The first turn comes after one full wait.
+3. Click **+ Message** and type a text to post, or click **+ Action** and pick an action you already made. Use the
+   arrows to change the order.
+
+If you like, set the extras:
+
+- **Shuffle**: takes the items in random order. Each one gets a turn before any comes back.
+- **Min chat lines**: also waits until viewers wrote this many messages since the last turn. If the wait is over and
+  chat is quiet, the turn comes as soon as the lines are there. Commands count. Cuebot's own messages do not.
+- **Only while live**: skips turns while you are offline.
+- **Platforms**: where the group posts. Tick none to use every connected platform. With **Only while live** on, you
+  must be live on one of the ticked platforms.
+- The platform list **next to an item**: where only that item posts. Tick none to use the group's platforms.
+
+Good to know:
+
+- Messages are posted exactly as you typed them. For variables like `%user%`, make an action and add that.
+- For an action, the platforms work on its **Send chat message (any platform)** steps. A step set to a platform that is
+  not ticked posts nothing. Steps made for one platform, like the Twitch ones, always post there.
+- Items that are off, empty or deleted are skipped. An action that fails uses up its turn.
+- A group never runs two items at once. The next wait starts when the item is done.
+- After a restart, the group goes on where it was, after one full wait.
+
+The switch next to the name pauses one group. **All groups** pauses every group.
+
+Actions can control a group too. **Set timer group state** turns it on or off, and this is saved. **Run next timer group
+item** gives the next item its turn without the wait; the chat and live rules still count. Then `%timerGroupStarted%`
+says if a turn started. An action in a group gets `%timerGroupName%`, `%timerGroupId%` and `%chatLines%`.
+
+To share a group, tick it on the **Export** tab of **Import / Export**. Keep **Include what the
+selected actions use** ticked to bring its actions along. An imported group starts switched off, unless you choose to switch it on.
+
 ## Make a timer
 
 For everything else a timer can start:
@@ -51,7 +89,8 @@ The status line under the timer tells you what happens next, like `Next in 12:30
 - Changing how often it goes off (the seconds, **Random interval**, **Cron** or **Repeat**), or switching it off and
   on, starts the countdown again.
 - **Min chat lines**: when fewer chat messages came in, the timer **skips that round** and tries again one whole wait
-  later. It does not go off the moment the lines arrive. Every chat message Cuebot sees counts, on any platform.
+  later. It does not go off the moment the lines arrive. Every chat message Cuebot sees counts, on any platform,
+  but someone other than Cuebot must have written too.
 - **Only while live**: while you are offline, the timer skips the round the same way. A platform Cuebot has not heard
   from yet counts as offline.
 

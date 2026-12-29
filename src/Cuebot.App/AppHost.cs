@@ -42,6 +42,15 @@ public sealed class AppHost : IAsyncDisposable
 
     private AppHost(ServiceProvider services) => _services = services;
 
+    /// <summary>The tab "Import from another bot", and the Streamer.bot folder on the tab "Import".</summary>
+    internal static void AddImportPage(IServiceCollection services) => services
+        .AddSingleton<ViewModels.Transfer.StreamerBotFolderViewModel>()
+        .AddSingleton<ViewModels.Transfer.MoveReportViewModel>()
+        .AddSingleton<ViewModels.Transfer.MoveImportViewModel>()
+        .AddSingleton<ViewModels.Transfer.MoveAfterViewModel>()
+        .AddSingleton<ViewModels.Transfer.MoveWaitingViewModel>()
+        .AddSettingsFile<ViewModels.Transfer.MoveAnswers>("import-answers.json");
+
     /// <param name="paths">Data folder.</param>
     /// <param name="settings">The shell's already-loaded app.json; loaded from the data folder when null.</param>
     /// <param name="overrides">Last-minute registrations that replace defaults (tests: fake HTTP endpoints).</param>
@@ -80,6 +89,7 @@ public sealed class AppHost : IAsyncDisposable
         services.AddSingleton<Cuebot.Core.Desktop.Clipboard.IClipboardService, Cuebot.App.Views.Extras.Desktop.AvaloniaClipboardService>();
         services.AddSingleton<Cuebot.Core.Desktop.Notifications.IToastPresenter, Cuebot.App.Views.Extras.Desktop.AvaloniaToastPresenter>();
         services.AddSingleton(settings);
+        AddImportPage(services);
         services.AddSettingsFile<ViewModels.Chat.ChatPageSettings>("chat-page.json");
         services.AddSettingsFile<ViewModels.Home.DashboardSettings>("dashboard.json");
         services.AddSingleton(_ => new BackupService(paths, () => settings.Settings.Backups.Keep));
@@ -102,6 +112,12 @@ public sealed class AppHost : IAsyncDisposable
         // Every way to import (the page, the REST API, the Assistant's tools) backs up before it replaces anything.
         host.Get<Cuebot.Core.Transfer.TransferService>().BackupBeforeReplace =
             () => settings.Settings.Backups.BeforeImport && host.Backups.HasData ? host.Backups.Create("import").Name : null;
+        // The move from another bot always backs up first. One that was cut off is repaired before anything runs or is shown.
+        var move = host.Get<Cuebot.Core.Transfer.Profile.Import.ProfileImportService>();
+        move.Backup = () => host.Backups.HasData ? host.Backups.CreateComplete(BackupService.BeforeMoveReason).Name : null;
+        move.Recover();
+        host.Get<Cuebot.Core.Transfer.StreamerBot.Folder.StreamerBotFolderImport>().Backup = move.Backup;
+        host.Get<Cuebot.Core.Points.PointsService>().BackupBeforeReset = () => host.Backups.CreateWith("points-reset", Cuebot.Core.Variables.UserVariables.FileName, paths).Name;
         return host;
     }
 
@@ -135,6 +151,7 @@ public sealed class AppHost : IAsyncDisposable
         Get<Cuebot.Core.Store.PointsStore>();
         Get<Cuebot.Core.Media.MediaRequests>();   // media requests from chat
         Get<ActionEngine>().Start();
+        Get<Cuebot.Core.Overlays.Wheels.WheelService>().Start();
         Get<TimerService>().Start();
         Get<Cuebot.Core.Users.ViewerData>().Start();   // YouTube data retention
         GetAll<Cuebot.Core.Users.IdentityLinks>().FirstOrDefault()?.Start();   // link and note retention, YouTube 30-day refresh
@@ -142,6 +159,7 @@ public sealed class AppHost : IAsyncDisposable
         var pruned = Cuebot.Core.Storage.DataRetention.PruneDataFolder(Get<AppPaths>(), DateTime.Now);
         if (pruned > 0) log.Info("Cuebot", $"Deleted {pruned} report(s) and cached image(s) older than {Cuebot.Core.Storage.DataRetention.KeepDays} days");
         PruneModLog(log);
+        Get<Cuebot.Core.Transfer.Profile.SourceProfileReader>().CleanUp();   // private copies a crash left behind
 
         WireKickEvents();   // before Kick and the portal relay start, so the first connection already registers
 

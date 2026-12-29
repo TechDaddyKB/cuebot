@@ -1,0 +1,21 @@
+[
+  "0s alice: !hello there world -> Hello runs (command '!hello', input 'there world', count 1, own 1); Hello too runs (command '!hello', input 'there world', count 1, own 1)",
+  "1s alice: !hi -> Hello waits (User 29s, all 9s, own 29s)",
+  "2s bob: !HELLO -> Hello waits (Global 8s, all 8s, own 0s); Hello too runs (command '!hello', input '', count 2, own 1)",
+  "3s carol: !hello -> Hello runs (command '!hello', input '', count 2, own 1); Hello too runs (command '!hello', input '', count 3, own 1)",
+  "11s bob: !hello -> Hello runs (command '!hello', input '', count 3, own 1); Hello too runs (command '!hello', input '', count 4, own 2)",
+  "12s alice: !hello -> Hello waits (User 18s, all 9s, own 18s); Hello too runs (command '!hello', input '', count 5, own 2)",
+  "12s alice: !hellothere -> ",
+  "12s alice: say !hello -> ",
+  "12s alice: !list -> List only refuses (role, needs Broadcaster)",
+  "13s alice: !list -> ",
+  "18s alice: !list -> List only refuses (role, needs Broadcaster)",
+  "18s bob: !list -> List only runs (command '!list', input '', count 1, own 1)",
+  "19s bob: !list -> List only waits (User 59s, all 0s, own 59s)",
+  "19s mallory: !open -> Not mallory refuses (denyList, needs Everyone)",
+  "19s alice: !open -> Not mallory runs (command '!open', input '', count 1, own 1)",
+  "20s mallory: !open -> Not mallory runs (command '!open', input '', count 2, own 1)",
+  "20s alice: !off -> ",
+  "20s alice: !hello -> ",
+  "20s alice: !hello -> "
+]

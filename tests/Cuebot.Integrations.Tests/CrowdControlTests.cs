@@ -137,10 +137,15 @@ public sealed class CrowdControlTests : IAsyncLifetime
         Assert.Equal("gs-1", start.Args["gameSessionId"]);
         Assert.Equal("Minecraft", _service.Session!.GameName);
         socket.Push("""{"domain":"pub","type":"game-session-pause","payload":{"gameSessionID":"gs-1","gamePausedAt":1793141800000,"gamePausedUntil":1793141860000}}""");
-        Assert.Equal(true, (await _env.WaitForEventAsync(CrowdControlEvents.GameSessionPaused)).Args["paused"]);
+        var pause = await _env.WaitForEventAsync(CrowdControlEvents.GameSessionPaused);
+        Assert.Equal(true, pause.Args["paused"]);
+        Assert.Equal("Minecraft", pause.Args["gameName"]);
         Assert.True(_service.Session.Paused);
+        socket.Push("""{"domain":"pub","type":"game-session-pause","payload":{"gameSessionID":"gs-1","gamePausedAt":0}}""");
+        await _env.WaitForEventAsync(CrowdControlEvents.GameSessionPaused, e => e.Args["paused"] is false);
         socket.Push("""{"domain":"pub","type":"game-session-stop","payload":{"gameSessionID":"gs-1"}}""");
-        await _env.WaitForEventAsync(CrowdControlEvents.GameSessionEnd);
+        var end = await _env.WaitForEventAsync(CrowdControlEvents.GameSessionEnd);
+        Assert.Equal(("Minecraft", "Minecraft (Server)", "Minecraft"), (end.Args["gameName"], end.Args["gamePackName"], end.Args["game.name"]));
         Assert.Null(_service.Session);
 
         Assert.Single(_env.Events(CrowdControlEvents.EffectRequest));
@@ -211,6 +216,22 @@ public sealed class CrowdControlTests : IAsyncLifetime
         Assert.Single(_env.Server.Attempts);
         Assert.Empty(_env.Events(CrowdControlEvents.Connected));
         Assert.DoesNotContain(Key, _env.AllLogText());
+    }
+
+    [Fact]
+    public async Task Starts_a_new_connection_before_the_two_hour_limit()
+    {
+        Assert.Equal(TimeSpan.FromMinutes(115), IntegrationsTimings.Default.PubSubLifetime);
+        await _service.DisposeAsync();
+        _service = new CrowdControlService(_env.Settings, _env.Bus, _env.Log, _env.Server.Create,
+            TestTimings.Fast with { PubSubLifetime = TimeSpan.FromMilliseconds(100) }, new Uri("wss://pubsub.test/"));
+        await _service.ConnectAsync();
+        var socket = await _env.Server.NextAsync();
+        await socket.NextSentAsync();
+        socket.Push(Accepted);
+        var again = await _env.Server.NextAsync();
+        Assert.Equal("subscribe", (await again.NextJsonAsync()).GetProperty("action").GetString());
+        Assert.Contains("2 hours", (string)(await _env.WaitForEventAsync(CrowdControlEvents.Disconnected)).Args["reason"]!);
     }
 
     [Fact]

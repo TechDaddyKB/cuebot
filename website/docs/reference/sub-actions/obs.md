@@ -197,7 +197,7 @@ Copies a source in a scene, with its position and crop, into the same or another
 | **Connection** | Which OBS to use, if you connected more than one. Type its name from your OBS settings in Cuebot. Leave empty to use your main OBS. |
 | **Scene** | The scene the source is in. |
 | **Source** | The source, exactly as OBS shows it, like "Webcam". |
-| **Into scene** | The scene to put the copy in. Leave empty for the same scene. |
+| **Into scene** | The scene to put the copy in. Leave empty for the same scene. With a Canvas chosen, Cuebot looks for it on that canvas first, then on your main canvas. |
 | **Save the answer in variable** | The name of the variable that will hold the copy's number. Leave empty to not keep it. The default is obsSceneItemId. Starts as: `obsSceneItemId`. |
 | **Canvas** | Only for a second canvas (OBS 32.1+, e.g. a vertical canvas from a plugin); leave empty for the main one |
 
@@ -240,7 +240,7 @@ Reads every audio setting of a source at once: mute, volume, balance, delay, mon
 | `%obsAudioVolumeDb%` | The volume in dB |
 | `%obsAudioBalance%` | 0 left, 0.5 middle, 1 right |
 | `%obsAudioSyncOffset%` | The delay in milliseconds |
-| `%obsAudioMonitorType%` | None, MonitorOnly or MonitorAndOutput |
+| `%obsAudioMonitorType%` | None, MonitorOnly or MonitorAndOutput. On OBS 33 and newer, MonitorOnly means that you hear it but all its audio tracks are off |
 | `%obsAudioTracks%` | Which tracks are on, as JSON text |
 
 <small>Type id: `obs.getAudioSettings`</small>
@@ -867,7 +867,7 @@ Chooses whether you hear an audio source in your headphones: great for alerts on
 | --- | --- |
 | **Connection** | Which OBS to use, if you connected more than one. Type its name from your OBS settings in Cuebot. Leave empty to use your main OBS. |
 | **Input** | The audio source exactly as OBS shows it, like "Music" or "Mic/Aux". |
-| **Monitoring** | None: you do not hear it. MonitorOnly: only you hear it (not the stream). MonitorAndOutput: you and the stream hear it. Options: None, MonitorOnly, MonitorAndOutput. Starts as: `MonitorOnly`. |
+| **Monitoring** | None: you do not hear it. MonitorOnly: only you hear it (not the stream or the recording). MonitorAndOutput: you and the stream hear it. OBS 33 and newer has no "monitor only" of its own: Cuebot then switches off all audio tracks of the source, and puts them back when you later choose None or MonitorAndOutput with this step. If you change the monitoring in OBS itself, tick the tracks there too. Options: None, MonitorOnly, MonitorAndOutput. Starts as: `MonitorOnly`. |
 
 <small>Type id: `obs.setAudioMonitor`</small>
 
@@ -1407,7 +1407,7 @@ Saves a picture of a source or scene to a file on the OBS computer.
 | Setting | What to put in |
 | --- | --- |
 | **Connection** | Which OBS to use, if you connected more than one. Type its name from your OBS settings in Cuebot. Leave empty to use your main OBS. |
-| **Source or scene** | The source or scene to photograph, exactly as OBS shows it. Leave empty for the scene that is live now. |
+| **Source or scene** | The source or scene to photograph, exactly as OBS shows it. Leave empty for the scene that is live now. Fill it in when you choose a Canvas: only the main canvas has a live scene. |
 | **File** | Where to save it, as a full path on the OBS computer, like "C:\Pictures\shot.png". The ending (png, jpg, bmp or webp) picks the picture type. |
 | **Width** | Picture width in pixels, 8 to 4096. Leave empty to keep the normal size. |
 | **Height** | Picture height in pixels, 8 to 4096. Leave empty to keep the normal size. |
@@ -1430,7 +1430,7 @@ Takes a picture of a source or scene and keeps it in a variable (as a data: link
 | Setting | What to put in |
 | --- | --- |
 | **Connection** | Which OBS to use, if you connected more than one. Type its name from your OBS settings in Cuebot. Leave empty to use your main OBS. |
-| **Source or scene** | The source or scene to photograph. Leave empty for the scene that is live now. |
+| **Source or scene** | The source or scene to photograph. Leave empty for the scene that is live now. Fill it in when you choose a Canvas: only the main canvas has a live scene. |
 | **Format** | The picture type: png, jpg, webp or bmp. Options: png, jpg, webp, bmp. Starts as: `png`. |
 | **Width** | Picture width in pixels, 8 to 4096. Leave empty for the normal size. |
 | **Height** | Picture height in pixels, 8 to 4096. Leave empty for the normal size. |

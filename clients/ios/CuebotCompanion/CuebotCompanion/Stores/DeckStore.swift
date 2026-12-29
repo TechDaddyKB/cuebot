@@ -93,6 +93,7 @@ final class DeckStore {
             decksError = nil
         } catch {
             if Task.isCancelled || mine != listGeneration { return }  // a newer load is on its way
+            refused = error == .unauthorized
             decksError = ConnectionMessage.describe(error)
             return
         }
@@ -117,6 +118,7 @@ final class DeckStore {
     func retry() async {
         stop()
         decksError = nil
+        refused = false
         await reloadList()
     }
 
@@ -160,6 +162,13 @@ final class DeckStore {
                     self.deckId = nil
                     self.decks = self.decks.filter { $0.id != id }
                     self.decksError = "This deck is off or was removed."
+                    // A Cuebot that was set up again has other decks and another token: then only pairing again helps.
+                    do {
+                        _ = try await client.decks()
+                    } catch {
+                        guard generation == self.streamGeneration, (error as? CuebotError) == .unauthorized else { return }
+                        self.refused = true
+                    }
                     return
                 }
                 self.refused = reason == .unauthorized

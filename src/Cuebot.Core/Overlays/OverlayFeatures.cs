@@ -32,6 +32,11 @@ public static class OverlayFeatures
         services.AddSingleton(sp => new OverlayAlertQueue(sp.GetRequiredService<OverlayFeed>()));
         services.AddSingleton<ISubActionHandler, AlertQueueSubAction>();
         services.AddSingleton<ISubActionHandler, ShowAlertSubAction>();
+        services.AddSingleton<OverlayLive>();
+        Wheels.WheelStep.Register(services);
+        services.AddSingleton<ISubActionHandler, LayerStep>();
+        services.AddSingleton<ISubActionHandler, ShowOnceStep>();
+        services.AddSingleton<ISubActionHandler, StopOnceStep>();
         services.AddSingleton(sp => new OverlayEventBridge(sp.GetRequiredService<EventBus>(), sp.GetRequiredService<OverlayFeed>(),
             sp.GetServices<IOverlayEventAdapter>(), sp.GetRequiredService<AppLog>(), sp.GetService<EmoteService>(),
             sp.GetService<Chat.Pronouns.PronounService>(), sp.GetService<Chat.AccountStandings>())
@@ -41,6 +46,7 @@ public static class OverlayFeatures
         services.AddSingleton(sp => new SessionDataStore(sp.GetRequiredService<AppPaths>(), sp.GetRequiredService<AppLog>(),
             sp.GetRequiredService<EventBus>(), sp.GetRequiredService<OverlayFeed>(), sp.GetRequiredService<OverlayEventBridge>(),
             sources: sp.GetServices<ISessionDataSource>()));
+        services.AddSingleton<Users.IViewerDataStore>(sp => sp.GetRequiredService<SessionDataStore>());
         services.AddSingleton<IPeriodicService>(sp => sp.GetRequiredService<SessionDataStore>());
         services.AddSingleton<ISubActionHandler, StreamTotalsGetSubAction>();
         services.AddSingleton<ISubActionHandler, StreamTotalsResetSubAction>();

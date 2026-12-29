@@ -82,7 +82,7 @@ internal sealed class EventSubSession(
                 break;
             case EventSubMessageTypes.Notification:
                 if (deduplicator.TryAdd(message.MessageId))
-                    listener.OnNotification(new EventSubNotification(message.MessageId, message.SubscriptionType, message.Event));
+                    listener.OnNotification(new EventSubNotification(message.MessageId, message.SubscriptionType, message.Event, message.Timestamp));
                 break;
             case EventSubMessageTypes.Reconnect:
                 await BeginReconnectAsync(message.ReconnectUrl, ct).ConfigureAwait(false);

@@ -2,6 +2,7 @@ using System.Globalization;
 using System.IO.Compression;
 using System.Text.Json;
 using Cuebot.Core;
+using Cuebot.Core.Points;
 using Cuebot.Core.Storage;
 using Cuebot.Speech;
 
@@ -50,6 +51,10 @@ public sealed class BackupService
 
     /// <summary>The reason of the backup of what a newer version had written, made when its update was undone: pinned as well.</summary>
     public const string UndoneUpdateReason = "undone-update";
+
+    /// <summary>The reason of the backup before everything from another bot came in. The newest <see cref="KeepBeforeMove"/> stay, whatever "keep the newest" says.</summary>
+    public const string BeforeMoveReason = "before-move";
+    private const int KeepBeforeMove = 2;
 
     /// <summary>In a zip's comment: the files that were there but could not be read, so a restore leaves them alone.</summary>
     private const string SkippedComment = "cuebot-skipped:";
@@ -145,6 +150,16 @@ public sealed class BackupService
     /// <exception cref="IOException">A file could not be read, or changed while it was.</exception>
     public BackupInfo CreateComplete(string reason) => Create(reason, prune: true, complete: true);
 
+    /// <summary>Like <see cref="Create(string)"/>, but fails when this file of the open profile is not in it: for data about to be deleted.</summary>
+    /// <exception cref="IOException">The file could not be read. The backup of everything else stays.</exception>
+    public BackupInfo CreateWith(string reason, string file, AppPaths profile)
+    {
+        var info = CreateComplete(reason);
+        var entry = Path.GetRelativePath(Root, profile.File(file)).Replace('\\', '/');
+        using var zip = ZipFile.OpenRead(info.Path);
+        return zip.GetEntry(entry) is null ? throw new IOException($"{file} could not be put in the backup {info.Name}") : info;
+    }
+
     private BackupInfo Create(string reason, bool prune, bool complete = false)
     {
         BackupInfo info;
@@ -163,7 +178,7 @@ public sealed class BackupService
                 {
                     var skipped = new List<string>();
                     foreach (var file in DataFiles())
-                        if (!AddFile(zip, file, complete)) skipped.Add(Relative(file));
+                        if (!ClearOnRestore(file) && !AddFile(zip, file, complete)) skipped.Add(Relative(file));
                     if (skipped.Count > 0)
                     {
                         var comment = SkippedComment + JsonSerializer.Serialize(skipped);
@@ -216,11 +231,39 @@ public sealed class BackupService
         }
         using (source)
         {
+            if (Path.GetFileName(file).Equals("import-viewers.json", StringComparison.OrdinalIgnoreCase))
+            {
+                // The waiting list and starting balances belong to this backup. The history of
+                // individual claims is part of Undo and can contain old, private notes.
+                source.Position = 0;
+                try
+                {
+                    using var state = JsonDocument.Parse(source);
+                    if (state.RootElement.ValueKind != JsonValueKind.Object) throw new JsonException();
+                    var saved = zip.CreateEntry(Relative(file), CompressionLevel.Optimal);
+                    saved.LastWriteTime = ZipTime(file);
+                    using var output = saved.Open();
+                    using var writer = new Utf8JsonWriter(output);
+                    writer.WriteStartObject();
+                    foreach (var property in state.RootElement.EnumerateObject())
+                        if (!property.Name.Equals("given", StringComparison.OrdinalIgnoreCase) && !property.Name.Equals("undo", StringComparison.OrdinalIgnoreCase))
+                            property.WriteTo(writer);
+                    writer.WriteEndObject();
+                    return true;
+                }
+                catch (JsonException)
+                {
+                    if (complete) throw new IOException($"{Relative(file)} could not be read.");
+                    return false;
+                }
+            }
             var length = source.Length;
             long total = read;
             var entry = zip.CreateEntry(Path.GetRelativePath(Root, file).Replace('\\', '/'), CompressionLevel.Optimal);
             entry.LastWriteTime = ZipTime(file);
             using var target = entry.Open();
+            if (Path.GetFileName(file) == Cuebot.Core.Variables.UserVariables.FileName &&
+                Cuebot.Core.Variables.UserVariables.CopyWithoutBets(source, target)) return true;
             for (; read > 0; read = source.Read(buffer))
             {
                 target.Write(buffer, 0, read);
@@ -252,7 +295,10 @@ public sealed class BackupService
     {
         var keep = Math.Max(1, Keep());
         var pending = PendingRestore;
-        foreach (var old in List().Where(b => !b.IsPinned).Skip(keep).Where(b => !MustKeep(b, pending)))
+        var all = List();
+        // A few starts must not push out the only way back to how it was before a move.
+        var moves = all.Where(b => b.Reason == BeforeMoveReason).Take(KeepBeforeMove).ToHashSet();
+        foreach (var old in all.Where(b => !b.IsPinned).Skip(keep).Where(b => !moves.Contains(b) && !MustKeep(b, pending)))
         {
             try { File.Delete(old.Path); }
             catch (IOException) { }
@@ -434,10 +480,10 @@ public sealed class BackupService
                 catch (JsonException) { }
             }
         }
-        return DataFiles().Where(file =>
+        return DataFiles(restoring: true).Where(file =>
         {
             var relative = Relative(file);
-            return restored.Contains(relative) || (!skipped.Contains(relative) && File.GetLastWriteTime(file) > made);
+            return ClearOnRestore(file) || IsImportJournal(Path.GetFileName(file)) || restored.Contains(relative) || (!skipped.Contains(relative) && File.GetLastWriteTime(file) > made);
         }).Select(Relative).ToArray();
     }
 
@@ -451,9 +497,19 @@ public sealed class BackupService
 
     private string Relative(string file) => Path.GetRelativePath(Root, file).Replace('\\', '/');
 
-    /// <summary>What of a backup is put back: never an excluded folder or file, or a secret store or key at any depth.</summary>
+    /// <summary>Belongs to this computer: never backed up, and a restore leaves it alone.</summary>
+    private static bool IsLocalFile(string name) => IsSecretFile(name)
+        || string.Equals(name, Cuebot.Core.Actions.GlobalVariables.CounterApprovalsFileName, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Never restore pending prizes or permission for scheduled resets. Do not add it to <see cref="IsLocalFile"/>.</summary>
+    private static bool ClearOnRestore(string path) =>
+        Path.GetFileName(path).StartsWith("wheel-spins.json", StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(Path.GetFileName(path), PointsService.ResetPermissionFile, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>What of a backup is put back: never an excluded folder or file, or a local file or secret at any depth.</summary>
     private static bool IsRestored(string relative) =>
-        !ExcludedFolders.Contains(relative.Split('/', 2)[0]) && !ExcludedFiles.Contains(relative) && !IsSecretFile(Path.GetFileName(relative));
+        !ExcludedFolders.Contains(relative.Split('/', 2)[0]) && !ExcludedFiles.Contains(relative)
+        && !IsLocalFile(Path.GetFileName(relative)) && !ClearOnRestore(relative) && !IsImportJournal(Path.GetFileName(relative));
 
     private void ClearPending()
     {
@@ -485,14 +541,14 @@ public sealed class BackupService
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }   // the caller still tells it
     }
 
-    /// <summary>Every file that belongs in a backup.</summary>
-    private IEnumerable<string> DataFiles()
+    /// <summary>A restore also removes local journals. They describe the old data, never the restored snapshot.</summary>
+    private IEnumerable<string> DataFiles(bool restoring = false)
     {
         foreach (var file in Directory.EnumerateFiles(Root))
         {
             var name = Path.GetFileName(file);
             if (ExcludedFiles.Contains(name) || name.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase)
-                || name.StartsWith(SecretStore.FileName + ".", StringComparison.OrdinalIgnoreCase)) continue;
+                || IsLocalFile(name) || !restoring && IsImportJournal(name)) continue;
             yield return file;
         }
         foreach (var dir in Directory.EnumerateDirectories(Root))
@@ -503,10 +559,19 @@ public sealed class BackupService
             {
                 if (voices && Path.GetRelativePath(dir, file).Split(Path.DirectorySeparatorChar) is { Length: > 1 } parts
                     && IsRedownloadableVoice(Path.Combine(dir, parts[0]))) continue;
-                if (!file.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase) && !IsSecretFile(Path.GetFileName(file))) yield return file;
+                if (!file.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase) && !IsLocalFile(Path.GetFileName(file)) && (restoring || !IsImportJournal(Path.GetFileName(file)))) yield return file;
             }
         }
     }
+
+    // Undo data can hold earlier versions of private actions, even after they were edited or removed.
+    private static bool IsImportJournal(string name) =>
+        name.StartsWith("import-undo.json", StringComparison.OrdinalIgnoreCase)
+        || name.StartsWith("import-running.json", StringComparison.OrdinalIgnoreCase)
+        || name.StartsWith("import-finishing.json", StringComparison.OrdinalIgnoreCase)
+        // The same for the numbers of viewers, and the marker that belongs to them.
+        || name.StartsWith("import-viewers-", StringComparison.OrdinalIgnoreCase)
+        || name.StartsWith("import-viewers.json.damaged", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>A profile's secret store or key (or a kept unreadable store): never in a backup, never replaced by one.</summary>
     private static bool IsSecretFile(string name) =>

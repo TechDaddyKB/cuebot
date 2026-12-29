@@ -19,8 +19,14 @@ public sealed class UserRecord
     public long MessageCount { get; set; }
     public ChatRoles Roles { get; set; }
 
+    // Only a chat event in this session can confirm a viewer's permissions.
+    internal bool RolesKnown { get; set; }
+
     /// <summary>True once this account chatted as Cuebot's own bot account (it stays true).</summary>
     public bool IsBotAccount { get; set; }
+
+    // Strings and value types only. A payout can copy a large active list without a JSON round trip.
+    internal UserRecord Copy() => (UserRecord)MemberwiseClone();
 
     /// <summary>Identity within the registry: "platform:userId" (user name when there is no id), lower case.</summary>
     public string Key => KeyOf(Platform, UserId, UserName);
@@ -137,6 +143,21 @@ public sealed class UserRegistry : IPeriodicService, IViewerDataStore, IDisposab
         lock (_gate) return _users.TryGetValue(UserRecord.KeyOf(platform, userId, ""), out var u) ? Json.Clone(u) : null;
     }
 
+    /// <summary>What ranking and paying a viewer needs, without the copy <see cref="Get"/> makes.</summary>
+    internal (string UserName, string DisplayName, bool IsBotAccount, ChatRoles Roles)? Names(string platform, string userId)
+    {
+        lock (_gate)
+            return _users.TryGetValue(UserRecord.KeyOf(platform, userId, ""), out var u) ? (u.UserName, u.DisplayName, u.IsBotAccount, u.Roles) : null;
+    }
+
+    internal ChatRoles? RolesOf(string platform, string userId) => Names(platform, userId)?.Roles;
+
+    /// <summary>When the user with this <see cref="UserRecord.Key"/> was last seen; null when unknown.</summary>
+    internal DateTimeOffset? LastSeen(string key)
+    {
+        lock (_gate) return _users.TryGetValue(key, out var u) ? u.LastSeen : null;
+    }
+
     /// <summary>Finds by user name or display name on a platform (case-insensitive, leading '@' ignored).</summary>
     public UserRecord? FindByName(string platform, string name)
     {
@@ -149,6 +170,25 @@ public sealed class UserRegistry : IPeriodicService, IViewerDataStore, IDisposab
                     || string.Equals(u.DisplayName, name, StringComparison.OrdinalIgnoreCase)));
             return found is null ? null : Json.Clone(found);
         }
+    }
+
+    /// <summary>At most two distinct ids, so a watch-time edit can reject a shared display name.</summary>
+    internal string[] MatchingIds(string platform, string name)
+    {
+        lock (_gate)
+            return _users.Values.Where(u => u.UserId.Length > 0 && string.Equals(u.Platform, platform, StringComparison.OrdinalIgnoreCase)
+                && (string.Equals(u.UserName, name, StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(u.DisplayName, name, StringComparison.OrdinalIgnoreCase)))
+                .Select(u => u.UserId).Distinct(StringComparer.Ordinal).Take(2).ToArray();
+    }
+
+    /// <summary>The current chatter, if the platform reported their role and exact account id.</summary>
+    internal UserRecord? CurrentChatter(string platform, string userId)
+    {
+        var key = UserRecord.KeyOf(platform, userId, "");
+        lock (_gate)
+            return _spoken.Contains(key) && _users.TryGetValue(key, out var user) && user.UserId == userId && user.RolesKnown
+                ? user.Copy() : null;
     }
 
     /// <summary>True when the user has chatted since the first-words cache was last cleared.</summary>
@@ -178,11 +218,13 @@ public sealed class UserRegistry : IPeriodicService, IViewerDataStore, IDisposab
     {
         lock (_gate)
         {
-            var since = _time.GetUtcNow() - (window ?? TimeSpan.FromMinutes(Math.Max(0, _data.Settings.PresentMinutes)));
-            return Json.Clone(_users.Values
+            var now = _time.GetUtcNow();
+            var age = window ?? TimeSpan.FromMinutes(Math.Max(0, _data.Settings.PresentMinutes));
+            var since = age >= now - DateTimeOffset.MinValue ? DateTimeOffset.MinValue : now - age;
+            return _users.Values
                 .Where(u => u.LastSeen >= since && PlatformMatches(u.Platform, platform))
                 .OrderByDescending(u => u.LastSeen)
-                .ToList());
+                .Select(u => u.Copy()).ToArray();
         }
     }
 
@@ -234,6 +276,9 @@ public sealed class UserRegistry : IPeriodicService, IViewerDataStore, IDisposab
             user.LastSeen = now;
             user.MessageCount++;
             user.Roles = ChatArgs.RolesOf(args);
+            // The combined chat fills missing flags with false. Only trust the original event.
+            var source = args.GetValueOrDefault(ChatHub.PlatformArgsKey) as IReadOnlyDictionary<string, object?> ?? args;
+            user.RolesKnown = source.GetValueOrDefault("isModerator") is bool && source.GetValueOrDefault("isBroadcaster") is bool;
             if (args.GetBool("isBotAccount") || args.GetBool("isBot")) user.IsBotAccount = true;
             first = _spoken.Add(key);
             MarkDirty();
@@ -332,6 +377,60 @@ public sealed class UserRegistry : IPeriodicService, IViewerDataStore, IDisposab
         ["isSubscribed"] = u.Roles.HasFlag(ChatRoles.Subscriber),
     };
 
+    /// <summary>
+    /// Adds viewers another bot knew, for an import, in one save. Someone who is here already keeps their message count and
+    /// gets the oldest "first seen" and the newest "last seen"; names and roles come from who saw them last. Nobody counts as
+    /// having spoken, and nothing is raised. Returns what was there (null: nobody), for <see cref="PutBack"/>.
+    /// </summary>
+    internal IReadOnlyDictionary<string, UserRecord?> Import(IEnumerable<UserRecord> viewers)
+    {
+        var before = new Dictionary<string, UserRecord?>(StringComparer.OrdinalIgnoreCase);
+        lock (_gate)
+        {
+            foreach (var viewer in viewers)
+            {
+                if (!_users.TryGetValue(viewer.Key, out var user))
+                {
+                    before.TryAdd(viewer.Key, null);
+                    _users[viewer.Key] = user = viewer.Copy();
+                    user.RolesKnown = false;
+                    _data.Users.Add(user);
+                    continue;
+                }
+                before.TryAdd(user.Key, user.Copy());
+                if (viewer.FirstSeen != default && (user.FirstSeen == default || viewer.FirstSeen < user.FirstSeen)) user.FirstSeen = viewer.FirstSeen;
+                user.MessageCount = Math.Max(user.MessageCount, viewer.MessageCount);
+                if (viewer.LastSeen <= user.LastSeen) continue;
+                user.LastSeen = viewer.LastSeen;
+                if (viewer.UserName.Length > 0) (user.UserName, user.DisplayName) = (viewer.UserName, viewer.DisplayName);
+                // A file never stands in for what the platform said about somebody in this session.
+                if (!user.RolesKnown) user.Roles = viewer.Roles;
+            }
+            if (before.Count > 0) SaveLocked(_time.GetUtcNow());
+        }
+        return before;
+    }
+
+    /// <summary>The way back from <see cref="Import"/>. Who was forgotten since stays forgotten.</summary>
+    internal void PutBack(IReadOnlyDictionary<string, UserRecord?> before)
+    {
+        lock (_gate)
+        {
+            _data.Users = [.. _data.Users.Select(u => before.TryGetValue(u.Key, out var old) ? old?.Copy() : u).OfType<UserRecord>()];
+            foreach (var key in before.Keys) _users.Remove(key);
+            foreach (var user in _data.Users) _users[user.Key] = user;
+            SaveLocked(_time.GetUtcNow());
+        }
+    }
+
+    /// <summary>Writes pending changes to disk now; returns why that failed, or null.</summary>
+    internal Exception? TrySave()
+    {
+        lock (_gate)
+            if (_dirty) SaveLocked(_time.GetUtcNow());
+        return _file?.TrySave();
+    }
+
     /// <summary>Writes users.json now if anything changed.</summary>
     public void Flush()
     {
@@ -344,18 +443,48 @@ public sealed class UserRegistry : IPeriodicService, IViewerDataStore, IDisposab
 
     string IViewerDataStore.Name => "users";
 
+    /// <summary>Being on the list alone (names, message count) is not worth keeping someone for.</summary>
+    IEnumerable<ViewerHolding> IViewerDataStore.Holdings(string platform)
+    {
+        lock (_gate)
+            return _users.Values.Where(u => string.Equals(u.Platform, platform, StringComparison.OrdinalIgnoreCase))
+                .Select(u => new ViewerHolding(u.UserId, u.UserName, false, u.LastSeen == default ? u.FirstSeen : u.LastSeen) { OtherName = u.DisplayName == u.UserName ? "" : u.DisplayName })
+                .ToArray();
+    }
+
+    /// <summary>
+    /// Names only; "last seen" stays. The platform does not say again whether an absent viewer is still a member or
+    /// moderator, so for them that is dropped until their next message.
+    /// </summary>
+    void IViewerDataStore.Rename(string platform, IReadOnlyDictionary<string, ViewerName> names)
+    {
+        lock (_gate)
+        {
+            var stale = _time.GetUtcNow() - TimeSpan.FromDays(ViewerData.YouTubeRetentionDays - YouTube.YouTubeViewerKeeper.LeadDays);
+            foreach (var (id, name) in names)
+            {
+                if (!_users.TryGetValue(UserRecord.KeyOf(platform, id, ""), out var u)) continue;
+                u.UserName = name.Replace(u.UserName);
+                u.DisplayName = name.Replace(u.DisplayName);
+                if (u.LastSeen < stale) u.Roles = ChatRoles.None;
+                MarkDirty();
+            }
+        }
+    }
+
     int IViewerDataStore.Forget(Func<ViewerRef, bool> match)
     {
         lock (_gate)
         {
             var gone = _users.Where(u => match(new ViewerRef(u.Value.Platform, u.Value.UserId, u.Value.UserName))).ToList();
-            foreach (var (key, user) in gone)
+            if (gone.Count == 0) return 0;
+            foreach (var (key, _) in gone)
             {
                 _users.Remove(key);
-                _data.Users.Remove(user);
                 _spoken.Remove(key);
             }
-            if (gone.Count > 0) SaveLocked(_time.GetUtcNow());
+            _data.Users.RemoveAll(user => !_users.ContainsKey(user.Key));
+            SaveLocked(_time.GetUtcNow());
             return gone.Count;
         }
     }

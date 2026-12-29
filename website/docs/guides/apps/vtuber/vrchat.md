@@ -28,7 +28,8 @@ channel point reward "Put on the hat" sets your avatar's `Hat` switch to on. New
 1. In VRChat open the **Action Menu**, find **OSC** and make sure it is **Enabled**. (VRChat's own page says: "You
    can turn on OSC in the Action Menu under Osc > Enabled.")
 2. In Cuebot open the **VRChat (OSC)** card.
-3. Leave **Host** at `127.0.0.1` when VRChat runs on this PC. Otherwise type the address of the PC that runs VRChat.
+3. Leave **Host** at `127.0.0.1` when VRChat runs on this PC. Otherwise type the address of the PC that runs VRChat,
+   and do the extra step in [VRChat on another PC](#vrchat-on-another-pc).
 4. Press **Connect**. The status line says "Sending to VRChat at 127.0.0.1:9000; listening on 9001".
 5. Change avatar once in VRChat (or flip one of its switches). The line under the status changes from "Nothing heard
    from VRChat yet…" to something like "Avatar avtr_… · 12 parameters heard". Now Cuebot knows your avatar's
@@ -38,6 +39,18 @@ channel point reward "Put on the hat" sets your avatar's `Hat` switch to on. New
 
 Why step 5? OSC has no "hello" when it connects. **Connected** only means Cuebot opened its connection. VRChat sends a
 parameter only when it changes or when an avatar loads, so until then Cuebot has heard nothing.
+
+## VRChat on another PC
+
+VRChat only sends to its own PC until you tell it otherwise. So Cuebot can already flip your switches, but it does not
+hear VRChat: the triggers, **Get avatar parameter** and a correct `toggle` do not work yet. To fix that:
+
+1. Find the address of the PC that runs **Cuebot** in your home network, for example `192.168.1.42`.
+2. Start VRChat with this launch option, with your own address in the middle:
+   `--osc=9000:192.168.1.42:9001`. In Steam: right-click VRChat › **Properties** › **Launch Options**.
+3. If the PC that runs Cuebot has a firewall, let it accept UDP port **9001**.
+
+The first number is **Send to**, the last one is **Listen on**.
 
 ## Every setting on the card
 
@@ -107,7 +120,7 @@ start **Avatar parameter changed** and are not suggested. Full details:
 
 | What you see | What to do |
 | --- | --- |
-| "Nothing heard from VRChat yet (it sends when you change avatar or a parameter changes)." | Check that OSC is **Enabled** in VRChat's Action Menu, then change avatar once. |
+| "Nothing heard from VRChat yet (it sends when you change avatar or a parameter changes)." | Check that OSC is **Enabled** in VRChat's Action Menu, then change avatar once. Does VRChat run on another PC? Then it also needs the launch option from [VRChat on another PC](#vrchat-on-another-pc). |
 | The status says "Cuebot cannot hear VRChat because another app uses port 9001" | Only one app can listen on port 9001. Another OSC app (for example a face-tracking app or an OSC router) already does. Cuebot can still *send* to VRChat but cannot *hear* it. Close the other app, or let your OSC router forward to another port and type that port into **Listen on**. |
 | "Could not open OSC: …" | Another program may already use that port, or the host is wrong. Check **Host** and the two ports. |
 | "A Bool value is true, false or toggle (got '…')." / "An Int value is a whole number from 0 to 255…" / "A Float value is a number from -1 to 1…" | The **Value** does not fit the **Type**. Check the type your avatar uses for that parameter. |

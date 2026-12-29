@@ -118,7 +118,8 @@ public sealed class SingleInstance : IDisposable
                 await stream.WriteAsync(Encoding.UTF8.GetBytes(command + "\n"), cts.Token);
                 var buffer = new byte[16];
                 var read = await stream.ReadAsync(buffer, cts.Token);
-                return Encoding.UTF8.GetString(buffer, 0, read).StartsWith("ok", StringComparison.Ordinal);
+                if (Encoding.UTF8.GetString(buffer, 0, read).StartsWith("ok", StringComparison.Ordinal)) return true;
+                throw new IOException("It is still starting, so nothing listens to this yet.");
             }
             catch (OperationCanceledException)
             {

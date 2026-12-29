@@ -212,10 +212,13 @@ public class TimerServiceTests
             return Fired.Count - before;
         }
 
-        public void Chat(int lines)
+        public void Chat(int lines, string? flag = null)
         {
             for (var i = 0; i < lines; i++)
-                Bus.Publish(new BotEvent(Cuebot.Core.Chat.ChatHub.MessageEvent, new Dictionary<string, object?> { ["message"] = "hi" }));
+                Bus.Publish(new BotEvent(Cuebot.Core.Chat.ChatHub.MessageEvent, new Dictionary<string, object?>
+                {
+                    ["message"] = "hi", ["isInternal"] = flag == "isInternal", ["isBotAccount"] = flag == "isBotAccount",
+                }));
         }
 
         public void Dispose()
@@ -283,6 +286,33 @@ public class TimerServiceTests
         Assert.Equal(0, h.Run(10));   // counter reset after firing
         h.Chat(5);
         Assert.Equal(1, h.Run(10));
+    }
+
+    [Theory]
+    [InlineData("isInternal")]
+    [InlineData("isBotAccount")]
+    public void A_reminder_does_not_answer_itself_in_an_empty_chat(string ownPost)
+    {
+        using var h = new Harness(timers: new TimerDefinition { Name = "Reminder", IntervalSeconds = 10, MinChatLines = 1 });
+        h.Timers.Tick(); // arm
+        h.Chat(1);
+        Assert.Equal(1, h.Run(10));
+        h.Chat(1, ownPost);           // the reminder itself comes back as chat
+        Assert.Equal(0, h.Timers.GetState("Reminder")!.ChatLines);
+        Assert.Equal(0, h.Run(30));
+        h.Chat(1);                    // someone writes again: every line counts, as before
+        Assert.Equal(1, h.Run(10));
+        Assert.Equal(2, h.Fired[1].Args["chatLines"]);
+    }
+
+    [Fact]
+    public void Timers_without_a_minimum_still_count_every_line()
+    {
+        using var h = new Harness(timers: new TimerDefinition { Name = "Plain", IntervalSeconds = 10 });
+        h.Timers.Tick(); // arm
+        h.Chat(2, "isInternal");
+        Assert.Equal(1, h.Run(10));
+        Assert.Equal(2, h.Fired[0].Args["chatLines"]);
     }
 
     [Fact]

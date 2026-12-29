@@ -22,6 +22,9 @@ public sealed class FlowStep
     public ISubActionHandler Handler { get; }
     public SubActionDefinition Definition { get; }
 
+    /// <summary>Looks up what an imported text needs, before the settings are read again (a loop's next round).</summary>
+    internal Task PrepareAsync(CancellationToken ct) => _context.Source?.PrepareAsync(_context, Handler, Definition, ct) ?? Task.CompletedTask;
+
     /// <summary>Parameter values resolved against the current arguments and globals.</summary>
     public ParameterValues ResolveParameters() => ActionEngine.ResolveParameters(Handler, Definition, _context);
 
@@ -39,6 +42,10 @@ public sealed class FlowStep
     /// <summary>Runs ONE enabled child of a branch, picked by <see cref="SubActionDefinition.Weight"/>.</summary>
     public Task<FlowOutcome> RunRandomChildAsync(string name, CancellationToken ct) =>
         _engine.RunRandomAsync(_context, GetBranch(name), ct);
+
+    /// <summary>As above, but every enabled child once before any repeats, remembered under <paramref name="key"/>.</summary>
+    public Task<FlowOutcome> RunRandomChildAsync(string name, RoundMemory memory, string key, CancellationToken ct) =>
+        _engine.RunRandomAsync(_context, GetBranch(name), ct, memory, key);
 
     /// <summary>Runs all enabled children of a branch at the same time (see <see cref="ActionDefinition.ConcurrentSubActions"/>).</summary>
     public Task<FlowOutcome> RunBranchConcurrentlyAsync(string name, CancellationToken ct) =>

@@ -48,8 +48,11 @@ public sealed class VoiceEngine : IAsyncDisposable
 
     private string ScriptPath => Path.Combine(Directory, HostScript);
 
-    /// <summary>Raised (on a background thread) after the engine was installed or removed.</summary>
+    /// <summary>Raised (on a background thread) when an installation starts and when it ends, well or badly.</summary>
     public event Action? Changed;
+
+    /// <summary>True while <see cref="InstallAsync"/> runs, so voices say "wait" instead of "press the button".</summary>
+    public bool IsInstalling { get; private set; }
 
     /// <summary>The wheels for this computer, or null when the engine has no build for it.</summary>
     public static IReadOnlyList<VoiceWheel>? WheelsForThisComputer() =>
@@ -74,6 +77,8 @@ public sealed class VoiceEngine : IAsyncDisposable
         {
             Stop();
             _installed = false;
+            IsInstalling = true;
+            Changed?.Invoke();
             System.IO.Directory.CreateDirectory(Directory);
             TryDelete(StampPath);
             if (!File.Exists(_layout.EnvironmentExecutable) || _layout.ReadEnvironmentVersion() != PinnedPython.Version)
@@ -112,9 +117,10 @@ public sealed class VoiceEngine : IAsyncDisposable
         }
         finally
         {
+            IsInstalling = false;
             _gate.Release();
+            Changed?.Invoke();
         }
-        Changed?.Invoke();
     }
 
     /// <summary>Speaks one line and returns the WAV. <paramref name="request"/> holds the voice fields of the host protocol.</summary>

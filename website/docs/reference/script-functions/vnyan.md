@@ -11,7 +11,7 @@ Starts every "API Message" node in VNyan with this action name.
 
 | Value | In Python | What to put in |
 | --- | --- | --- |
-| `action` | `action` | The name typed into the API Message node. Capital letters matter. |
+| `action` | `action` | The name typed into the API Message node. |
 | `payload` | `payload` | Optional. An object of values for the node; numbers stay numbers and text stays text. name=value lines also work. |
 
 **Gives back:** Nothing.

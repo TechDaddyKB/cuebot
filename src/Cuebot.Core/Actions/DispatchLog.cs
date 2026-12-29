@@ -39,7 +39,7 @@ public sealed class DispatchRecord(BotEvent e, IReadOnlyList<DispatchDecision> d
     public IReadOnlyList<string> Explain(DispatchDecision decision, ExplainLimit? limit = null) => decision.Outcome switch
     {
         DispatchOutcome.Filtered => FilterProbe.Explain(decision.Type, decision.Trigger, Event, limit),
-        DispatchOutcome.HeldBack when decision.Detail is { } detail => [detail],
+        DispatchOutcome.HeldBack or DispatchOutcome.Locked when decision.Detail is { } detail => [detail],
         DispatchOutcome.Failed => [$"Checking its settings failed: {decision.Detail}"],
         _ => [TriggerEvaluator.Text(decision.Outcome)],
     };
@@ -133,6 +133,7 @@ internal sealed class DispatchRecorder
 
     public void Set(int place, DispatchOutcome outcome, Guid? runId)
     {
+        if (runId is { } id) _event.RunSelected?.Invoke(id);
         if (place < 0) return;
         _decisions[place] = runId is null ? _decisions[place] with { Outcome = outcome } : _decisions[place] with { Outcome = outcome, RunId = runId };
     }

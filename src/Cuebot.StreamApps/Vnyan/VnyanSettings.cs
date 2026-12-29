@@ -19,10 +19,10 @@ public sealed class VnyanSettings
     public int WebSocketPort { get; set; } = 8000;
 
     /// <summary>
-    /// VNyan's OSC receiver port (Settings > Misc). VNyan's docs give no default, so 0 means "not set yet" and the
-    /// parameter steps ask for it.
+    /// VNyan's OSC receiver port (Settings > Misc; 28569 unless it was changed in VNyan). 0 means "not set": settings
+    /// saved before Cuebot knew the default have it, and the parameter steps then ask for the port.
     /// </summary>
-    public int OscPort { get; set; }
+    public int OscPort { get; set; } = 28569;
 
     /// <summary>Run a WebSocket server on this PC for VNyan's "Websocket Message" node (the "VNyan message" trigger).</summary>
     public bool Listen { get; set; }

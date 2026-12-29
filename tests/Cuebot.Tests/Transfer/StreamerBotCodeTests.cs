@@ -95,7 +95,7 @@ public sealed class StreamerBotCodeTests
             Sub(10, 1, ("text", "b"), ("preferredAccount", 1)),
             Sub(560, 2, ("text", "c"), ("preferredAccount", 0), ("replyId", "%msgId%")),
         ]));
-        Assert.Equal(["Bot", "Default", "Default"], main.SubActions.Select(s => s.Parameters["sendAs"]));
+        Assert.Equal(["Default", "Default", "Default"], main.SubActions.Select(s => s.Parameters["sendAs"]));
         Assert.Equal("twitch.replyToMessage", main.SubActions[2].Type);
         Assert.Equal("%msgId%", main.SubActions[2].Parameters["messageId"]);
     }
@@ -552,7 +552,7 @@ public sealed class StreamerBotCodeTests
 
         Assert.Equal(["!so", "!shoutout"], command.Commands);
         Assert.Equal(["Twitch:Message", "YouTube:Message"], command.Sources);
-        Assert.Equal((ChatPermission.Broadcaster, "Moderators"), (command.MinimumRole, Assert.Single(command.AllowedGroups)));
+        Assert.Equal((ChatPermission.Broadcaster, "@Moderators"), (command.MinimumRole, Assert.Single(command.AllowedGroups)));
         Assert.False(command.IgnoreInternal);
         Assert.Equal(5, command.GlobalCooldownSeconds);
     }
@@ -576,5 +576,36 @@ public sealed class StreamerBotCodeTests
         var b = bundle.Commands.Single(c => c.Name == "b");
         Assert.Empty(b.Sources);
         Assert.Contains(report.Warnings, w => w.Contains("code 6"));
+    }
+
+    /// <summary>The number form was seen in real data: 1 = Twitch, 1024 = YouTube. Every other bit is unknown.</summary>
+    [Theory]
+    [InlineData("1", "Twitch:Message", null)]
+    [InlineData("1024", "YouTube:Message", null)]
+    [InlineData("1025", "Twitch:Message,YouTube:Message", null)]
+    [InlineData("\"1025\"", "Twitch:Message,YouTube:Message", null)]
+    [InlineData("0", "", null)]
+    [InlineData("3", "Twitch:Message,Twitch:Whisper", null)]
+    [InlineData("6", "Twitch:Whisper", null)]
+    [InlineData("17", "Twitch:Message", null)]
+    [InlineData("16", "Twitch:Message", "shared part")]
+    [InlineData("8", "Twitch:Message", "resubs")]
+    [InlineData("1032", "YouTube:Message", "resubs")]
+    [InlineData("2097152", "Kick:Message", null)]
+    [InlineData("2098207", "Twitch:Message,Twitch:Whisper,YouTube:Message,Kick:Message", "resubs")]
+    [InlineData("33", "", "code 32")]
+    [InlineData("[0,1]", "Twitch:Message,YouTube:Message", null)]
+    [InlineData("[2]", "Twitch:Whisper", null)]
+    [InlineData("[0,1024]", "", "code 1024")]
+    public void Command_sources(string json, string expected, string? warning)
+    {
+        var data = new JsonObject
+        {
+            ["commands"] = new JsonArray { new JsonObject { ["id"] = Guid.NewGuid().ToString(), ["name"] = "a", ["command"] = "!a", ["sources"] = JsonNode.Parse(json) } },
+        };
+        var (_, report, bundle) = Import(Export([], data: data));
+        Assert.Equal(expected, string.Join(",", Assert.Single(bundle.Commands).Sources));
+        Assert.Equal(warning is not null, report.Warnings.Any(w => w.StartsWith("Command 'a'", StringComparison.Ordinal)));
+        if (warning is not null) Assert.Contains(report.Warnings, w => w.Contains(warning));
     }
 }

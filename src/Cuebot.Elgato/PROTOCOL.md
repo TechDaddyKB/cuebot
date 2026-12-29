@@ -217,7 +217,7 @@ When an automatic mode is on, white-balance and shutter changes fire the "Live" 
     noise-reduction or tint control. The vendor extension-unit layout that would hold them is undocumented, so the
     Linux UVC driver has nothing to map. These become possible only if Elgato documents a Camera Hub API or the
     Facecam extension units.
-- **Windows and macOS:** the Camera Hub service reports "Not available on this system". The UI and the live test only detect whether the Camera Hub app is running.
+- **Windows and macOS:** the Camera Hub service reports "Not available on this system". The UI and the live test only detect whether the Camera Hub app is running (seen with Camera Hub 2.3.0.7295 on Windows 11, 2026-12-28).
 
 ---
 

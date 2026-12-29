@@ -89,6 +89,34 @@ public sealed class PageLayoutTests : IAsyncDisposable
     [AvaloniaTheory]
     [InlineData(1360)]
     [InlineData(960)]
+    public void Points_balance_controls_stay_beside_the_settings(double width)
+    {
+        var (window, vm) = Open(width);
+        if (width == 960) window.Height = 600;
+        vm.SelectedPage = vm.Pages.Single(p => p.Title == "Points");
+        CardPump.Pump();
+        var page = window.GetVisualDescendants().OfType<Cuebot.App.Views.Extras.PointsView>().Single();
+        var edge = In(CardPump.Cards(page).Single(c => c.CardId == "points.currency"), window).Left;
+        var controls = page.GetVisualDescendants().OfType<Control>().Where(c => c.IsEffectivelyVisible && c is
+            Button { Content: "Give" or "Take" or "Refresh" or "Reset balances" } or
+            TextBox { PlaceholderText: "User name" } or TextBlock { Text: "BALANCE" }).ToList();
+        Assert.Equal(6, controls.Count);
+        var overflow = controls.Where(c => In(c, window).Right > edge)
+            .Select(c => $"{c.GetType().Name} ends at {In(c, window).Right:0}, settings start at {edge:0}").ToList();
+        // Each heading needs its whole word: a cut one runs into the next.
+        var cut = page.GetVisualDescendants().OfType<TextBlock>().Where(t => t.Text is "RANK" or "USER" or "PLATFORM" or "BALANCE")
+            .Where(t => t.TextLayout.WidthIncludingTrailingWhitespace > t.Bounds.Width + 0.5).Select(t => t.Text).ToList();
+        var leaderboard = page.GetVisualDescendants().OfType<ListBox>().Single();
+        var leaderboardHeight = leaderboard.Bounds.Height;
+        window.Close();
+        Assert.Empty(overflow);
+        Assert.Empty(cut);
+        Assert.True(leaderboardHeight >= 40, $"Only {leaderboardHeight:0}px is left for the leaderboard.");
+    }
+
+    [AvaloniaTheory]
+    [InlineData(1360)]
+    [InlineData(960)]
     public void Queue_run_headings_do_not_overlap(double width)
     {
         var (window, vm) = Open(width);

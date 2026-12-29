@@ -1,0 +1,21 @@
+{
+  // Invented: loose spelling, wrong types, comments and trailing commas.
+  "Data": {
+    "Actions": [
+      { "ID": "not-a-guid", "Name": "Loose", "Enabled": 0, "RandomAction": "true", "Concurrent": "nope",
+        "Triggers": [ "text", 5, { "Type": "Follow", "Enabled": 0 }, { } ],
+        "Sub_Actions_ignored": true,
+        "SubActions": [ null, 7, { "TYPE": "send message", "TEXT": 42, "UseBot": 1, "Index": "2" },
+          { "type": 1002, "value": true, "index": 1, "weight": "4" },
+          { "type": 1002, "value": "1e999", "weight": -1 },
+          { "type": 13, "status": 9 },
+          { "index": 0 },
+        ] },
+      { "name": 12, "subActions": "none", "triggers": {} },
+    ],
+    "timedActions": [ { "name": "Loose timer", "intervalSeconds": "90", "random": 1, "minLines": "4" } ],
+    "actionQueues": [ { "name": "Loose queue", "blocking": "True" } ],
+    "commands": "none",
+  },
+  "version": "abc",
+}

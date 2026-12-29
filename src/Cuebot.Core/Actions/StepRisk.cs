@@ -80,13 +80,13 @@ public static class StepRiskCatalog
         ["core.getUserVariable"] = L4, ["core.setUserVariable"] = L4, ["core.deleteUserVariable"] = L4,
         ["core.clearTemporaryUserVariables"] = L4, ["core.setArgument"] = L4,
         // Files, programs, the desktop: never.
-        ["core.deleteFile"] = No, ["core.fileExists"] = No, ["core.readFile"] = No, ["core.readLines"] = No,
+        ["core.deleteFile"] = No, ["core.editFileLines"] = No, ["core.fileExists"] = No, ["core.readFile"] = No, ["core.readLines"] = No,
         ["core.readRandomLine"] = No, ["core.readSpecificLine"] = No, ["core.writeFile"] = No, ["core.runProgram"] = No,
         ["core.setWatcherState"] = No, ["core.switchProfile"] = No, ["code.*"] = No, ["desktop.getClipboard"] = No, ["desktop.setClipboard"] = No,
         ["input.*"] = No, ["desktop.showNotification"] = L1,
 
         // Chat on every platform.
-        ["chat.*"] = L1, ["rumble.sendMessage"] = L1,
+        ["chat.*"] = L1, ["chat.moderate"] = L3, ["rumble.sendMessage"] = L1,
         ["twitch.*"] = L2, ["twitch.get*"] = L1, ["twitch.sendMessage"] = L1, ["twitch.replyToMessage"] = L1,
         ["twitch.sendAnnouncement"] = L1, ["twitch.sendWhisper"] = L1, ["twitch.createMarker"] = L1,
         ["twitch.ban"] = L3, ["twitch.unban"] = L3, ["twitch.addModerator"] = L3, ["twitch.removeModerator"] = L3,
@@ -107,10 +107,11 @@ public static class StepRiskCatalog
         ["youtube.setTitle"] = L3, ["youtube.setDescription"] = L3, ["youtube.setCategory"] = L3,
         ["youtube.setTitleAndDescription"] = L3, ["youtube.setPrivacy"] = L3,
         ["discord.*"] = L2, ["discord.sendMessage"] = L1, ["discord.replyToSlashCommand"] = L1,
-        ["discord.addRole"] = L3, ["discord.removeRole"] = L3, ["discord.setStatus"] = L3, ["discord.basicWebhook"] = L4, ["discord.editWebhookMessage"] = L4, ["discord.deleteWebhookMessage"] = L4,
+        ["discord.sendFile"] = No, ["discord.addRole"] = L3, ["discord.removeRole"] = L3, ["discord.setStatus"] = L3, ["discord.basicWebhook"] = L4, ["discord.editWebhookMessage"] = L4, ["discord.deleteWebhookMessage"] = L4,
 
         // Alerts, sound, speech.
         ["audio.*"] = L1, ["overlays.*"] = L1,
+        ["overlays.layer"] = No, ["overlays.showOnce"] = L4, ["overlays.stopOnce"] = L2,
         ["speech.*"] = L2, ["speech.speak"] = L1, ["speech.setEnabled"] = L3,
 
         // Broadcasting software: scenes and sources are stream control, going live is show-critical, raw requests never.
@@ -132,8 +133,11 @@ public static class StepRiskCatalog
         ["goxlr.sendCommand"] = L4,
 
         // Community features.
-        ["points.*"] = L2, ["points.check"] = L1, ["points.get"] = L1, ["points.getDefinition"] = L1,
-        ["points.leaderboard"] = L1, ["points.getMultiplier"] = L1, ["points.resetAll"] = L3, ["points.delete"] = L3,
+        ["points.*"] = L2, ["points.check"] = L1, ["points.get"] = L1, ["points.getRank"] = L1, ["points.getDefinition"] = L1,
+        ["points.leaderboard"] = L1, ["points.getMultiplier"] = L1, ["points.resetAll"] = L3, ["points.changeMany"] = L3, ["points.delete"] = L3,
+        ["wheel.*"] = No, ["wheel.get"] = L1,
+        ["chatGame.*"] = No, ["chatGame.status"] = L1,
+        ["viewerQueue.*"] = L2, ["viewerQueue.get"] = L1, ["viewerQueue.position"] = L1, ["viewerQueue.clear"] = L3,
         ["polls.*"] = L2, ["goals.*"] = L2, ["goals.get"] = L1, ["subathon.*"] = L2, ["subathon.get"] = L1,
         ["credits.*"] = L2, ["credits.get"] = L1, ["giveaways.*"] = L2, ["media.*"] = L2, ["spotify.*"] = L2,
         ["spending.*"] = L2, ["spending.getTop"] = L1, ["spending.newStream"] = L3,
@@ -162,6 +166,8 @@ public static class StepRiskCatalog
         ["quotes.*"] = L1, ["quotes.edit"] = L2, ["quotes.delete"] = L2,
         ["groups.*"] = L2, ["groups.userInGroup"] = L1, ["groups.clear"] = L3,
         ["users.addRandomPresentUser"] = L1, ["users.resetFirstWords"] = L2,
+        ["users.getWatchTime"] = L1, ["users.watchTimeLeaderboard"] = L1, ["users.addWatchTime"] = L2, ["users.setWatchTime"] = L2, ["users.resetWatchTime"] = L3,
+        ["automod.*"] = L2, ["automod.getStrikes"] = L1, ["automod.resetStrikes"] = L3, ["automod.setMode"] = L3,
         ["pronouns.*"] = L1, ["nowplaying.*"] = L1, ["heartrate.*"] = L1,
         ["commands.*"] = L3, ["commands.get*"] = L1, ["timers.*"] = L3, ["timers.getState"] = L1,
 
@@ -177,16 +183,18 @@ public static class StepRiskCatalog
     private static readonly Dictionary<string, StepRisk> TriggerRules = new(StringComparer.Ordinal)
     {
         // Platform, chat, community and donation events.
+        ["wheel.result"] = L1,
+        ["chatGame.*"] = L1, ["viewerQueue.*"] = L1,
         ["twitch.*"] = L1, ["youtube.*"] = L1, ["kick.*"] = L1, ["rumble.*"] = L1, ["chat.*"] = L1, ["command.*"] = L1,
         ["discord.*"] = L1, ["points.*"] = L1, ["quotes.*"] = L1, ["goals.*"] = L1, ["subathon.*"] = L1,
         ["spending.*"] = L1, ["speech.*"] = L1, ["users.*"] = L1, ["groups.*"] = L1, ["nowplaying.*"] = L1,
         ["hyperate.*"] = L1, ["pulsoid.*"] = L1, ["cuebot.*"] = L1, ["crowdcontrol.*"] = L1,
         ["streamelements.*"] = L1, ["streamlabs.*"] = L1, ["fourthwall.*"] = L1, ["tipeeestream.*"] = L1,
-        ["patreon.*"] = L1, ["kofi.*"] = L1, ["donordrive.*"] = L1, ["treatstream.*"] = L1, ["throne.*"] = L1,
+        ["patreon.*"] = L1, ["kofi.*"] = L1, ["donordrive.*"] = L1, ["treatstream.*"] = L1, ["throne.*"] = L1, ["buymeacoffee.*"] = L1,
         ["shopify.*"] = L1, ["pally.*"] = L1, ["streamloots.*"] = L1,
         ["core.timer"] = L1, ["core.cron"] = L1, ["core.appStarted"] = L1, ["core.profileStarted"] = L1, ["core.profileStopping"] = L1,
         ["obs.*"] = L1, ["slobs.*"] = L1, ["meldstudio.*"] = L1,
-        ["steam.*"] = L1, ["requests.*"] = L1,
+        ["steam.*"] = L1, ["requests.*"] = L1, ["automod.*"] = L1,
 
         // Devices, integrations, the network and variables.
         ["elgato.*"] = L4, ["wavelink.*"] = L4, ["goxlr.*"] = L4, ["vtubestudio.*"] = L4, ["voicemod.*"] = L4,

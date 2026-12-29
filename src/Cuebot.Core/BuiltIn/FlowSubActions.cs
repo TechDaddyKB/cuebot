@@ -65,7 +65,36 @@ public sealed class StopSubAction : ISubActionHandler
         Task.FromResult(SubActionResult.Stop);
 }
 
-public sealed class RunActionSubAction(ProfileService profile) : ISubActionHandler
+/// <summary>
+/// Optional: a say in whether "Run action" may start its target now, for a rule outside the engine (the requirements of
+/// the target's command, say). Register one through DI. It is asked just before the run, and never for a target that is
+/// skipped because it is off; it should do nothing unless a setting of the step asks for it.
+/// </summary>
+public interface IRunActionCheck
+{
+    /// <param name="args">What the target would start with. Read only.</param>
+    /// <param name="parameters">The step's settings.</param>
+    /// <returns>Why the target is not run (the step then ends normally with this note), or null to run it.</returns>
+    Task<string?> WhyNotAsync(ActionRunContext context, ActionDefinition target, IReadOnlyDictionary<string, object?> args,
+        ParameterValues parameters, CancellationToken ct);
+
+    /// <summary>The same for a rule that also hands values to the target or has to know how the run ended.</summary>
+    async Task<RunAdmission> AdmitAsync(ActionRunContext context, ActionDefinition target, IReadOnlyDictionary<string, object?> args,
+        ParameterValues parameters, CancellationToken ct) =>
+        new(await WhyNotAsync(context, target, args, parameters, ct).ConfigureAwait(false));
+}
+
+/// <summary>The answer of an <see cref="IRunActionCheck"/>.</summary>
+/// <param name="WhyNot">Why the target is not run, or null to run it.</param>
+/// <param name="Values">More values the target starts with.</param>
+/// <param name="Ended">Told once when an admitted run is over: whether it started at all, and whether it went well.</param>
+public sealed record RunAdmission(string? WhyNot, IReadOnlyDictionary<string, object?>? Values = null, Action<bool, bool>? Ended = null)
+{
+    internal Action? KeepQueuePrice { get; init; }
+    public static RunAdmission Free { get; } = new((string?)null);
+}
+
+public sealed class RunActionSubAction(ProfileService profile, IRunActionCheck? check = null) : ISubActionHandler
 {
     public string TypeId => "core.runAction";
     public string Category => Categories.Logic;
@@ -75,6 +104,16 @@ public sealed class RunActionSubAction(ProfileService profile) : ISubActionHandl
     [
         new("action", "Action") { Suggestions = () => profile.Snapshot.Actions.Select(a => a.Name) },
         new("wait", "Wait for it to finish", ParameterKind.Boolean) { DefaultValue = "true" },
+        new("arguments", "Values to pass", ParameterKind.Multiline)
+        {
+            Help = "One name=value per line",
+            // Filled in line by line, so a line break in a viewer's text cannot add a value of its own.
+            ResolveVariables = false, OmitDefault = true,
+        },
+        new("skipDisabled", "Skip if the action is off", ParameterKind.Boolean) { DefaultValue = "false", OmitDefault = true },
+        new("useQueue", "Use the action's queue", ParameterKind.Boolean) { DefaultValue = "false", OmitDefault = true, Help = "Only when it does not wait for it to finish" },
+        new("input", "Words to pass") { OmitDefault = true, Help = "As if a viewer typed them after the command" },
+        new("checkRules", "Check the rules of its command", ParameterKind.Boolean) { DefaultValue = "false", OmitDefault = true, Help = "Who may use it, waiting times and costs" },
     ];
     private IReadOnlyList<ParameterDescriptor>? _parameters;
 
@@ -82,11 +121,86 @@ public sealed class RunActionSubAction(ProfileService profile) : ISubActionHandl
     {
         var target = profile.Snapshot.FindAction(p["action"])
             ?? throw new InvalidOperationException($"No action named '{p["action"]}'");
-        // The child receives a copy of the current arguments.
-        var run = context.Engine.RunNestedAsync(context, target, $"Run from '{context.Action.Name}'", ct);
-        if (p.GetBool("wait", true)) await run.ConfigureAwait(false);
-        else _ = LogFailureAsync(run, target.Name, context);
+        if (p.GetBool("skipDisabled") && !target.Enabled) return Skipped(context, $"'{target.Name}' is off, so it was not run");
+
+        // The child receives a copy of the current arguments, with the values of this step on top.
+        if (check is not null && context.Engine.WhyBlocked(target) is { } block) throw new ActionLockedException(block);
+        var args = ArgumentsFor(context, p["arguments"], p["input"]);
+        var admission = check is null ? RunAdmission.Free : await check.AdmitAsync(context, target, args, p, ct).ConfigureAwait(false);
+        if (admission.WhyNot is { } why) return Skipped(context, why);
+        if (admission.Values is { Count: > 0 } more)
+        {
+            var all = new Dictionary<string, object?>(args, StringComparer.OrdinalIgnoreCase);
+            foreach (var (name, value) in more) all[name] = value;
+            args = all;
+        }
+
+        // Waiting for a run that itself waits in a queue could never end (this run may hold that queue), so it runs at once.
+        var wait = p.GetBool("wait", true);
+        var turns = new PaidTurns(context.Turns, admission.KeepQueuePrice);
+        var run = context.Engine.RunNestedAsync(context, target, $"Run from '{context.Action.Name}'", ct, args, useQueue: !wait && p.GetBool("useQueue"), turns);
+        if (admission.Ended is { } ended) run = TellEnd(run, ended, turns);
+        if (!wait) _ = LogFailureAsync(run, target.Name, context);
+        else if (!await run.ConfigureAwait(false))
+        {
+            // The child already handled this failure. Continue the caller's list, but keep its final outcome for refunds.
+            var note = $"'{target.Name}' carried on after a failure";
+            context.NoteStep(note);
+            context.Failures.Add(note);
+        }
         return SubActionResult.Next;
+    }
+
+    private static SubActionResult Skipped(ActionRunContext context, string why)
+    {
+        context.NoteStep(why);
+        return SubActionResult.Next;
+    }
+
+    private static async Task<bool> TellEnd(Task<bool> run, Action<bool, bool> ended, PaidTurns turns)
+    {
+        var (started, ok) = (true, false);
+        try
+        {
+            return ok = await run.ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is OperationCanceledException or ActionLockedException or ActionEngine.NestingLimitException)
+        {
+            started = false;   // or was cut off, which is no better for whoever paid
+            throw;
+        }
+        finally
+        {
+            var settled = turns.Settled;
+            if (settled.IsCompleted) End();
+            else _ = settled.ContinueWith(_ => End(), TaskScheduler.Default);   // a turn in line can still be cancelled
+        }
+
+        void End()
+        {
+            var end = turns.End(started, ok);
+            ended(end.Started, end.Ok);
+        }
+    }
+
+    /// <summary>Each value is filled in once, here: what a viewer typed is plain text for the action that gets it.</summary>
+    private static IReadOnlyDictionary<string, object?> ArgumentsFor(ActionRunContext context, string text, string input)
+    {
+        if (string.IsNullOrWhiteSpace(text) && string.IsNullOrWhiteSpace(input)) return context.Args;
+        var args = new Dictionary<string, object?>(context.Args, StringComparer.OrdinalIgnoreCase);
+        if (!string.IsNullOrWhiteSpace(input))
+        {
+            var words = input.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            for (var i = words.Length; args.Remove($"input{i}"); i++)
+            {
+            }
+            for (var i = 0; i < words.Length; i++) args[$"input{i}"] = words[i];
+            args["inputCount"] = words.Length;
+            args["input"] = args["rawInput"] = string.Join(' ', words);
+        }
+        foreach (var (name, value) in SendSignalSubAction.ParseArguments(text))
+            if (!name.Equals(ModInfluence.ArgName, StringComparison.OrdinalIgnoreCase)) args[name] = context.Resolve(value);
+        return args;
     }
 
     /// <summary>
@@ -114,11 +228,14 @@ public sealed class RunActionSubAction(ProfileService profile) : ISubActionHandl
 
 /// <summary>
 /// A named, coloured, nestable container. Its children live in the "Steps" branch and run in order, or, with
-/// "random" on, ONE enabled child runs, picked by <see cref="SubActionDefinition.Weight"/>. Loop signals from
+/// "random" on, ONE enabled child runs, picked by <see cref="SubActionDefinition.Weight"/>; with "noRepeat" every child
+/// runs once before any runs again (<see cref="RoundMemory"/>). Loop signals from
 /// children pass through to the enclosing loop.
 /// </summary>
-public sealed class GroupSubAction : IFlowContainerHandler
+public sealed class GroupSubAction(RoundMemory? memory = null) : IFlowContainerHandler
 {
+    private readonly RoundMemory _memory = memory ?? new RoundMemory();
+
     public const string Id = "core.group";
     public const string Steps = "Steps";
 
@@ -130,16 +247,21 @@ public sealed class GroupSubAction : IFlowContainerHandler
     [
         new("name", "Name") { DefaultValue = "Group" },
         new("random", "Run one random step", ParameterKind.Boolean) { DefaultValue = "false" },
+        new("noRepeat", "Use every step once before repeating", ParameterKind.Boolean) { DefaultValue = "false" },
         new("color", "Colour") { Help = "Editor colour, e.g. #3A7BD5 (blank = default)" },
     ];
 
     public Task<SubActionResult> ExecuteAsync(ActionRunContext context, ParameterValues parameters, CancellationToken ct) =>
         throw new NotSupportedException("Group runs through ExecuteFlowAsync");
 
-    public Task<FlowOutcome> ExecuteFlowAsync(ActionRunContext context, FlowStep step, CancellationToken ct) =>
-        step.ResolveParameters().GetBool("random")
-            ? step.RunRandomChildAsync(Steps, ct)
-            : step.RunBranchAsync(Steps, ct);
+    public Task<FlowOutcome> ExecuteFlowAsync(ActionRunContext context, FlowStep step, CancellationToken ct)
+    {
+        var p = step.ResolveParameters();
+        if (!p.GetBool("random")) return step.RunBranchAsync(Steps, ct);
+        return p.GetBool("noRepeat")
+            ? step.RunRandomChildAsync(Steps, _memory, $"{context.Action.Id}/{step.Definition.Id}", ct)
+            : step.RunRandomChildAsync(Steps, ct);
+    }
 }
 
 /// <summary>A note in the step list; does nothing.</summary>
@@ -168,7 +290,7 @@ public sealed class CommentSubAction : ISubActionHandler
 public sealed class SendSignalSubAction(SignalService signals) : ISubActionHandler
 {
     /// <summary>Run bookkeeping that never travels with a signal.</summary>
-    private static readonly IReadOnlyList<string> RunArgs = ActionEngine.RunArgumentNames;
+    private static IReadOnlyList<string> RunArgs => ActionEngine.RunArgumentNames;
 
     public string TypeId => "core.sendSignal";
     public string Category => Categories.Core;
@@ -278,7 +400,7 @@ public sealed class SetActionStateSubAction(ProfileService profile) : ISubAction
             Toggle => !current.Enabled,
             _ => true,
         };
-        await profile.SetActionEnabledAsync(name, enabled).ConfigureAwait(false);
+        await profile.SetActionEnabledAsync(current.Id, enabled).ConfigureAwait(false);   // it may have been named by its id
         return SubActionResult.Next;
     }
 }

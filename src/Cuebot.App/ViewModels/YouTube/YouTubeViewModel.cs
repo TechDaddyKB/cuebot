@@ -73,6 +73,9 @@ public sealed partial class YouTubeViewModel : PageViewModel
     public bool IsBotSignedIn => _youtube.IsBotSignedIn;
     public bool CanConnect => IsConfigured && IsBroadcasterSignedIn;
 
+    /// <summary>After a sign-out that left Cuebot listed at Google: what that means and where to remove it.</summary>
+    public string SignOutNote => _youtube.SignOutNote;
+
     public string BroadcasterAccount => Describe(_youtube.Settings.Broadcaster);
     public string BotAccount => _youtube.IsBotSignedIn ? Describe(_youtube.Settings.Bot) : "Not signed in (optional: chat can be sent as the broadcaster)";
 
@@ -172,7 +175,7 @@ public sealed partial class YouTubeViewModel : PageViewModel
             var budget = _youtube.Settings.DailyQuota;
             var hours = live > 0 ? budget / live : 0;
             return string.Format(CultureInfo.CurrentCulture,
-                "Reading YouTube costs about {0:N0} units/hour while live and {1:N0} units/hour while waiting, so {2:N0} units last about {3:0.#} hours of streaming{4}. Sending or deleting a message costs 20 units, a ban, timeout or unban 200, and changing the title 50.",
+                "Reading YouTube costs about {0:N0} units/hour while live and {1:N0} units/hour while waiting, so {2:N0} units last about {3:0.#} hours of streaming{4}. Sending or deleting a message costs 20 units, a ban, a timeout or lifting a ban 200, and changing the title 50.",
                 live, idle, budget, hours,
                 _youtube.Settings.StreamChat ? " (estimated: streamed chat costs 5 units each time it reconnects)" : "");
         }
@@ -213,6 +216,16 @@ public sealed partial class YouTubeViewModel : PageViewModel
     {
         if (VerificationUrl is not null) Cuebot.App.Shell.UrlLauncher.Open(VerificationUrl);
     }
+
+    /// <summary>YouTube's rules ask every app that uses its API to link to these terms.</summary>
+    [RelayCommand]
+    private static void OpenYouTubeTerms() => Cuebot.App.Shell.UrlLauncher.Open("https://www.youtube.com/t/terms");
+
+    [RelayCommand]
+    private static void OpenGooglePrivacyPolicy() => Cuebot.App.Shell.UrlLauncher.Open("https://policies.google.com/privacy");
+
+    [RelayCommand]
+    private static void OpenGoogleConnections() => Cuebot.App.Shell.UrlLauncher.Open(Cuebot.Core.Auth.GoogleSignIns.ConnectionsPage);
 
     [RelayCommand]
     private void OpenBroadcast()

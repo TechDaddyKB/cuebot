@@ -6,7 +6,8 @@ export type PiRequest =
 	| { event: "getStatus" }
 	| { event: "getActions" }
 	| { event: "getGlobals" }
-	| { event: "reconnect" };
+	| { event: "reconnect" }
+	| { event: "pair" };
 
 export type PiReply =
 	| { event: "status"; status: Status; buttonId?: string }
@@ -19,6 +20,8 @@ export type BridgeDeps = {
 	cachedActions: () => ActionSummary[] | null;
 	setCachedActions: (actions: ActionSummary[]) => void;
 	buttonId?: string;
+	/** Asks Cuebot to let this plugin in; progress comes as status messages. */
+	pair: () => void;
 };
 
 /** Answers one property inspector message; null for messages that need no answer. */
@@ -30,6 +33,9 @@ export async function handlePiMessage(message: unknown, deps: BridgeDeps): Promi
 		case "reconnect":
 			deps.client.reconnect();
 			return { event: "status", status: deps.client.status, buttonId: deps.buttonId };
+		case "pair":
+			deps.pair();
+			return null;
 		case "getActions": {
 			try {
 				const result = await deps.client.request<{ actions: ActionSummary[] }>("getActions");

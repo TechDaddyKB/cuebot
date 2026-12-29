@@ -55,8 +55,8 @@ Starts a poll in your YouTube live chat. Viewers vote right in the chat. Needs a
 
 | Setting | What to put in |
 | --- | --- |
-| **Question** | The poll question, like "Which game next?". |
-| **Options (one per line, 2–4)** | The answers, one per line. You need 2 to 4. |
+| **Question** | The poll question, like "Which game next?". Up to 100 characters. |
+| **Options (one per line, 2–4)** | The answers, one per line. You need 2 to 4, each up to 35 characters. |
 | **Broadcast id** | Leave empty to use your latest live (or about to be live) broadcast. Or type the broadcast's ID to pick another one. |
 
 **Variables it adds**
@@ -236,7 +236,7 @@ Gives someone a timeout in your YouTube live chat. They cannot write for a while
 | Setting | What to put in |
 | --- | --- |
 | **User** | Who to pick: their YouTube channel ID (starts with "UC"), their @handle, or the name of someone who chatted recently. The default is the person who started this action. Starts as: `%userId%`. |
-| **Duration (seconds)** | How long, in seconds. Example: 300 for 5 minutes. Starts as: `300`. |
+| **Duration (seconds)** | How long, in seconds. Example: 300 for 5 minutes. YouTube allows up to 86400 (24 hours); a longer time becomes 24 hours. Starts as: `300`. |
 | **Broadcast id** | Leave empty to use your latest live (or about to be live) broadcast. Or type the broadcast's ID to pick another one. |
 
 **Variables it adds**
@@ -251,7 +251,7 @@ Gives someone a timeout in your YouTube live chat. They cannot write for a while
 
 ## Unban user
 
-Lifts a ban or timeout. It only works for bans and timeouts Cuebot gave during this session. For others, use YouTube Studio.
+Lifts a ban. It only works for bans Cuebot gave during this session. For others, use YouTube Studio. YouTube cannot end a timeout early: it ends by itself.
 
 | Setting | What to put in |
 | --- | --- |

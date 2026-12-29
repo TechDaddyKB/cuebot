@@ -1,0 +1,58 @@
+{
+  "subActions": {
+    "overlays.layer": {
+      "description": "Shows, hides or changes a layer. You can also check whether viewers can see it. Changes last until 15 minutes after the stream ends or until Cuebot restarts, unless you save them.",
+      "fields": {
+        "layer": "Pick a layer by name. You can always hide it. To show or change imported code, approve it in the widget editor first. If you rename the layer, choose it again here.",
+        "mode": "Toggle switches between shown and hidden. Read checks without changing anything. Reset removes all live changes to this layer.",
+        "save": "Tick to keep this change in the design, even after you close Cuebot. Leave off for a live change.",
+        "text": "Plain text for a text layer. Try Welcome, %user%!",
+        "color": "Use a six-digit colour like #ff9900 on a text layer.",
+        "media": "Browse to copy a file into Cuebot, or paste a fixed HTTP or HTTPS link. Use the same kind as the layer.",
+        "x": "Pixels from the left. Leave empty to keep it.",
+        "y": "Pixels from the top. Leave empty to keep it.",
+        "width": "Width in pixels. Leave empty to keep it.",
+        "height": "Height in pixels. Leave empty to keep it."
+      },
+      "variables": { "layerVisible": "True if the layer is shown after this step" }
+    },
+    "overlays.showOnce": {
+      "description": "Shows text, a picture or a video, or plays a sound, without adding an alert. Try a five-second welcome when someone joins.",
+      "fields": {
+        "overlay": "Pick the overlay you put in OBS.",
+        "kind": "Choose what to show or play.",
+        "text": "Plain text, up to 4,096 characters. Try Welcome, %user%!",
+        "color": "Type a colour like #ff9900.",
+        "fontSize": "Text height in pixels, from 1 to 500.",
+        "media": "Browse to copy a file into Cuebot, or paste a fixed HTTP or HTTPS link.",
+        "youtube": "Paste a YouTube link or the 11 letters, numbers and marks after v=.",
+        "seconds": "Up to 600 seconds, plus the animations. For a sound or video, 0 uses its length, up to 600 seconds.",
+        "start": "How many seconds to skip at the start of the sound or video.",
+        "volume": "0 is silent and 100 is full volume. Only the first open page plays sound. The designer plays it only when no other page is open.",
+        "loop": "Play again if the file is shorter than the time you chose.",
+        "position": "Percent puts the centre here. Pixels puts the top left corner here.",
+        "x": "From the left. In percent, 50 is the middle.",
+        "y": "From the top. In percent, 50 is the middle.",
+        "width": "Pixels, up to 7,680. Use 0 for the natural size except on YouTube.",
+        "height": "Pixels, up to 7,680. Use 0 for the natural size except on YouTube.",
+        "enter": "How it comes in. Each animation adds one second.",
+        "exit": "How it leaves. Each animation adds one second.",
+        "overlap": "Together plays at once. Replace clears playing and waiting items on this overlay. Queue waits for a turn.",
+        "wait": "Hold the next step until this item ends or the wait runs out.",
+        "timeout": "Wait at most 610 seconds, including time in line. The item can keep playing after that."
+      },
+      "variables": {
+        "overlayItemId": "The item to use with Stop temporary overlay items",
+        "overlayItemStatus": "Scheduled, Finished, Stopped, Replaced, File missing, No media length or Wait timed out"
+      }
+    },
+    "overlays.stopOnce": {
+      "description": "Stops one temporary item or clears all playing and waiting items on one overlay. Leaves alerts and saved layers alone.",
+      "fields": {
+        "overlay": "Pick the same overlay as in Show once.",
+        "which": "One stops a single item. All also clears the waiting line.",
+        "item": "Use %overlayItemId% for the last item this action showed."
+      }
+    }
+  }
+}

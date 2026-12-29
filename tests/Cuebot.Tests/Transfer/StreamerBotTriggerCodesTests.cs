@@ -100,6 +100,40 @@ public sealed class StreamerBotTriggerCodesTests
 
     private sealed record TriggerSettings(string Type, IDictionary<string, string> Settings, IList<string> Warnings);
 
+    [Theory]   // the numbers are what Streamer.bot 1.0.7 saves for its boxes Prime, Tier 1, Tier 2 and Tier 3
+    [InlineData(16, "Any", false)]
+    [InlineData(0, "Any", false)]
+    [InlineData(1, "1", true)]
+    [InlineData(2, "1", true)]
+    [InlineData(3, "1", false)]
+    [InlineData(4, "2", false)]
+    [InlineData(8, "3", false)]
+    [InlineData(12, "2,3", false)]
+    [InlineData(14, "Any", true)]
+    [InlineData(15, "Any", false)]
+    [InlineData(64, "Any", true)]
+    public void Sub_tiers_become_one_trigger_for_each_tier(int tiers, string expected, bool warns)
+    {
+        var item = new JsonObject { ["type"] = 103, ["id"] = Guid.NewGuid().ToString(), ["settings"] = new JsonObject { ["tiers"] = tiers } };
+        var (bundle, report) = new StreamerBotImporter().Convert(Export([item]));
+        var triggers = Assert.Single(bundle.Actions).Triggers;
+        Assert.Equal(expected, string.Join(",", triggers.Select(t => t.Settings["tier"])));
+        Assert.Equal(triggers.Count, triggers.Select(t => t.Id).Distinct().Count());
+        Assert.Equal(warns, report.Warnings.Count > 0);
+    }
+
+    [Theory]
+    [InlineData(122, 11, "Ctrl+Alt+Shift+F11")]
+    [InlineData(65, 0, "A")]
+    [InlineData(65, 4, null)]    // a modifier nobody has seen
+    [InlineData(7, 0, null)]
+    public void A_hotkey_keeps_its_keys(int key, int mask, string? expected)
+    {
+        var (bundle, report) = new StreamerBotImporter().Convert(Export([new JsonObject { ["type"] = 16001, ["settings"] = new JsonObject { ["keyCode"] = key, ["mask"] = mask } }]));
+        var trigger = Assert.Single(Assert.Single(bundle.Actions).Triggers);
+        Assert.Equal((expected ?? "", expected is not null, expected is null), (trigger.Settings["hotkey"], trigger.Enabled, report.Warnings.Count > 0));
+    }
+
     [Fact]
     public void Range_filters_become_min_and_max_settings()
     {
@@ -166,14 +200,19 @@ public sealed class StreamerBotTriggerCodesTests
     }
 
     [Fact]
-    public void Sub_tier_masks_other_than_every_tier_are_reported()
+    public void Unknown_sub_tier_numbers_are_reported()
     {
         var all = One(103, ("tiers", 16));
         Assert.Equal("Any", all.Settings["tier"]);
         Assert.Empty(all.Warnings);
-        var some = One(103, ("tiers", 4));
+        var some = One(103, ("tiers", 32));
         Assert.Equal("Any", some.Settings["tier"]);
-        Assert.Contains(some.Warnings, w => w.Contains("'tiers'"));
+        var warning = Assert.Single(some.Warnings);
+        Assert.Contains("the number 32", warning);
+        Assert.Contains("It now runs for every tier", warning);
+        Assert.Contains("choose the Tier", warning);
+        // Cuebot's shared chat triggers have no tier, so one for two tiers must not become two that both run.
+        Assert.Contains(One(486, ("tiers", 12)).Warnings, w => w.Contains("'tiers'"));
         var gift = One(105, ("tiers", 16), ("min", -1), ("max", -1), ("subType", 1), ("monthsGifted", 15));
         Assert.Single(gift.Warnings, w => w.Contains("'subType'"));
     }

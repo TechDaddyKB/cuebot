@@ -63,6 +63,12 @@ public abstract class WebhookServiceBase : IWebhookHandler
     /// <summary>True when the delivery's signature / token matches the configured secret.</summary>
     private protected abstract bool Verify(WebhookDelivery delivery);
 
+    /// <summary>
+    /// Looks up what <see cref="Map"/> needs to decide which event a verified delivery is (e.g. Shopify's stock at the
+    /// other locations). May throw only on malformed bodies.
+    /// </summary>
+    private protected virtual Task BeforeMapAsync(WebhookDelivery delivery, CancellationToken ct) => Task.CompletedTask;
+
     /// <summary>Turns a verified delivery into events (none for types Cuebot ignores). May throw on malformed bodies.</summary>
     private protected abstract IReadOnlyList<WebhookEvent> Map(WebhookDelivery delivery);
 
@@ -76,7 +82,12 @@ public abstract class WebhookServiceBase : IWebhookHandler
     /// <summary>Why a verified delivery made no events.</summary>
     private protected virtual string NothingToDoText(WebhookDelivery delivery) => "Nothing to do for this event type.";
 
-    public async Task<WebhookOutcome> HandleAsync(WebhookDelivery delivery, CancellationToken ct)
+    public async Task<WebhookOutcome> HandleAsync(WebhookDelivery delivery, CancellationToken ct) =>
+        (await HandleWithDetailAsync(delivery, ct).ConfigureAwait(false)).Outcome;
+
+    public virtual string PublicPath(WebhookDelivery delivery) => delivery.Path;
+
+    public async Task<(WebhookOutcome Outcome, string Detail)> HandleWithDetailAsync(WebhookDelivery delivery, CancellationToken ct)
     {
         var (outcome, detail) = await ProcessAsync(delivery, ct).ConfigureAwait(false);
         detail = DescribeDelivery(delivery, outcome, detail);
@@ -84,7 +95,7 @@ public abstract class WebhookServiceBase : IWebhookHandler
         if (outcome is WebhookOutcome.Rejected or WebhookOutcome.Failed or WebhookOutcome.NotConfigured)
             Log.Warn(DisplayName, $"Webhook {outcome}: {detail}");
         Changed?.Invoke();
-        return outcome;
+        return (outcome, detail);
     }
 
     /// <summary>
@@ -106,6 +117,7 @@ public abstract class WebhookServiceBase : IWebhookHandler
         IReadOnlyList<WebhookEvent> events;
         try
         {
+            await BeforeMapAsync(delivery, ct).ConfigureAwait(false);
             events = Map(delivery);
         }
         catch (Exception ex) when (ex is FormatException or System.Text.Json.JsonException or InvalidOperationException)

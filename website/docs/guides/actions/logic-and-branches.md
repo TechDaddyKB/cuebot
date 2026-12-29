@@ -51,6 +51,7 @@ list may stay empty.
 | **Compare to** | What to compare with, like `10` or `hello`. You can use variables here too. | empty |
 | **Combine with** | Check more than one thing (see [Check several things at once](#check-several-things-at-once)). | **Only this condition** |
 | **Value 2** … **Compare to 4** | The extra conditions, only used with **Combine with**. | **Operator 2** to **4**: `not used` |
+| **Capital letters matter** | When on, `Hello` and `hello` are different. | off |
 
 | Operator | True when … |
 | --- | --- |
@@ -61,11 +62,15 @@ list may stay empty.
 | **at least (≥)** / **at most (≤)** | Value is bigger or the same / smaller or the same. |
 | **is empty** / **is not empty** | Value has nothing in it (spaces count as nothing) / has something. |
 | **matches regex** | Value matches a *regular expression*, a search pattern for experts. |
+| **between** / **not between** | Value is a number inside / outside a range like `1..10`. Both ends are inside. |
+| **is one of** / **is not one of** | the whole Value is in a list like `red\|green\|blue` / is not. |
+| **contains any** | at least one item of such a list is inside Value. |
 | **exists** / **does not exist** | a variable with that name is there / is not. Type only the name, like `targetUser`, without `%`. |
 
 Good to know:
 
-- Capital letters never matter: `Hello` equals `hello`.
+- Capital letters do not matter (`Hello` equals `hello`) unless you turn on **Capital letters matter**.
+- If Value is not a number, both **between** and **not between** are false.
 - When **both** sides are numbers, Cuebot compares them as numbers, so `9` is less than `10`. Otherwise it compares
   them as text, letter by letter. Write decimals with a dot: `2.5` is a number, `2,5` is text.
 - A variable that doesn't exist stays as its own text, like `%viewers%`. So when you test an If, give it the values
@@ -83,6 +88,8 @@ Set **Combine with** to check up to four conditions in one If. It starts at **On
 2. Set **Combine with** to:
     - **All must be true (AND)**: the True steps run only when every condition holds.
     - **Any can be true (OR)**: one condition that holds is enough.
+    - **None may be true**: the True steps run only when no condition holds.
+    - **Exactly one must be true**: one holds and all the others do not.
 3. Fill in **Value 2**, **Operator 2** and **Compare to 2**, then **Value 3** … and **Value 4** … if you need them.
    Leave an operator on **not used** to skip that row.
 
@@ -231,11 +238,23 @@ your alerts; change it once and every alert changes.
 | --- | --- | --- |
 | **Action** | The other action's name, exactly as in your list. A wrong name makes the step fail with `No action named '...'`. | empty |
 | **Wait for it to finish** | Ticked: this action waits until the other one is done. Unticked: both carry on at the same time. | Ticked |
+| **Values to pass** | Extra variables for the other action, one `name=value` per line. | empty |
+| **Skip if the action is off** | Ticked: a switched off action is not run, and the next step goes on. | Not ticked |
+| **Use the action's queue** | Ticked: the other action waits for its turn in its own queue. Only works when **Wait for it to finish** is not ticked. | Not ticked |
+| **Words to pass** | What the other action gets as if a viewer typed it after its command, like `cozycass 50`. | empty: this action's own words |
+| **Check the rules of its command** | Ticked: the other action only runs if the viewer may use its chat command now. Groups, waiting times and points count, and the viewer pays. | Not ticked |
 
 - The other action gets a **copy** of this action's variables, so `%user%` works there too.
-- It starts at once: it doesn't wait in its queue.
-- It runs even if that action is switched **Off**. So a helper action can stay off and have no trigger.
-- If the other action fails and you wait for it, this action fails too. If you don't wait, this action carries on,
+- With **Values to pass** you give it more, or other, values. With `prize=%item%` and `times=3` the other action has
+  `%prize%` and `%times%`. This action's own variables don't change. Text from a viewer stays plain text: a `%name%`
+  in it is not filled in again.
+- With **Words to pass** the other action has them in `%rawInput%`, `%input0%`, `%input1%` and so on.
+- It starts at once: it doesn't wait in its queue, unless you tick **Use the action's queue** and don't wait for it. An
+  action you wait for always runs at once, because both would wait for each other if they share a queue.
+- It runs even if that action is switched **Off**, unless you tick **Skip if the action is off**. So a helper action can
+  stay off and have no trigger.
+- If you wait and the other action fails, both runs show as failed. If the other action handled the error with
+  **Carry on after a failed step**, your next step still runs. If you don't wait, this action carries on,
   and the log says which action failed and which one started it, like `'Play alert sound' (started by 'Welcome
   raiders') failed`.
 - An action that runs itself, again and again, is stopped after 16 levels with an error.
@@ -246,6 +265,22 @@ If a step can't do its job (OBS is not connected, a file is missing, an action n
 that step** and the run is marked failed. The line under the **Run** button says `'Name' failed — see Dashboard log`
 (after a test: `Test of 'Name' failed or was cancelled — see Dashboard log`), and the log on **Home** › **Dashboard**
 says which step failed and why. The [History](history.md) page lists the run as failed, with the error.
+
+Do you want the rest to run anyway? Tick **Carry on after a failed step** under **More**. Then a failed step ends only
+**the list it is in**:
+
+- Inside a branch or a group: the rest of that branch or group is skipped, and the steps below it still run.
+- Inside a **While** loop: that round ends, and the next round starts.
+- In the action's main list: the action ends there, as always. Put steps that may fail in a **Group** to protect the
+  steps below them.
+
+**Stop action** still ends the action. Cancelling a run still marks it as cancelled. If a step throws a timeout error,
+the action stops. [History](history.md) marks failed runs as failed even when later steps ran.
+
+Some imported steps can carry on when a program is disconnected or a viewer, layer, voice or file is missing.
+Select the step to see what it skips. Turn off **Carry on** there to stop the list instead. **Undo** brings that setting back.
+A refused permission or timeout still stops the list. [History](history.md#the-steps-of-a-run) shows **Carried on**.
+The run counts as failed, so a command set to refund points on failure still pays the viewer back.
 
 Some steps report a problem without failing: they set a variable like `%success%` to `false` instead (look under
 **Variables this adds for the next steps**). Check it with an **If** to react to it.
@@ -279,13 +314,14 @@ stream runs:
 | **Clear action queue** | Cancels the runs waiting in a [queue](queues.md), or in **All** queues. Running ones go on. |
 | **Set action queue pause state** | **Pause**, **Resume** or **Toggle** a queue, or **All** queues. Tick **Also remove pending runs** to empty it too. Not saved: queues start resumed after a restart. |
 | **Set queue to one at a time** | Switches a queue's **Blocking** on or off. The change is saved. It fails on the **Default** queue, which can never block. |
-| **Cancel running actions** | Stops the runs of this action or a chosen one, including those waiting in a queue. See below. |
+| **Cancel running actions** | Stops the runs of this action, a chosen one or all actions, including those waiting in a queue. See below. |
 | **Send local signal** / **Wait for local signal** | One action waits until another one says "go". |
 | **Trigger custom event** | Fires an event with a name of your own. Actions with a **Custom code event** trigger for that name start (see [Custom triggers](../../reference/triggers/custom.md)). |
 | **Set timer state** / **Get timer state** (group **Timers**) | Switches a [timer](timers.md) on or off or changes how often it goes off, or reads how long until it goes off. Changes are not saved. |
 
 **Cancel running actions** is useful for "stop the effect" commands, or to let only the newest run of an action
-continue. Choose **This action** or **Chosen action** under **Cancel runs of**. **Also cancel queued runs** (ticked at
+continue. Choose **This action**, **Chosen action** or **All actions** under **Cancel runs of**. **All actions** is an
+emergency stop for everything that runs or waits. **Also cancel queued runs** (ticked at
 first) includes runs still waiting, and **Leave this run alone** (ticked at first) keeps the run doing the cancelling
 (and whatever started it) going. `%runsCancelled%` says how many were stopped. A run stops at its next step or wait, so
 the step it is on finishes first, and an action that is waiting for a cancelled run stops too.

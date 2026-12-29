@@ -58,6 +58,42 @@ public sealed class ObsServiceTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task An_obs_that_is_still_loading_is_asked_again_before_connected_is_published()
+    {
+        _obs.Default.NotReadyDelay = TimeSpan.FromMilliseconds(20);
+        var ready = false;
+        _server.Handler = (type, data) => Volatile.Read(ref ready) ? Answer(type, data) : NotReady;
+
+        var connecting = _obs.ConnectAsync();
+        for (var i = 0; i < 500 && _server.Batches.Count < 3; i++) await Task.Delay(10);
+        Assert.True(_server.Batches.Count >= 3);
+        Assert.DoesNotContain(_recorder.Events, e => e.Type == ObsEvents.Connected);
+        Assert.Contains("Waiting for OBS", _obs.StatusMessage);
+        Volatile.Write(ref ready, true);
+        await connecting;
+
+        await _recorder.WaitForAsync(ObsEvents.Connected);
+        Assert.Equal(["Gaming", "Starting"], _obs.Scenes);
+        Assert.Equal($"Connected to localhost:{_server.Port}", _obs.StatusMessage);
+    }
+
+    [Fact]
+    public async Task An_obs_that_never_gets_ready_is_reported()
+    {
+        _obs.Default.NotReadyDelay = TimeSpan.FromMilliseconds(20);
+        _obs.Default.NotReadyLimit = TimeSpan.FromMilliseconds(100);
+        _server.Handler = (_, _) => NotReady;
+
+        await _obs.ConnectAsync();
+
+        await _recorder.WaitForAsync(ObsEvents.Connected);
+        Assert.Contains("still not ready", _obs.StatusMessage);
+        Assert.Empty(_obs.Scenes);
+    }
+
+    private static FakeReply NotReady => FakeReply.Fail(207, "OBS is not ready to perform the request.");
+
+    [Fact]
     public async Task Wrong_password_sets_an_error_status()
     {
         _obs.Settings.Password = "nope";
@@ -291,6 +327,7 @@ public sealed class ObsServiceTests : IAsyncLifetime
     [Fact]
     public async Task Scenes_of_an_obs_that_did_not_list_them_are_not_missing()
     {
+        _obs.Default.NotReadyLimit = TimeSpan.Zero;
         _server.Handler = (type, data) => type == "GetSceneList" ? FakeReply.Fail(207, "Not ready") : Answer(type, data);
         await _obs.ConnectAsync();
         Assert.Equal(DependencyState.Unknown, new ObsDependencySource(_obs).Check(new DependencyQuery(DependencyKind.ObsScene, "Gaming", "", "", false)).State);

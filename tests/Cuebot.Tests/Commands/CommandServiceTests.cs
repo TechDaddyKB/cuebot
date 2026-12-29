@@ -46,6 +46,40 @@ public class CommandServiceTests : IDisposable
         ChatRoles roles = ChatRoles.None) =>
         Send(text, user, userId, platform, roles).Where(e => e.Type == CommandService.TriggeredEvent).ToArray();
 
+    /// <summary>Twitch puts "@Name " in front of a reply's text; %message% keeps it, the command does not see it.</summary>
+    [Theory]
+    [InlineData(CommandLocation.Start, "@Cool_User !hello bob", true)]
+    [InlineData(CommandLocation.Exact, "@Cool_User !hello", true)]
+    [InlineData(CommandLocation.Start, "@Other !hello bob", false)]
+    public void A_command_sent_as_a_reply_runs(CommandLocation location, string text, bool runs)
+    {
+        Add(c => c.Location = location);
+        var reply = new Dictionary<string, object?>
+        {
+            [ChatHub.PlatformArgsKey] = new Dictionary<string, object?> { ["isReply"] = true, ["replyParentUser"] = "Cool_User" },
+        };
+
+        Assert.Empty(Send(text));   // no reply data: the viewer typed the name
+        var events = Send(text, extra: reply);
+
+        Assert.Equal(runs ? 1 : 0, events.Count);
+        if (!runs) return;
+        Assert.Equal(text, events[0].Args["message"]);
+        Assert.Equal(location == CommandLocation.Start ? "bob" : "", events[0].Args["rawInput"]);
+    }
+
+    [Fact]
+    public void A_command_for_the_replied_to_name_still_matches()
+    {
+        Add(null, "@cuebot");
+        var reply = new Dictionary<string, object?>
+        {
+            [ChatHub.PlatformArgsKey] = new Dictionary<string, object?> { ["isReply"] = true, ["replyParentUser"] = "Cuebot" },
+        };
+
+        Assert.Equal("hi", Assert.Single(Send("@Cuebot hi", extra: reply)).Args["input"]);
+    }
+
     [Fact]
     public void Publishes_command_triggered_with_inputs_and_counters()
     {
@@ -339,6 +373,22 @@ public class CommandServiceTests : IDisposable
 public class CommandPersistenceTests
 {
     [Fact]
+    public void A_rule_from_a_newer_version_blocks_its_command_and_spares_the_others()
+    {
+        using var dir = new TempDir();
+        using var log = new AppLog();
+        var paths = new AppPaths(dir.Path);
+        File.WriteAllText(paths.File("commands.json"), """
+            { "commands": [ { "name": "Old", "commands": ["!old"] },
+              { "name": "New", "commands": ["!new"], "extraRules": { "later": 1, "requirements": [ { "kind": "Backpack", "name": "key", "size": 3 } ] } } ] }
+            """);
+        using var store = new CommandStore(paths, log);
+        Assert.Equal(2, store.Snapshot.Count);
+        var refused = new CommandRequirements().CheckAndCharge(store.Find("New")!, Chat.Message("!new").Args, new("!new", "", []));
+        Assert.Contains("key", refused.Failure!.Reason);
+    }
+
+    [Fact]
     public void Commands_and_only_persisted_counters_survive_restart()
     {
         using var dir = new TempDir();
@@ -349,6 +399,7 @@ public class CommandPersistenceTests
             Name = "Kept", Commands = ["!kept"], PersistCounter = true, PersistUserCounter = true,
             Mode = CommandMode.Regex, Location = CommandLocation.Exact, MinimumRole = ChatPermission.Vip,
             AllowedGroups = ["Trusted"], Sources = ["Twitch"],
+            ExtraRules = new() { Requirements = [new() { Kind = RequirementKind.Roles, Groups = ["Trusted"] }] },
         };
         var lost = new CommandDefinition { Name = "Lost", Commands = ["!lost"] };
         var userKey = CommandStore.UserKey("Twitch", "1", "alice");
@@ -356,6 +407,7 @@ public class CommandPersistenceTests
         using (var store = new CommandStore(paths, log))
         {
             store.Save(kept);
+            store.RenameUserGroup("Trusted", "Friends");
             store.Save(lost);
             store.Increment(kept.Id, userKey);
             store.Increment(kept.Id, userKey);
@@ -367,7 +419,8 @@ public class CommandPersistenceTests
         var loaded = reloaded.Find("kept")!;
         Assert.Equal(CommandLocation.Exact, loaded.Location);
         Assert.Equal(ChatPermission.Vip, loaded.MinimumRole);
-        Assert.Equal(["Trusted"], loaded.AllowedGroups);
+        Assert.Equal(["Friends"], loaded.AllowedGroups);
+        Assert.Equal(["Friends"], Assert.Single(loaded.ExtraRules!.Requirements!).Groups);
         Assert.Equal(2, reloaded.GetCounter(kept.Id));
         Assert.Equal(2, reloaded.GetUserCounter(kept.Id, userKey));
         Assert.Equal(0, reloaded.GetCounter(lost.Id));

@@ -1,0 +1,14 @@
+{
+  "area": "requirement",
+  "entries": [
+    {"key":"ArgumentsRequirementModel","status":"works","targets":[{"kind":"feature","id":"CommandMatcher"}],"reason":"req_typed_arguments","plan":"done"},
+    {"key":"CooldownRequirementModel","status":"works","targets":[{"kind":"feature","id":"CooldownTracker"}],"reason":"req_cooldown_groups","plan":"done"},
+    {"key":"CurrencyRequirementModel","status":"works","targets":[{"kind":"store","id":"CommandStore"}],"reason":"req_check_charge_refund","plan":"done"},
+    {"key":"InventoryRequirementModel","status":"needsYou","reason":"req_inventory_deferred","plan":"done"},
+    {"key":"RankRequirementModel","status":"works","targets":[{"kind":"store","id":"PointsService"}],"reason":"req_rank_tables","plan":"done"},
+    {"key":"RequirementsSetModel","status":"works","targets":[{"kind":"feature","id":"CommandService"}],"reason":"req_check_charge_refund","plan":"done"},
+    {"key":"RoleRequirementModel","status":"works","targets":[{"kind":"store","id":"CommandStore"}],"reason":"req_role_explicit_groups","plan":"done"},
+    {"key":"SettingsRequirementModel","status":"works","targets":[{"kind":"subAction","id":"chat.moderate"}],"reason":"req_chat_options","plan":"done"},
+    {"key":"ThresholdRequirementModel","status":"works","targets":[{"kind":"feature","id":"CommandService"}],"reason":"req_threshold_viewers","plan":"done"}
+  ]
+}

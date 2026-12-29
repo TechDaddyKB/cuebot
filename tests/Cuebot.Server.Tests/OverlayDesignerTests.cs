@@ -69,7 +69,7 @@ public sealed class OverlayDesignerTests : IAsyncLifetime
     [Fact]
     public async Task Static_layers_chat_boxes_library_widgets_and_zips_can_be_added()
     {
-        foreach (var type in new[] { "text", "image", "video", "slideshow", "chatbox", "chatbox-youtube", "alertbox", "label", "goal", "eventlist", "credits", "topspenders", "countdown", "subathon", "goalladder", "emoterain", "hypecup", "hypeboss", "poll", "giveaway", "media", "charity", "products", "seasonal" })
+        foreach (var type in new[] { "text", "image", "video", "slideshow", "chatbox", "chatbox-youtube", "alertbox", "label", "goal", "eventlist", "credits", "topspenders", "countdown", "subathon", "goalladder", "emoterain", "hypecup", "hypeboss", "poll", "giveaway", "viewerqueue", "media", "charity", "products", "seasonal" })
             await Post($"{Api}/add?{Auth}", Json(new JsonObject { ["type"] = type }));
         await Post($"{Api}/add?{Auth}", Json(new JsonObject { ["type"] = "element", ["elementId"] = _widget.ElementId!.Value.ToString() }));
         await Post($"{Api}/add?{Auth}", Json(new JsonObject { ["type"] = "script" }), HttpStatusCode.BadRequest);
@@ -83,14 +83,16 @@ public sealed class OverlayDesignerTests : IAsyncLifetime
 
         var layers = _bot.Overlays.Get(_overlay.Id)!.Layers;
         Assert.Equal(["custom", "text", "image", "video", "slideshow", "custom", "custom", "custom", "custom", "custom", "custom", "custom",
-            "custom", "custom", "custom", "custom", "custom", "custom", "custom", "custom", "custom", "custom", "custom", "custom", "custom", "custom", "custom"], layers.Select(l => l.Type));
+            "custom", "custom", "custom", "custom", "custom", "custom", "custom", "custom", "custom", "custom", "custom", "custom", "custom", "custom", "custom", "custom"], layers.Select(l => l.Type));
         var text = layers[1];
         Assert.Equal((660.0, 480.0, "Your text here"), (text.X, text.Y, text.Settings!["text"]!.GetValue<string>()));
         Assert.Equal(["Alert box", "Label", "Goal", "Event list", "Credits", "Top spenders", "Countdown", "Subathon timer", "Goal ladder", "Emote rain", "Hype cup", "Hype boss",
-            "Poll and prediction", "Giveaway", "Media request player", "Charity campaign", "Product showcase", "Seasonal effects"],
-            layers.Skip(7).Take(18).Select(l => l.Name));
-        Assert.Equal(_widget.ElementId, layers[25].ElementId);   // the library widget is shared, not copied
-        Assert.Equal("cool widget", layers[26].Name);
+            "Poll and prediction", "Giveaway", "Viewer queue", "Media request player", "Charity campaign", "Product showcase", "Seasonal effects"],
+            layers.Skip(7).Take(19).Select(l => l.Name));
+        Assert.Equal(_widget.ElementId, layers[26].ElementId);   // the library widget is shared, not copied
+        Assert.Equal("cool widget", layers[27].Name);
+        Assert.False(_bot.Widgets.MayRun(layers[27]));
+        Assert.All(layers.Take(27), l => Assert.True(_bot.Widgets.MayRun(l)));
     }
 
     [Fact]
@@ -117,6 +119,40 @@ public sealed class OverlayDesignerTests : IAsyncLifetime
         Assert.Equal(3, saved["overlay"]!["layers"]!.AsArray().Count);
 
         await Post($"{Api}?{Auth}", Json(new JsonObject { ["name"] = "x" }), HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task An_open_designer_keeps_what_a_step_saved_meanwhile()
+    {
+        var text = OverlayLayerTypes.NewStatic(OverlayLayerTypes.Text, _overlay);
+        _bot.Overlays.Update(_overlay.Id, o => o.Layers.Add(text));
+        var opened = JsonNode.Parse(await _http.GetStringAsync($"{Api}?{Auth}"))!["overlay"]!["layers"]!.AsArray();
+        void Step(string mode, params (string, string)[] values) => _bot.OverlayLive.Change(new Cuebot.Core.Actions.ParameterValues(
+            new Dictionary<string, string>(values.Select(v => KeyValuePair.Create(v.Item1, v.Item2)))
+            {
+                ["layer"] = OverlayLive.Target(_overlay.Id, text.Id, text.Name), ["mode"] = mode, ["save"] = "true",
+            }), _bot.OverlayAssets);
+        Step("Text", ("text", "Goal reached"));
+        Step("Hide");
+        Step("Move or resize", ("x", "10"), ("y", "20"));
+
+        var edited = opened.DeepClone().AsArray();
+        edited[1]!["opacity"] = 0.5;
+        edited[1]!["y"] = 99;   // moved by hand: the streamer's own change wins
+        edited[1]!["settings"]!["size"] = 80;
+        await Post($"{Api}?{Auth}", Json(new JsonObject { ["layers"] = edited.DeepClone(), ["base"] = opened.DeepClone() }));
+        var saved = _bot.Overlays.Get(_overlay.Id)!.Layers[1];
+        Assert.Equal((false, 10.0, 99.0, 0.5), (saved.Visible, saved.X, saved.Y, saved.Opacity));
+        Assert.Equal(("Goal reached", 80), ((string?)saved.Settings!["text"], (int)saved.Settings["size"]!));
+
+        // The next save starts from what the page sent last, and undoing to an older value is a change too.
+        var next = edited.DeepClone().AsArray();
+        next[1]!["y"] = opened[1]!["y"]!.DeepClone();
+        await Post($"{Api}?{Auth}", Json(new JsonObject { ["layers"] = next, ["base"] = edited }));
+        saved = _bot.Overlays.Get(_overlay.Id)!.Layers[1];
+        Assert.Equal((false, 10.0, 480.0, "Goal reached"), (saved.Visible, saved.X, saved.Y, (string?)saved.Settings!["text"]));
+        await Post($"{Api}?{Auth}", Json(new JsonObject { ["layers"] = opened.DeepClone(), ["base"] = "x" }));   // no usable base: as before
+        Assert.True(_bot.Overlays.Get(_overlay.Id)!.Layers[1].Visible);
     }
 
     [Fact]

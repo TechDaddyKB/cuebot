@@ -389,6 +389,7 @@ public sealed partial class PngtuberRemixService : StreamAppConnection
     {
         var error = answer.Str("error");
         var id = answer.Str("identifier");
+        if (id.EndsWith(".0", StringComparison.Ordinal) && long.TryParse(id[..^2], out _)) id = id[..^2];   // Godot turns 99 into 99.0
         return error switch
         {
             "throwable spawner not active" =>

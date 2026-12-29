@@ -129,6 +129,13 @@ internal sealed class FakeHandler(string service, WebhookOutcome outcome = Webho
     public Exception? Throw { get; set; }
     public TimeSpan Delay { get; set; }
     public IReadOnlyList<WebhookDelivery> Received => _received.ToArray();
+    public string Detail { get; set; } = "";
+    public bool HidesPath { get; set; }
+
+    public string PublicPath(WebhookDelivery delivery) => HidesPath ? "" : delivery.Path;
+
+    public async Task<(WebhookOutcome Outcome, string Detail)> HandleWithDetailAsync(WebhookDelivery delivery, CancellationToken ct) =>
+        (await HandleAsync(delivery, ct), Detail);
 
     public async Task<WebhookOutcome> HandleAsync(WebhookDelivery delivery, CancellationToken ct)
     {

@@ -18,6 +18,7 @@ public partial class App : Application
     {
         AvaloniaXamlLoader.Load(this);
         ThemeBrushes.Attach(this);
+        Controls.RowNames.Attach();
     }
 
     public override void OnFrameworkInitializationCompleted()

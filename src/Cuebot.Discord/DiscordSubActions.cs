@@ -32,10 +32,26 @@ public static class DiscordSubActions
     public const string ReplyToSlashCommand = "discord.replyToSlashCommand";
     public const string SendDirectMessage = "discord.sendDirectMessage";
     public const string SetStatus = "discord.setStatus";
+    public const string SendFile = "discord.sendFile";
+
+    /// <summary>Nothing bigger is read into memory; Discord's own limit is usually lower.</summary>
+    public const int MaxFileBytes = 25 * 1024 * 1024;
 
     /// <summary>Every type id, known without building the services (kept in sync by a test).</summary>
     public static readonly string[] TypeIds =
-        [SendMessage, EditMessage, DeleteMessage, AddRole, RemoveRole, ReplyToSlashCommand, SendDirectMessage, SetStatus];
+        [SendMessage, EditMessage, DeleteMessage, AddRole, RemoveRole, ReplyToSlashCommand, SendDirectMessage, SetStatus, SendFile];
+
+    private static async Task<(string Name, byte[] Bytes)> ReadFileAsync(string setting, CancellationToken ct)
+    {
+        var path = setting.Trim();
+        if (path.Length == 0) throw new ArgumentException("No file given.");
+        var file = new FileInfo(path);
+        if (!file.Exists) throw new ArgumentException($"There is no file '{path}'.").AsMiss(StepMiss.InputFileMissing);
+        // A link reports its own size, so ask the file it points to.
+        if (file.ResolveLinkTarget(returnFinalTarget: true) is FileInfo target) path = target.FullName;
+        if (new FileInfo(path).Length > MaxFileBytes) throw new ArgumentException($"'{file.Name}' is bigger than {MaxFileBytes / 1024 / 1024} MB.");
+        return (file.Name, await File.ReadAllBytesAsync(path, ct).ConfigureAwait(false));
+    }
 
     internal static IReadOnlyList<ISubActionHandler> Create(DiscordBotService bot)
     {
@@ -73,21 +89,38 @@ public static class DiscordSubActions
         };
         ParameterDescriptor Reason() => new("reason", "Reason") { Help = "Shown in the server's audit log. Can be left empty" };
 
+        ParameterDescriptor RememberAs() => new("rememberAs", "Remember it as") { Help = "A name like \"live post\", so a later step can edit or delete this message" };
+        void Sent(ActionRunContext ctx, ParameterValues v, DiscordChannel channel, string id)
+        {
+            var link = DiscordBotService.MessageLink(channel.GuildId, channel.Id, id);
+            ctx.Args["discordMessageId"] = id;
+            ctx.Args["discordChannelId"] = channel.Id;
+            ctx.Args["discordMessageLink"] = link;
+            if (v["rememberAs"].Trim() is { Length: > 0 } name) ctx.Globals.Set(name, link, persist: true);
+        }
+
         return
         [
             new DiscordSubAction(SendMessage, "Send message (bot)", [Channel(), Text(), .. Embed(),
-                    new("rememberAs", "Remember it as") { Help = "A name like \"live post\", so a later step can edit or delete this message" }],
+                    RememberAs()],
                 async (ctx, v, ct) =>
                 {
                     var channel = await DiscordTargets.ChannelAsync(bot, v["channel"], ct).ConfigureAwait(false);
                     var embed = EmbedOf(v);
                     if (v["text"].Trim().Length == 0 && embed is null) throw new ArgumentException("Type the message text or fill in the embed.");
                     var id = await bot.Api.CreateMessageAsync(channel.Id, v["text"], embed, ct).ConfigureAwait(false);
-                    var link = DiscordBotService.MessageLink(channel.GuildId, channel.Id, id);
-                    ctx.Args["discordMessageId"] = id;
-                    ctx.Args["discordChannelId"] = channel.Id;
-                    ctx.Args["discordMessageLink"] = link;
-                    if (v["rememberAs"].Trim() is { Length: > 0 } name) ctx.Globals.Set(name, link, persist: true);
+                    Sent(ctx, v, channel, id);
+                }),
+            new DiscordSubAction(SendFile, "Send a file (bot)", [Channel(),
+                    new("path", "File") { ResolveVariables = false, Help = "A picture, sound, video or other file on this computer" },
+                    Text("Text (optional)"), .. Embed(), RememberAs()],
+                async (ctx, v, ct) =>
+                {
+                    var embed = EmbedOf(v);
+                    var (name, bytes) = await ReadFileAsync(v["path"], ct).ConfigureAwait(false);
+                    var channel = await DiscordTargets.ChannelAsync(bot, v["channel"], ct).ConfigureAwait(false);
+                    var id = await bot.Api.CreateFileMessageAsync(channel.Id, v["text"], embed, name, bytes, ct).ConfigureAwait(false);
+                    Sent(ctx, v, channel, id);
                 }),
             new DiscordSubAction(EditMessage, "Edit message (bot)", [Message(), Text("New text"), .. Embed(),
                     new("removeEmbed", "Remove the embed", ParameterKind.Boolean) { DefaultValue = "false" }],

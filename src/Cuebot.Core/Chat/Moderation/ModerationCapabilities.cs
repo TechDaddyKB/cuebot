@@ -88,6 +88,9 @@ public sealed record ModerationCapability(ModerationAction Action, ModerationToo
     /// <summary>Longest reason the platform stores; null when it stores none or has no limit.</summary>
     public int? MaxReasonLength { get; init; }
 
+    /// <summary>For unban: why this platform cannot end a timeout early (YouTube); null when it can.</summary>
+    public string? WhyTimeoutsStay { get; init; }
+
     /// <summary>YouTube quota units one call costs; 0 elsewhere.</summary>
     public int QuotaCost { get; init; }
 

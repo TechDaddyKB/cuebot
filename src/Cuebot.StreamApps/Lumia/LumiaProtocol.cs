@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using Cuebot.Core.Actions;
 using Cuebot.StreamApps.Common;
 
 namespace Cuebot.StreamApps.Lumia;
@@ -161,7 +162,7 @@ internal static class LumiaProtocol
                         ?? known.FirstOrDefault(l => string.Equals(l.Id, entry, StringComparison.OrdinalIgnoreCase));
             if (match is null && entry.IndexOf(':') is var colon and > 0)
                 match = new LumiaLight(entry[(colon + 1)..].Trim(), "", entry[..colon].Trim());
-            result.Add(match ?? throw new StreamAppRequestException($"Lumia Stream has no light '{entry}' (use its name, or brand:id such as hue:19)."));
+            result.Add(match ?? throw new StreamAppRequestException($"Lumia Stream has no light '{entry}' (use its name, or brand:id such as hue:19).").AsMiss(StepMiss.TargetNotFound));
         }
         return result;
     }

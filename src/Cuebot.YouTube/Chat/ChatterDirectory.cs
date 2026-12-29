@@ -1,10 +1,12 @@
+using Cuebot.Core.Users;
+
 namespace Cuebot.YouTube.Chat;
 
 /// <summary>
 /// Recently seen chatters (display name ↔ channel id) and message authors, so moderation by name and
 /// "who wrote the deleted message" work without extra API calls. Bounded and thread-safe.
 /// </summary>
-internal sealed class ChatterDirectory
+internal sealed class ChatterDirectory : IViewerDataStore
 {
     private const int MaxEntries = 5000;
     private readonly object _gate = new();
@@ -65,6 +67,31 @@ internal sealed class ChatterDirectory
     public MessageAuthor? MessageAuthor(string messageId)
     {
         lock (_gate) return _messages.GetValueOrDefault(messageId);
+    }
+
+    string IViewerDataStore.Name => "recent YouTube chatters";
+
+    int IViewerDataStore.Forget(Func<ViewerRef, bool> match)
+    {
+        lock (_gate)
+        {
+            var ids = _nameById.Keys.Concat(_details.Keys).Concat(_idByName.Values).Concat(_messages.Values.Select(m => m.UserId))
+                .Where(id => match(new ViewerRef(ViewerData.YouTube, id, _nameById.GetValueOrDefault(id, "")))).ToHashSet(StringComparer.Ordinal);
+            if (ids.Count == 0) return 0;
+            foreach (var id in ids)
+            {
+                _nameById.Remove(id);
+                _details.Remove(id);
+            }
+            foreach (var key in _idByName.Where(p => ids.Contains(p.Value)).Select(p => p.Key).ToArray()) _idByName.Remove(key);
+            for (var i = _messageOrder.Count; i > 0; i--)
+            {
+                var key = _messageOrder.Dequeue();
+                if (ids.Contains(_messages[key].UserId)) _messages.Remove(key);
+                else _messageOrder.Enqueue(key);
+            }
+            return ids.Count;
+        }
     }
 
     private static string Normalize(string name) => name.Trim().TrimStart('@');

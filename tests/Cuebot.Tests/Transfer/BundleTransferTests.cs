@@ -62,6 +62,81 @@ public sealed class BundleTransferTests : IDisposable
     };
 
     [Fact]
+    public async Task A_shared_marked_action_keeps_the_rule_but_waits_for_local_review()
+    {
+        var action = new ActionDefinition
+        {
+            Name = "Shared", SubActions =
+            [
+                new() { Type = "points.remove", AfterMiss = AfterMiss.NextStep },
+                new() { Type = "core.log", AfterMiss = AfterMiss.EndList },
+            ],
+        };
+        _source.Edit(p => p.Actions.Add(action));
+        var plan = _target.Service.Preview(_source.Service.ExportString(new ExportSelection { ActionIds = { action.Id } }));
+        Assert.True(Assert.Single(plan.Of(TransferKind.Action)).StartsOff);
+        await _target.Service.ApplyAsync(plan);
+        var copy = _target.Profile.Snapshot.FindAction("Shared")!;
+        Assert.True(StepApproval.IsLocked(copy));
+        Assert.Equal(AfterMiss.NextStep, copy.SubActions[0].AfterMiss);
+        Assert.Null(copy.SubActions[1].AfterMiss);
+    }
+
+    [Fact]
+    public async Task Group_bundles_include_their_actions_and_relink_copied_groups_and_actions()
+    {
+        var group = new TimerGroupDefinition
+        {
+            Name = "Default", IntervalSeconds = 90, MinChatLines = 2, OnlyWhileLive = true, Shuffle = true,
+            Platforms = ["Kick", "Twitch"],
+            Members =
+            [
+                new() { ActionId = _mainId },
+                new() { Message = "Remember to hydrate", Enabled = false, Platforms = ["Kick"] },
+            ],
+        };
+        var empty = new TimerGroupDefinition { Name = "Empty" };
+        _source.Edit(p =>
+        {
+            p.TimerGroups = [group, empty];
+            p.Actions.Single(a => a.Id == _mainId).SubActions.Add(new SubActionDefinition
+            {
+                Type = "timers.runNextInGroup", Parameters = { ["group"] = group.Id.ToString() },
+            });
+        });
+        _target.Edit(p =>
+        {
+            p.TimerGroups = [new TimerGroupDefinition { Name = group.Name }];
+            p.Actions.Add(new ActionDefinition { Name = "Main" });
+        });
+
+        var actionExport = _source.Service.Export(new ExportSelection { ActionIds = { _mainId } });
+        Assert.Equal(group.Id, Assert.Single(actionExport.TimerGroups!).Id);
+        var bareExport = _source.Service.Export(new ExportSelection { TimerGroupIds = { group.Id }, IncludeDependencies = false });
+        Assert.Empty(bareExport.Actions);
+        var plan = _target.Service.Preview(_source.Service.ExportString(new ExportSelection { TimerGroupIds = { group.Id, empty.Id } }));
+        Assert.Equal(2, plan.Of(TransferKind.TimerGroup).Count());
+        Assert.Contains(plan.Bundle.Actions, a => a.Id == _mainId);
+        Assert.Contains(plan.Bundle.Actions, a => a.Id == _helperId);
+        await _target.Service.ApplyAsync(plan);
+
+        var imported = _target.Profile.Snapshot.TimerGroups.Single(g => g.Name == "Default (2)");
+        Assert.False(imported.Enabled);
+        Assert.Equal(90, imported.IntervalSeconds);
+        Assert.Equal(2, imported.MinChatLines);
+        Assert.True(imported.OnlyWhileLive);
+        Assert.True(imported.Shuffle);
+        Assert.Equal(group.Platforms, imported.Platforms);
+        Assert.False(imported.Members[1].Enabled);
+        Assert.Equal("Remember to hydrate", imported.Members[1].Message);
+        Assert.Equal(["Kick"], imported.Members[1].Platforms);
+        Assert.Empty(_target.Profile.Snapshot.TimerGroups.Single(g => g.Name == "Empty").Members);
+        var action = _target.Profile.Snapshot.FindAction("Main (2)")!;
+        Assert.Equal(action.Id, imported.Members[0].ActionId);
+        Assert.Equal(imported.Id.ToString(), action.SubActions.Single(s => s.Type == "timers.runNextInGroup").Parameters["group"]);
+    }
+
+    [Fact]
     public void Export_includes_dependencies_of_the_selected_actions()
     {
         var bundle = _source.Service.Export(SelectMain());
@@ -77,6 +152,16 @@ public sealed class BundleTransferTests : IDisposable
         Assert.Single(bare.Actions);
         Assert.Empty(bare.Queues);
         Assert.Empty(bare.Commands);
+    }
+
+    [Fact]
+    public async Task An_imported_action_still_understands_its_old_codes_after_a_round_trip()
+    {
+        _source.Edit(p => p.Actions.Single(a => a.Id == _mainId).SourceText = true);
+        var text = _source.Service.ExportString(SelectMain());
+        await _target.Service.ApplyAsync(_target.Service.Preview(text));
+        Assert.True(_target.Profile.Snapshot.FindAction("Main")!.SourceText);
+        Assert.Null(_target.Profile.Snapshot.FindAction("Helper")!.SourceText);
     }
 
     [Fact]
@@ -104,6 +189,31 @@ public sealed class BundleTransferTests : IDisposable
         Assert.Equal(5L, _target.Globals.GetValue("count"));
         Assert.False(_target.Globals.IsPersisted("label"));
         Assert.Null(dst.FindAction("Unrelated"));
+    }
+
+    [Fact]
+    public async Task Command_rules_are_opt_in_and_survive_store_and_bundle_copies()
+    {
+        var command = _source.Commands.Get(_commandId)!;
+        Assert.DoesNotContain("extraRules", TransferTestEnv.Canon(command));
+        command.ExtraRules = new()
+        {
+            Routing = new() { OwnerId = "42", OwnerPlatform = "Twitch" },
+            Requirements =
+            [
+                new() { Kind = RequirementKind.Cost, Currency = "coins", Amount = 8 },
+                new() { Kind = RequirementKind.Cooldown, Cooldown = CommandCooldown.PersonInGroup, Name = "fun", Seconds = 5 },
+                new() { Kind = RequirementKind.Cost, Currency = "stars", Amount = 1 },
+                new() { Kind = RequirementKind.Unsupported, Name = "pass" },
+            ],
+            RefundOnFailure = true,
+        };
+        _source.Commands.Save(command);
+        var expected = TransferTestEnv.Canon(command.ExtraRules);
+        command.ExtraRules.Requirements.Clear();
+        var plan = _target.Service.Preview(_source.Service.ExportString(SelectMain()));
+        await _target.Service.ApplyAsync(plan);
+        Assert.Equal(expected, TransferTestEnv.Canon(_target.Commands.Get(_commandId)!.ExtraRules));
     }
 
     [Fact]

@@ -63,7 +63,21 @@ public sealed class SendChatToPlatformsSubAction(ChatHub hub) : ISubActionHandle
         var platform = p.GetBool("sameAsTrigger") && context.Args.GetValueOrDefault("platform") is string origin && origin.Length > 0
             ? origin
             : p["platform"];
-        var sent = await hub.SendAsync(platform, p["message"], ct).ConfigureAwait(false);
+        IReadOnlyList<string> sent;
+        if (context.Args.GetValueOrDefault(TimerService.GroupScopeArgument) is TimerService.GroupScope
+            { Platforms: { Length: > 0 } platforms })
+        {
+            if (string.Equals(platform, ChatHub.AllPlatforms, StringComparison.OrdinalIgnoreCase))
+                sent = await hub.SendToPlatformsAsync(platforms, p["message"], ct).ConfigureAwait(false);
+            else if (platforms.Contains(platform, StringComparer.OrdinalIgnoreCase))
+                sent = await hub.SendAsync(platform, p["message"], ct).ConfigureAwait(false);
+            else
+                sent = [];
+        }
+        else
+        {
+            sent = await hub.SendAsync(platform, p["message"], ct).ConfigureAwait(false);
+        }
         context.Args["sentTo"] = string.Join(", ", sent);
         return SubActionResult.Next;
     }

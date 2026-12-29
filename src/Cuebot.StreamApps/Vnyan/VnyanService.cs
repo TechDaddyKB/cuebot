@@ -190,7 +190,7 @@ public sealed class VnyanService : IConnectionStatus, IAsyncDisposable
     {
         if (messages.Count == 0) throw new ArgumentException("Nothing to send.");
         if (Settings.OscPort is not (> 0 and < 65536))
-            throw new StreamAppRequestException("Set VNyan's OSC port on the VNyan card first: in VNyan it is under Settings > Misc (OSC Receiver Port).");
+            throw new StreamAppRequestException("Set VNyan's OSC port on the VNyan card first: in VNyan it is under Settings > Misc (OSC Receiver Port, 28569 unless you changed it).");
         var packet = messages.Count == 1 ? Osc.Encode(messages[0]) : Osc.EncodeBundle(messages);
         try
         {
@@ -405,14 +405,6 @@ public sealed class VnyanService : IConnectionStatus, IAsyncDisposable
         StatusMessage = string.Join(" · ", parts);
         StatusChanged?.Invoke();
     }
-
-    /// <summary>Names that differ only in capital letters (VNyan treats them as different nodes), as "Wave / wave".</summary>
-    public static IReadOnlyList<string> CaseClashes(IEnumerable<string> names) =>
-        names.Distinct(StringComparer.Ordinal)
-            .GroupBy(n => n, StringComparer.OrdinalIgnoreCase)
-            .Where(g => g.Count() > 1)
-            .Select(g => string.Join(" / ", g))
-            .ToList();
 
     private static string Short(string text) => text.Length > 200 ? text[..200] + "…" : text;
 

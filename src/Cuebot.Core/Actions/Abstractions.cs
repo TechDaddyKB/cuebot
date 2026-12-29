@@ -1,5 +1,6 @@
 using Cuebot.Core.Events;
 using Cuebot.Core.Logging;
+using Cuebot.Core.Transfer.Profile.Import;
 
 namespace Cuebot.Core.Actions;
 
@@ -144,7 +145,7 @@ public sealed class EventTriggerType(
 public sealed class ActionRunContext
 {
     internal ActionRunContext(ActionDefinition action, Dictionary<string, object?> args, ActionEngine engine,
-        GlobalVariables globals, AppLog log, int depth)
+        GlobalVariables globals, AppLog log, int depth, SourceTextRun? source = null)
     {
         Action = action;
         Args = args;
@@ -152,6 +153,7 @@ public sealed class ActionRunContext
         Globals = globals;
         Log = log;
         Depth = depth;
+        if (action.SourceText == true) Source = source ?? new SourceTextRun(engine.TextServices?.Invoke() ?? new());
     }
 
     public ActionDefinition Action { get; }
@@ -175,15 +177,28 @@ public sealed class ActionRunContext
     /// <summary>The step running now, which the steps and runs it starts belong to.</summary>
     internal RunTrace.Step? CurrentStep { get; set; }
 
+    /// <summary>The failures this run carried on after (<see cref="ActionDefinition.ContinueAfterFailure"/>); shared by its forks.</summary>
+    internal RunFailures Failures { get; private init; } = new();
+
+    /// <summary>What a viewer who paid for this run still gets; shared by its forks.</summary>
+    internal PaidTurns Turns { get; init; } = new();
+
     /// <summary>The lane (1, 2...) when this is one of several running at the same time.</summary>
     internal int? Lane { get; init; }
 
-    public string Resolve(string template) => VariableResolver.Resolve(template, Args, Globals.Get);
+    internal SourceTextRun? Source { get; }
+
+    public string Resolve(string template) => Source is null
+        ? VariableResolver.Resolve(template, Args, Globals.Get)
+        : Source.Resolve(this, template);
+
+    /// <summary>Adds a note to the running step in the run's step list.</summary>
+    internal void NoteStep(string note) => Trace?.Note(CurrentStep, note);
 
     /// <summary>A copy with its own argument dictionary, for steps that run concurrently.</summary>
     internal ActionRunContext Fork(int? lane = null) =>
-        new(Action, new Dictionary<string, object?>(Args, StringComparer.OrdinalIgnoreCase), Engine, Globals, Log, Depth)
+        new(Action, new Dictionary<string, object?>(Args, StringComparer.OrdinalIgnoreCase), Engine, Globals, Log, Depth, Source)
         {
-            RunId = RunId, Trace = Trace, CurrentStep = CurrentStep, Lane = lane ?? Lane,
+            RunId = RunId, Trace = Trace, CurrentStep = CurrentStep, Lane = lane ?? Lane, Failures = Failures, Turns = Turns,
         };
 }

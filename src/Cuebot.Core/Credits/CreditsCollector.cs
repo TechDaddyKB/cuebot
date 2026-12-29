@@ -14,7 +14,7 @@ namespace Cuebot.Core.Credits;
 /// bits count as cheers. Persisted in credits.json. Resets on stream online (configurable), after a configurable
 /// number of idle hours (checked by <see cref="Tick"/>), or on request. Thread-safe.
 /// </summary>
-public sealed class CreditsCollector : ICreditsSource, IPeriodicService, IDisposable
+public sealed class CreditsCollector : ICreditsSource, IPeriodicService, Users.IViewerDataStore, IDisposable
 {
     private readonly JsonFile<CreditsFile>? _file;
     private readonly CreditsFile _data;
@@ -58,6 +58,21 @@ public sealed class CreditsCollector : ICreditsSource, IPeriodicService, IDispos
         {
             change(_data.Settings);
             Save();
+        }
+    }
+
+    /// <summary>Changes the settings and has them on disk when it returns; otherwise nothing is changed and it throws.</summary>
+    internal void ImportSettings(Action<CreditsSettings> change)
+    {
+        lock (_gate)
+        {
+            var before = Json.Clone(_data.Settings);
+            change(_data.Settings);
+            Save();
+            if (_file?.TrySave() is not { } error) return;
+            _data.Settings = before;
+            Save();
+            throw new IOException($"credits.json could not be saved: {error.Message}", error);
         }
     }
 
@@ -297,6 +312,28 @@ public sealed class CreditsCollector : ICreditsSource, IPeriodicService, IDispos
                 Section(CreditsSections.Chatters, E("PixelPanda", "twitch"), E("LurkingLlama", "kick"), E("ChattyCheetah", "rumble")),
             ],
         };
+    }
+
+    string Users.IViewerDataStore.Name => "credits";
+
+    /// <summary>The credits of the last stream know names only.</summary>
+    IEnumerable<Users.ViewerHolding> Users.IViewerDataStore.Holdings(string platform)
+    {
+        lock (_gate)
+            return _data.Current.Sections.SelectMany(s => s.Entries).Where(e => string.Equals(e.Platform, platform, StringComparison.OrdinalIgnoreCase))
+                .Select(e => new Users.ViewerHolding("", e.User, false, Written: _data.Current.UpdatedAt)).ToArray();
+    }
+
+    int Users.IViewerDataStore.Forget(Func<Users.ViewerRef, bool> match)
+    {
+        int removed;
+        lock (_gate)
+        {
+            removed = _data.Current.Sections.Sum(s => s.Entries.RemoveAll(e => e.Platform.Length > 0 && match(new Users.ViewerRef(e.Platform, "", e.User))));
+            if (removed > 0) Save();
+        }
+        if (removed > 0) Changed?.Invoke();
+        return removed;
     }
 
     private void Save() => _file?.ScheduleSave();

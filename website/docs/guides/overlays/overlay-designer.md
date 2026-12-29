@@ -103,7 +103,7 @@ The menu has five parts.
 
 **Cuebot widgets:** **Label (latest, totals, top donor)**, **Goal bar**, **Event list**, **Credits roll**, **Top
 spenders**, **Subathon timer**, **Goal ladder**, **Countdown**, **Emote rain**, **Hype cup**, **Hype boss**, **Poll
-and prediction**, **Giveaway**, **Media request player**, **Charity campaign**, **Product showcase** and **Seasonal
+and prediction**, **Giveaway**, **Viewer queue**, **Media request player**, **Charity campaign**, **Product showcase** and **Seasonal
 effects**. Each one is explained in [Widgets](widgets/index.md). Cuebot places each in a sensible spot for its kind,
 scaled to the canvas.
 
@@ -276,7 +276,7 @@ plays its enter animation each time the overlay page loads: when OBS starts the 
 change (each save reloads the page).
 
 The **Exit** list has the matching **fadeOut**, **slideOut…**, **zoomOut** and **bounceOut** animations. A layer plays
-its exit animation when it leaves a live overlay: you hide it (the eye) or delete it and save, or you delete the whole
+its exit animation when it leaves a live overlay: you or a step hide it, you delete it and save, or you delete the whole
 overlay. The overlay page waits for the longest exit animation (at most 10 seconds), then reloads. Layers that stay
 on the overlay do not play their exit animation; they simply reload and play their enter animation again.
 

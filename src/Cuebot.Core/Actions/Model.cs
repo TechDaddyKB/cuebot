@@ -40,6 +40,25 @@ public sealed class ActionDefinition
     /// <summary>Keep runs out of the pending list and action history. JSON: "excludeFromHistory".</summary>
     public bool ExcludeFromHistory { get; set; }
 
+    /// <summary>
+    /// "Carry on": a step that fails ends only the list it is in (a branch, a group, one round of a loop, the action's own
+    /// steps); the list around it goes on. The run still counts as failed. Off: a failed step ends the whole action.
+    /// JSON: "continueAfterFailure".
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool ContinueAfterFailure { get; set; }
+
+    /// <summary>
+    /// The review of an imported action; null for actions that never need one. While it is not approved the action does
+    /// not start (<see cref="ActionReadiness"/>). JSON: "review".
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ActionReview? Review { get; set; }
+
+    /// <summary>This imported action also reads dollar codes in its text.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? SourceText { get; set; }
+
     public List<TriggerDefinition> Triggers { get; set; } = [];
     public List<SubActionDefinition> SubActions { get; set; } = [];
 
@@ -49,6 +68,9 @@ public sealed class ActionDefinition
 
 public sealed class TriggerDefinition
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Transfer.Profile.Import.ImportedStart? Imported { get; set; }
+
     public Guid Id { get; set; } = Guid.NewGuid();
     public string Type { get; set; } = "";
     public bool Enabled { get; set; } = true;
@@ -96,6 +118,20 @@ public sealed class SubActionDefinition
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Guid? EditedBy { get; set; }
+
+    /// <summary>
+    /// Set by the import on steps the other bot went on after: what follows a <see cref="StepMiss"/> of this step. Null (all
+    /// other steps): a miss is a failure like any other. The run still counts as failed. JSON: "afterMiss".
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public AfterMiss? AfterMiss { get; set; }
+
+    /// <summary>
+    /// What the ids in <see cref="Parameters"/> were called where an import found them, by id. Only shown, next to the id or
+    /// instead of it, so the user can tell which one is meant. JSON: "names".
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Dictionary<string, string>? Names { get; set; }
 
     public List<SubActionDefinition> Branch(string name)
     {
@@ -153,6 +189,15 @@ public sealed class BotProfile
     public int Version { get; set; } = 1;
     public List<ActionDefinition> Actions { get; set; } = [];
     public List<TimerDefinition> Timers { get; set; } = [];
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<TimerGroupDefinition>? TimerGroups { get; set; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<ChatGames.ChatGame>? ChatGames { get; set; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool TimerGroupsPaused { get; set; }
 
     /// <summary>User-created action queues (the built-in "Default" queue is implicit). JSON: "queues".</summary>
     public List<QueueDefinition> Queues { get; set; } = [];

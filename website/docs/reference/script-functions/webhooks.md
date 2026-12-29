@@ -11,7 +11,7 @@ Pretends a webhook service sent an event, like a Ko-fi donation, so you can test
 
 | Value | In Python | What to put in |
 | --- | --- | --- |
-| `service` | `service` | The service: "kofi", "patreon", "fourthwall", "shopify", "throne" or "custom". |
+| `service` | `service` | The service: "kofi", "patreon", "fourthwall", "shopify", "throne", "buymeacoffee" or "custom". |
 | `kind` | `kind` | Optional. Which test event, like "donation" for Ko-fi. webhooks.status lists them as testKinds. Leave it out for the first one. |
 
 **Gives back:** true when a test event was sent, false when the service or kind is unknown.

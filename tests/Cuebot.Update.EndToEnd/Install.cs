@@ -374,8 +374,14 @@ public sealed class Install : IDisposable
     {
         get
         {
-            try { return File.Exists(Path.Combine(Root, "started.txt")) ? File.ReadAllLines(Path.Combine(Root, "started.txt")) : []; }
-            catch (IOException) { return []; }   // being written
+            try
+            {
+                // Lets the versions write meanwhile: on Windows a plain read would make their write fail, and end them.
+                using var file = new FileStream(Path.Combine(Root, "started.txt"), FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                using var reader = new StreamReader(file);
+                return reader.ReadToEnd().Split('\n', StringSplitOptions.RemoveEmptyEntries);
+            }
+            catch (IOException) { return []; }   // not there yet
         }
     }
 

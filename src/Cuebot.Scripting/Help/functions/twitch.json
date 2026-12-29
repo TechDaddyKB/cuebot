@@ -1,12 +1,23 @@
 {
   "functions": {
+    "twitch.sendPinnedMessage": {
+      "description": "Sends a message as the broadcaster and pins it for 20 minutes. If Twitch cannot pin it, nothing is sent. In Shared Chat, all channels see the message.",
+      "parameters": {
+        "message": "What to write in chat, up to 500 characters. Empty text is skipped."
+      },
+      "returns": "Nothing.",
+      "example": {
+        "message": "Please read the chat rules."
+      }
+    },
     "twitch.sendMessage": {
       "description": "Sends a message in your Twitch chat. Empty text is skipped. Fails when Twitch is not connected.",
       "parameters": {
         "message": "What to say, like \"Thanks for the follow!\"",
-        "sendAs": "Optional. Who sends it: \"Default\" (your bot account when it is signed in, otherwise you), \"Bot\" or \"Broadcaster\"."
+        "sendAs": "Optional. Who sends it: \"Default\" (your bot account when it is signed in, otherwise you), \"Bot\" or \"Broadcaster\".",
+        "messageIdVariable": "Optional. A variable name, without percent signs. The id of the sent message is saved in it."
       },
-      "returns": "Nothing.",
+      "returns": "An object with the variable and its new value if it changed. Otherwise nothing.",
       "example": {
         "message": "Thanks for the follow!"
       }
@@ -27,7 +38,7 @@
       "description": "Sends a private whisper to a Twitch viewer. The sending account needs a verified phone number on Twitch. Fails when Twitch is not connected.",
       "parameters": {
         "user": "Optional. A Twitch login name (a leading @ is fine) or \"id:12345\". Leave it out for the user who triggered the action.",
-        "message": "What to whisper, like \"Your code is 1234\".",
+        "message": "What to whisper, like \"Your code is 1234\". Twitch cuts off everything after 500 characters, without an error, when the person never whispered you.",
         "sendAs": "Optional. Who sends it: \"Default\" (your bot account when it is signed in, otherwise you), \"Bot\" or \"Broadcaster\"."
       },
       "returns": "Nothing.",
@@ -285,7 +296,7 @@
     "twitch.snoozeAd": {
       "description": "Pushes your next scheduled Twitch ad back, if you have snoozes left. Fails when Twitch is not connected.",
       "parameters": {},
-      "returns": "An object with snooze.success, nextAdAt, lastAdAt, adDuration, prerollFreeTime, snoozeCount, snoozeRefreshAt, prerollFree and prerollFreeSeconds.",
+      "returns": "An object with snooze.success, nextAdAt, snoozeCount and snoozeRefreshAt.",
       "example": {}
     },
     "twitch.getAdSchedule": {
@@ -708,7 +719,7 @@
       "description": "Changes the text viewers see under a channel point reward. Twitch only lets Cuebot change rewards that Cuebot made. Fails when Twitch is not connected.",
       "parameters": {
         "reward": "Optional. The reward's title or id, like \"Hydrate\". Leave it out for the reward that was just redeemed.",
-        "prompt": "The new text, like \"Make me drink some water\"."
+        "prompt": "The new text, like \"Make me drink some water\". An empty text changes nothing: Twitch keeps the old one."
       },
       "returns": "Nothing.",
       "example": {
@@ -1063,7 +1074,7 @@
       "description": "Changes your Twitch Guest Star settings. Anything left at its default stays as it is. Fails when Twitch is not connected.",
       "parameters": {
         "slotCount": "Optional. How many guest slots, 1 to 6. Leave it out (or 0) to keep it.",
-        "layout": "Optional. \"TILED_LAYOUT\", \"SCREENSHARE_LAYOUT\", \"HORIZONTAL_LAYOUT\", \"VERTICAL_LAYOUT\" or \"Keep\" (the default).",
+        "layout": "Optional. \"TILED_LAYOUT\", \"SCREENSHARE_LAYOUT\" or \"Keep\" (the default).",
         "moderatorSendLive": "Optional. Whether moderators can send guests live: \"On\", \"Off\" or \"Keep\" (the default).",
         "browserSourceAudio": "Optional. Whether the browser sources play audio: \"On\", \"Off\" or \"Keep\" (the default).",
         "regenerateBrowserSources": "Optional. true makes new browser source links; the old ones stop working. Leave it out for false."
@@ -1165,13 +1176,13 @@
       }
     },
     "twitch.updateGuestStarSlotSettings": {
-      "description": "Changes audio, video, live state or volume of one Twitch Guest Star slot. Fails when Twitch is not connected.",
+      "description": "Changes audio, video or live state of one Twitch Guest Star slot. Set at least one of them. Fails when Twitch is not connected.",
       "parameters": {
         "slot": "Optional. The slot number, from 1 up to the number of slots, like \"2\". Leave it out for 1.",
         "audio": "Optional. The guest's audio: \"On\", \"Off\" or \"Keep\" (the default, leaves it as it is).",
         "video": "Optional. The guest's video: \"On\", \"Off\" or \"Keep\" (the default, leaves it as it is).",
         "live": "Optional. Whether the guest is live on stream: \"On\", \"Off\" or \"Keep\" (the default, leaves it as it is).",
-        "volume": "Optional. Volume from 0 to 100. Leave it out (or -1) to keep it.",
+        "volume": "Optional. No longer works: Twitch does not let apps change a guest's volume. Leave it out.",
         "sessionId": "Optional. The Guest Star session id. Leave it out for the session running now."
       },
       "returns": "Nothing.",
@@ -1286,7 +1297,7 @@
         "decision": "Optional. Approve lets them back in; deny keeps the ban.",
         "message": "Optional. An optional note the person sees, up to 500 characters."
       },
-      "returns": "An object with unbanRequestStatus.",
+      "returns": "An object with unbanRequestStatus: approved, denied, or pending when Twitch could not unban the person.",
       "example": {
         "requestId": "%requestId%",
         "decision": "approve",
@@ -1356,7 +1367,7 @@
         "duration": "Optional. How long it runs, in minutes (30 to 1380).",
         "title": "Optional. The stream's title, up to 140 characters.",
         "category": "Optional. A category name or id. Leave empty for none.",
-        "recurring": "Optional. Tick to repeat it every week."
+        "recurring": "Optional. true repeats it every week. Twitch lets only affiliates and partners add a stream that does not repeat."
       },
       "returns": "An object with scheduleSegmentId.",
       "example": {

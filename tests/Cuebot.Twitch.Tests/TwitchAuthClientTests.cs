@@ -108,6 +108,21 @@ public sealed class TwitchAuthClientTests
     }
 
     [Fact]
+    public async Task Refresh_tries_once_more_when_Twitch_is_unavailable()
+    {
+        var calls = 0;
+        var handler = new FakeHttpHandler(_ => ++calls == 1
+            ? new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)
+            : FakeHttpHandler.Json(HttpStatusCode.OK, TokenResponse));
+
+        var tokens = await Client(handler).RefreshAsync("client", "old-refresh", default);
+
+        Assert.Equal("access-1", tokens.AccessToken);
+        Assert.Equal(2, handler.Requests.Count);
+        Assert.Equal("old-refresh", handler.Requests[1].Form["refresh_token"]);
+    }
+
+    [Fact]
     public async Task Validate_returns_account_or_null_when_invalid()
     {
         var valid = new FakeHttpHandler(_ => FakeHttpHandler.Json(HttpStatusCode.OK,

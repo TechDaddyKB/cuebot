@@ -31,7 +31,7 @@ one, put it in OBS, arrange it, design your alerts, and even write your own widg
 - Fun: [Emote rain](widgets/emote-rain.md), [Hype cup](widgets/hype-cup.md), [Hype boss](widgets/hype-boss.md),
   [Seasonal effects](widgets/seasonal-effects.md)
 - Interaction: [Poll and prediction](widgets/poll.md), [Giveaway](widgets/giveaway.md),
-  [Media request player](widgets/media-player.md)
+  [Viewer queue](widgets/viewer-queue.md), [Media request player](widgets/media-player.md)
 - Support and merch: [Charity campaign](widgets/charity.md), [Product showcase](widgets/product-showcase.md)
 
 The alert box has its own page: [Alerts](alerts.md).

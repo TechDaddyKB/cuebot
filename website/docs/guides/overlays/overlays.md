@@ -195,6 +195,7 @@ Under each overlay, every widget and layer has its own row: its name and buttons
 | **W** | How wide it is, in pixels. |
 | **H** | How tall it is, in pixels. |
 | **Edit…** | Opens the widget in the [widget editor](widget-editor.md) (or the [alert designer](alerts.md) for an alert box) in your web browser: settings, code and a preview with pretend events. Only widgets have it: text, picture, video and slideshow layers are changed with **Design…**. |
+| **Read and approve…** | In place of **Edit…** while code from an import waits for you. See [Approve imported code](widget-editor.md#approve-imported-code). |
 | **Share** | Saves just this widget (for example an alert box with all its designs) as one file. The menu has one choice: **Export package…** for Cuebot's own widgets, or **Export with its code (I own the rights to share it)…** for a widget with custom code. |
 | **Remove** | Takes the layer off this overlay. A widget stays in your widget library, so you can add it again. A text, picture, video or slideshow layer is gone for good (only the designer has **Undo**). |
 
@@ -231,7 +232,9 @@ Use Edit… to design each alert.`
 | **Hype cup** | Follows, subs, bits, Kicks and tips fill a cup with balls | [Hype cup](widgets/hype-cup.md) |
 | **Hype boss** | Support hits a "boss"; the final hit makes that viewer the next boss | [Hype boss](widgets/hype-boss.md) |
 | **Poll and prediction** | Live results of a poll or prediction | [Poll and prediction](widgets/poll.md) |
+| **Wheel** | Spin for a prize and run an action when it lands | [Prize wheel](#prize-wheel) |
 | **Giveaway** | Your giveaway, how to enter, and a spinning winner reveal | [Giveaway](widgets/giveaway.md) |
+| **Viewer queue** | Who waits to play with you, and who is next | [Viewer queue](widgets/viewer-queue.md) |
 | **Media request player** | Plays the videos viewers asked for | [Media request player](widgets/media-player.md) |
 | **Charity campaign** | Progress of a charity drive | [Charity campaign](widgets/charity.md) |
 | **Product showcase** | Your merch, and merch purchases | [Product showcase](widgets/product-showcase.md) |
@@ -247,7 +250,61 @@ Each pick makes a **new** widget with its own settings, even if the overlay alre
 After adding a widget, click **Edit…** on its row to choose what it shows and how it looks. The
 [widget editor](widget-editor.md) explains that page.
 
+### Prize wheel
+
+1. Choose **Add Cuebot widget › Wheel**, then **Edit…** on its row. In the designer you can also add **Wheel**.
+2. Give the wheel a name like **Friday prizes**. Set a spin time from 1 to 60 seconds. Untick **Keep on screen**
+   to hide it between spins. You can turn on a tick and a win sound. Only one live page plays them.
+3. Give each prize a short name, a colour and a chance. Use **Split chances equally** to start over with equal
+   chances and no changes. The first prize gets any leftover hundredths. Chances must add up to 100%.
+4. Choose an action beside each prize you want to do something. The action below the list runs for prizes
+   with **None**. If an action is off, locked, missing or changed during the spin, Cuebot asks you to
+   [check the prize](#check-a-prize).
+5. Try **Test spin** or **Simulate 1,000 spins**. Only you see the tests. They use the settings on screen,
+   run no actions and leave the live chances alone. Click **Save wheel** when ready.
+6. In an action, add **Overlays › Spin a wheel** and choose your wheel. Tick **Wait for the result** to use
+   `%prize%` and `%chance%` in the next step. To charge for a spin, use the [command's rules](../chat/commands.md#extra-rules).
+   If the wheel refuses a spin, the command returns the points. Once a spin is accepted the price stays paid,
+   even if a later step fails. If a **Run action** step starts the spin, let it wait for that action to finish.
+
+Use the **Wheel result** trigger to announce wins. Try `%user% spun %wheel% and won %prize% (%chance%%)!`
+The prize action also gets these values. If it listens for the same result, Cuebot runs it once.
+A result cannot start another spin. Cuebot picks the winner. A page opened halfway through catches up.
+Even if no page is open, the prize action runs when the time is up.
+
+**Read a wheel** tells you the chances, whether the wheel is spinning and how many spins are waiting.
+Up to 25 spins wait their turn. **Cancel waiting spins** leaves the current spin alone. A cancelled
+turn stays paid, unless you tick **Give points back when a waiting spin is cancelled** in the wheel's settings. That
+works until you close Cuebot: a turn that waits through a restart stays paid.
+Finish or cancel waiting turns before editing the wheel.
+If you delete a wheel, the spin on screen still gives its prize and the waiting turns are cancelled. An import or its
+undo waits until no turns are open. Spins and chances survive a restart.
+
+#### Check a prize
+
+Cuebot never gives a prize twice by itself. If it closes before a prize action is done, or the action was off or had
+a problem, it cannot be sure what the viewer got. The log then shows a warning. Open the wheel with **Edit…** and
+look under **Live wheel › Prizes to check**. It names the prize and the viewer. Find out what they got, then click
+**Give again** to run the prize action or **Tick off** if nothing is left to do. The list keeps the last 50 prizes.
+
+#### Change the chances after a spin
+
+Leave **Change** at 0 for fixed chances. For example, give Dance a 60% chance and a change of −5, and Sing
+a 40% chance and a change of +5. If Dance wins, the next chances are 55% and 45%. A win with a negative
+change applies all the changes. A positive one resets all chances. A zero leaves them alone.
+
+Changes must add up to zero. If one would take a chance outside 0–100%, the winner still gets the prize.
+Waiting turns pause. Use **Reset wheel chances** in an action or **Reset chances** in the editor to continue.
+Saving the wheel also sets the chances back to the values you entered.
+
+When moving a profile, check the wheel's prizes and review the imported actions before turning them on.
+Cuebot draws its own wheel. Edited page code, fonts and sound files stay behind.
+If you share a wheel as an overlay package, the prizes travel with it. Choose the actions again on the new profile.
+
 ### Widgets from files
+
+Custom widgets from files and StreamElements wait for you to [read and approve their code](widget-editor.md#approve-imported-code).
+You can still place them on the canvas while they wait.
 
 **Add widget…** on an overlay's row opens a file:
 
@@ -288,6 +345,49 @@ pictures, videos and slideshows, and line everything up. Changes save on their o
 ![The overlay designer: layers on the left, the live overlay in the middle, properties on the right](../../assets/screens/designer-overview.png)
 
 The designer has its own page: [The overlay designer](overlay-designer.md).
+
+## Change an overlay from an action
+
+In **Actions**, choose **Add step › Overlays**.
+
+- **Show, hide or change a layer** picks one layer by name. **Toggle** switches it on or off.
+  **Read** gives the next step `%layerVisible%`. You can move or resize any layer, change text or its colour,
+  or swap a picture or video for one of the same kind. Pick the layer again if you rename it.
+- **Show once on an overlay** plays a sound or puts text, an image, a video or a YouTube video above the design.
+  Try `Welcome, %user%!` for five seconds. It leaves alerts, recent events, credits and totals alone.
+- **Stop temporary overlay items** stops the last item in this action with `%overlayItemId%`.
+  Pick **All** to clear this overlay's playing and waiting items.
+
+**Live changes** stay through browser reloads. **Reset** returns the layer to its design.
+Live changes and temporary items go away when you switch profiles or Cuebot restarts, and 15 minutes after the last
+streaming platform went offline. A short drop during your stream changes nothing. If Cuebot closes, OBS keeps the
+layers as they are until Cuebot is back.
+
+Tick **Save in the design** to keep just the change you are making. A step can always hide a layer.
+Before a step can show or change a layer with imported code, [approve the code](widget-editor.md#approve-imported-code).
+Approving the action leaves the code locked.
+
+When you move a profile, steps can switch a matching widget on or off and show temporary items on their
+original overlay. Pick local files again. The move report lists differences in text styles and animations.
+Steps that show your own HTML once stay off. A step that started the end credits hides and shows the
+[credits roll](widgets/credits-roll.md), so it starts again.
+
+### Timing and placement
+
+**Percent** puts the centre of the item at that point on the canvas. Use 50 across and 50 down for the middle.
+**Pixels** places the top left corner. Choose a file with **Browse** to copy it into Cuebot (up to 200 MB),
+or paste a fixed HTTP or HTTPS link. A YouTube video must allow embedding.
+
+Set a time up to 600 seconds. Each entrance or exit adds one second. Use 0 for a sound or video to use its length
+after the start point, up to 600 seconds. If no page reports a length, Cuebot allows 12 seconds.
+Only the first connected page plays temporary audio. Closing it hands sound to the next page. The designer plays it
+only when no other page is open.
+
+**Together** starts now. **Replace** clears the other temporary items on this overlay. **Queue** waits until
+the playing items finish. Tick **Wait for it to finish** to hold the next action step. Its separate limit includes
+time in line. When that runs out the action continues and the item keeps its turn. `%overlayItemStatus%` tells you
+why the wait ended. If a local file has gone, the action continues with **File missing**.
+A finished timer cannot tell you whether OBS played the file.
 
 ## Alerts and polls on this page
 

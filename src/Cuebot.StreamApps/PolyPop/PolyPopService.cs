@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Net.Sockets;
+using Cuebot.Core.Actions;
 using Cuebot.Core;
 using Cuebot.Core.Events;
 using Cuebot.Core.Logging;
@@ -73,7 +74,7 @@ public sealed class PolyPopService : IConnectable, IAsyncDisposable
 
     public string Endpoint => LocalWebSocketServer.NormalizePath(Settings.Endpoint);
 
-    public int Port => Settings.Port is >= 0 and < 65536 ? Settings.Port : 9652;
+    public int Port => Settings.Port is >= 0 and < 65536 ? Settings.Port : PolyPopSettings.DefaultPort;
 
     /// <summary>Starts listening (server mode) or connecting (client mode) in the background.</summary>
     public async Task ConnectAsync(CancellationToken ct = default)
@@ -130,7 +131,7 @@ public sealed class PolyPopService : IConnectable, IAsyncDisposable
     {
         var title = Steps.Require(alertName, "Alert name");
         var peers = _peers.Values.ToArray();
-        if (peers.Length == 0) throw new StreamAppNotConnectedException(Name);
+        if (peers.Length == 0) throw new StreamAppNotConnectedException(Name).AsMiss(StepMiss.NotConnected);
         var message = PolyPopProtocol.Alert(title, variables);
         var sent = 0;
         foreach (var peer in peers)
@@ -221,7 +222,7 @@ public sealed class PolyPopService : IConnectable, IAsyncDisposable
         if (count > 0)
             SetStatus(ConnectionState.Connected, count == 1 ? $"PolyPop connected ({_peers.Values.First().Display})" : $"{count} PolyPop plugin instances connected");
         else
-            SetStatus(ConnectionState.Connecting, $"Waiting for PolyPop on ws://{Address}:{ListeningPort}{Endpoint} (set the WebSocket plugin's Port to {ListeningPort})");
+            SetStatus(ConnectionState.Connecting, $"Waiting for PolyPop on ws://{Address}:{ListeningPort}{Endpoint} (the WebSocket plugin's Port must be {ListeningPort}; restart PolyPop after you change it)");
     }
 
     // ---- Client mode ----

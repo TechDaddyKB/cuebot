@@ -105,6 +105,15 @@ export class CuebotClient {
 		this.#open();
 	}
 
+	/** Stops trying and shows this instead (while connecting with a click). With `resume`, a connection that was set up is tried again. */
+	pause(status: Status, resume = false): void {
+		this.#teardown();
+		if (resume && this.#connection) {
+			this.#attempts = 4;   // 16 s: long enough to read why the click did not work
+			this.#failed(status.message);
+		} else this.#setStatus(status);
+	}
+
 	/** Drops the connection and connects again now. */
 	reconnect(): void {
 		if (!this.#connection) return;
@@ -273,7 +282,7 @@ function errorText(error: unknown): string {
 /** Turns socket errors into something a streamer can act on. */
 export function friendlyError(error: Error): string {
 	const text = error.message ?? String(error);
-	if (/\b401\b/.test(text)) return "Cuebot refused the token (copy it again from Cuebot's Stream Deck page)";
+	if (/\b401\b/.test(text)) return "Cuebot refused the token (click Connect, or copy it again from Cuebot's Stream Deck page)";
 	if (/\b403\b/.test(text)) return "Cuebot refused the connection (origin not allowed)";
 	if (/\b404\b/.test(text)) return "Cuebot's REST API is off or too old (turn on the REST API on Cuebot's Stream Deck page, or Servers → REST API)";
 	if (/ECONNREFUSED/.test(text)) return "Cuebot is not running or its REST API is off";

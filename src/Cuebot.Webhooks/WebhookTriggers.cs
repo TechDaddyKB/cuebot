@@ -492,6 +492,44 @@ internal sealed class ThroneTriggers : ITriggerProvider
     ];
 }
 
+/// <summary>Buy Me a Coffee triggers (Cuebot's own: Streamer.bot has none).</summary>
+internal sealed class BuyMeACoffeeTriggers : ITriggerProvider
+{
+    public const string Category = "Buy Me a Coffee";
+
+    private static readonly ParameterDescriptor SkipLate = new("skipLate", "Skip late deliveries", ParameterKind.Boolean)
+    {
+        DefaultValue = "false", Help = "Do not run for payments that reach Cuebot more than 10 minutes late (they still count in totals)",
+    };
+
+    private static readonly ParameterDescriptor Tier = new("tier", "Membership level") { Help = "Leave empty for any level; several with commas, e.g. Gold, Silver" };
+
+    public IEnumerable<ITriggerType> GetTriggers() =>
+    [
+        Money(BuyMeACoffeeEventTypes.Donation, "Donation"),
+        Money(BuyMeACoffeeEventTypes.ShopOrder, "Shop Order"),
+        WebhookFilters.Plain(Category, BuyMeACoffeeEventTypes.ShopOrderUpdated, "Shop Order Updated"),
+        Money(BuyMeACoffeeEventTypes.Commission, "Commission"),
+        Money(BuyMeACoffeeEventTypes.WishlistPayment, "Wishlist Payment"),
+        WebhookFilters.Plain(Category, BuyMeACoffeeEventTypes.Refunded, "Refunded"),
+        Money(BuyMeACoffeeEventTypes.MembershipStarted, "Membership Started", tiered: true),
+        Level(BuyMeACoffeeEventTypes.MembershipUpdated, "Membership Updated"),
+        Level(BuyMeACoffeeEventTypes.MembershipPaused, "Membership Paused"),
+        Level(BuyMeACoffeeEventTypes.MembershipCancelled, "Membership Cancelled"),
+        Money(BuyMeACoffeeEventTypes.MonthlySupportStarted, "Monthly Support Started"),
+        WebhookFilters.Plain(Category, BuyMeACoffeeEventTypes.MonthlySupportUpdated, "Monthly Support Updated"),
+        WebhookFilters.Plain(Category, BuyMeACoffeeEventTypes.MonthlySupportCancelled, "Monthly Support Cancelled"),
+    ];
+
+    private static EventTriggerType Money(string type, string name, bool tiered = false) =>
+        WebhookFilters.Event(Category, type, name, tiered ? [Tier, .. WebhookFilters.Amount, SkipLate] : [.. WebhookFilters.Amount, SkipLate],
+            (e, s) => WebhookFilters.MatchesAmount(e, s) && !(s.GetBool("skipLate") && e.Args.TryGetValue("isReplay", out var late) && late is true)
+                && (!tiered || KofiTriggers.TierMatches(e, s)));
+
+    private static EventTriggerType Level(string type, string name) =>
+        WebhookFilters.Event(Category, type, name, [Tier, .. WebhookFilters.TestsOnly], (e, s) => WebhookFilters.MatchesTest(e, s) && KofiTriggers.TierMatches(e, s));
+}
+
 /// <summary>Custom webhook trigger, optionally limited to one hook.</summary>
 internal sealed class CustomWebhookTriggers : ITriggerProvider
 {

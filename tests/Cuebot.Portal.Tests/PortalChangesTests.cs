@@ -140,6 +140,20 @@ public sealed class PortalPolicyTests
         Assert.Equal(member, after.SubActions[2].EditedBy);
     }
 
+    [Fact]
+    public void A_mod_cannot_make_a_step_carry_on_after_a_miss()
+    {
+        var before = Action(Step("chat.send"), Step("chat.send"));
+        before.SubActions[0].AfterMiss = AfterMiss.NextStep;
+        var after = Json(before);
+        after.SubActions[0].AfterMiss = null;
+        after.SubActions[1].AfterMiss = AfterMiss.EndList;
+        after.SubActions.Add(Step("chat.send"));
+        after.SubActions[2].AfterMiss = AfterMiss.NextStep;
+        PortalPolicy.StampEdits(before, after, Guid.NewGuid());
+        Assert.Equal([AfterMiss.NextStep, null, null], after.SubActions.Select(s => s.AfterMiss));
+    }
+
     private static ActionDefinition Grouped(ActionDefinition a, string group)
     {
         a.Group = group;

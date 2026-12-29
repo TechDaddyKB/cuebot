@@ -7,6 +7,7 @@ using System.Text.Json.Nodes;
 using Cuebot.Core.Overlays;
 using Cuebot.Core.Overlays.Events;
 using Cuebot.Core.Overlays.Widgets;
+using Cuebot.Core.Overlays.Wheels;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
 
@@ -18,7 +19,9 @@ namespace Cuebot.Server.Overlays;
 /// <item><c>GET /edit/{overlayId}/{layerId}</c>: the editor page (settings form from FIELDS, code panes, CSS override,
 /// preview and per-platform Emulate); for Cuebot's alert box the alert designer instead, unless <c>?code=1</c>.</item>
 /// <item><c>GET|POST /edit/api/{overlayId}/{layerId}</c>: the widget's code, or saving it (which reloads its overlays).</item>
-/// <item><c>POST .../preview</c>: a draft document for the preview, served briefly from the widget port at <c>/p/{id}</c>.</item>
+/// <item><c>POST .../approve</c> <c>{hash}</c>: the streamer read imported code and lets exactly that code run.</item>
+/// <item><c>POST .../preview</c>: a draft document for the preview, served briefly from the widget port at <c>/p/{id}</c>;
+/// refused while the layer's code waits for approval.</item>
 /// <item><c>POST .../request</c>: the preview's SE_API requests.</item>
 /// <item><c>POST /edit/api/emulate</c>: sample events for one platform, converted like real ones but sent nowhere.</item>
 /// <item><c>POST /edit/api/assets?name=...</c>: uploads a file for image, video and sound fields.</item>
@@ -31,11 +34,11 @@ internal sealed class OverlayEditor(Func<ServerSettings> settings, ServerService
     private static readonly TimeSpan DraftLifetime = TimeSpan.FromMinutes(10);
     private const int MaxDrafts = 50;
 
-    private readonly ConcurrentDictionary<string, (string Html, DateTimeOffset Expires)> _drafts = new();
+    private readonly ConcurrentDictionary<string, (string Html, string ReferrerPolicy, DateTimeOffset Expires)> _drafts = new();
 
     /// <summary>A draft preview document by id, or null when unknown or expired.</summary>
-    public string? Draft(string id) =>
-        _drafts.TryGetValue(id, out var draft) && draft.Expires > DateTimeOffset.UtcNow ? draft.Html : null;
+    public (string Html, string ReferrerPolicy)? Draft(string id) =>
+        _drafts.TryGetValue(id, out var draft) && draft.Expires > DateTimeOffset.UtcNow ? (draft.Html, draft.ReferrerPolicy) : null;
 
     public async Task<bool> TryHandleAsync(HttpContext context, string[] segments)
     {
@@ -71,12 +74,19 @@ internal sealed class OverlayEditor(Func<ServerSettings> settings, ServerService
             case ["edit", "api", "assets"] when isPost:
                 await UploadAsync(context).ConfigureAwait(false);
                 return true;
+            case ["edit", "api", var o, var l, "wheel"] when Find(o, l) is (_, { ElementId: { } element })
+                && BuiltInWidgets.KindOf(services.Elements?.Get(element)) == "wheel" && services.Wheels is { } wheels:
+                await WheelAsync(context, wheels, element, isPost).ConfigureAwait(false);
+                return true;
             case ["edit", "api", var o, var l] when Find(o, l) is (var overlay, var layer):
                 if (isPost) await SaveAsync(context, layer).ConfigureAwait(false);
                 else await JsonAsync(context, CodeJson(layer)).ConfigureAwait(false);
                 return true;
+            case ["edit", "api", var o, var l, "approve"] when isPost && Find(o, l) is (_, var layer):
+                await ApproveAsync(context, layer).ConfigureAwait(false);
+                return true;
             case ["edit", "api", var o, var l, "preview"] when isPost && Find(o, l) is (_, var layer):
-                await JsonAsync(context, Preview(ReadCode(await ReadJsonAsync(context).ConfigureAwait(false)), layer)).ConfigureAwait(false);
+                await PreviewAsync(context, layer).ConfigureAwait(false);
                 return true;
             case ["edit", "api", var o, var l, "request"] when isPost && Find(o, l) is (_, var layer):
                 await AnswerAsync(context, layer).ConfigureAwait(false);
@@ -121,9 +131,11 @@ internal sealed class OverlayEditor(Func<ServerSettings> settings, ServerService
             ["emulate"] = JsonSerializer.SerializeToNode(OverlayEmulator.Kinds),
             ["voices"] = new JsonArray([.. (services.Speaker?.Aliases ?? []).Select(a => (JsonNode)a)]),
         };
+        // The alert designer has no place to read code, so code that waits for approval opens in the code editor.
         var alertBox = BuiltInWidgets.IsAlertBox(layer.ElementId is { } id ? services.Elements?.Get(id) : null)
-                       && context.Request.Query["code"] != "1";
-        var page = OverlayServer.Resource(alertBox ? "alerts.html" : "editor.html")
+                       && services.Widgets?.MayRun(layer) != false && context.Request.Query["code"] != "1";
+        var wheel = layer.ElementId is { } key && BuiltInWidgets.KindOf(services.Elements?.Get(key)) == "wheel" && services.Widgets?.MayRun(layer) != false;
+        var page = OverlayServer.Resource(wheel ? "wheel.html" : alertBox ? "alerts.html" : "editor.html")
             .Replace("/*CUEBOT_EDITOR*/{}", OverlayServer.ScriptJson(config), StringComparison.Ordinal)
             .Replace("{{title}}", WebUtility.HtmlEncode(layer.Name), StringComparison.Ordinal);
         context.Response.ContentType = "text/html; charset=utf-8";
@@ -131,23 +143,100 @@ internal sealed class OverlayEditor(Func<ServerSettings> settings, ServerService
         await context.Response.WriteAsync(page, context.RequestAborted).ConfigureAwait(false);
     }
 
+    private async Task WheelAsync(HttpContext context, WheelService wheels, Guid id, bool post)
+    {
+        try
+        {
+            if (post)
+            {
+                var body = await ReadJsonAsync(context).ConfigureAwait(false);
+                var mode = body?["mode"]?.GetValue<string>();
+                if (mode == "reset") wheels.ResetOdds(id);
+                else if (mode == "cancel") wheels.CancelPending(id);
+                else if (mode is "give" or "done")
+                {
+                    if (!Guid.TryParse(body?["spin"]?.GetValue<string>(), out var spin)) throw new JsonException();
+                    if (mode == "give") wheels.GiveAgain(id, spin);
+                    else wheels.TickOff(id, spin);
+                }
+                else
+                {
+                    var design = body?["design"]?.Deserialize<Wheel>(JsonSerializerOptions.Web) ?? throw new JsonException();
+                    design.Validate();
+                    if (mode == "test")
+                    {
+                        // An isolated draw. No event, timer, viewer, charge or change to the live wheel.
+                        var winner = design.TestSpin();
+                        await JsonAsync(context, new JsonObject { ["winner"] = winner }).ConfigureAwait(false);
+                        return;
+                    }
+                    if (mode == "simulate")
+                    {
+                        await JsonAsync(context, new JsonObject { ["wins"] = JsonSerializer.SerializeToNode(design.Simulate()) }).ConfigureAwait(false);
+                        return;
+                    }
+                    if (mode != "save") throw new JsonException();
+                    var name = body!["name"]?.GetValue<string>()?.Trim() ?? "";
+                    var rename = services.Elements?.Get(id)?.Name != name;
+                    wheels.Save(id, name, design);
+                    if (rename) services.Widgets?.Rename(id, name);
+                }
+            }
+            var status = wheels.Status(id);
+            var response = JsonSerializer.SerializeToNode(status, JsonSerializerOptions.Web)!.AsObject();
+            response["checks"] = JsonSerializer.SerializeToNode(status.Checks.Select(c =>
+                new { spin = c.Result.Id, c.Result.Prize, viewer = c.Result.Actor.UserName, c.At, action = c.Action is not null }), JsonSerializerOptions.Web);
+            if (!context.Request.Query.ContainsKey("status"))
+                response["actions"] = JsonSerializer.SerializeToNode(services.Engine.Actions.Select(a =>
+                    new { a.Id, a.Name, ready = a.Enabled && services.Engine.WhyBlocked(a) is null }), JsonSerializerOptions.Web);
+            await JsonAsync(context, response).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException or IOException)
+        {
+            var reason = ex is InvalidOperationException ? ex.Message : "Check the settings and try again.";
+            await JsonAsync(context, new JsonObject { ["error"] = reason }, StatusCodes.Status400BadRequest).ConfigureAwait(false);
+        }
+    }
+
     /// <summary>Set by the server once the widget port is bound.</summary>
     public Func<int> WidgetPort { get; set; } = () => 0;
 
     private JsonObject CodeJson(OverlayLayer layer)
     {
-        var code = services.Widgets?.CodeFor(layer) ?? WidgetCode.Empty;
-        return new JsonObject
+        var read = services.Widgets?.Review.Read(layer) ?? new ReviewedCode(WidgetCode.Empty, "", false);
+        var code = read.Code;
+        var json = new JsonObject
         {
             ["name"] = layer.Name,
             ["html"] = code.Html,
             ["css"] = code.Css,
             ["js"] = code.Js,
             // Older imports may have comments or trailing commas; the editor reads these with JSON.parse.
-            ["fields"] = WidgetCode.Strict(code.Fields),
-            ["data"] = WidgetCode.Strict(code.Data),
+            ["fields"] = read.NeedsApproval ? code.Fields : WidgetCode.Strict(code.Fields),
+            ["data"] = read.NeedsApproval ? code.Data : WidgetCode.Strict(code.Data),
             ["cssOverride"] = code.CssOverride,
         };
+        if (read.Hash.Length > 0) json["reviewedWidget"] = true;
+        if (read.NeedsApproval)
+        {
+            json["needsApproval"] = true;
+            json["hash"] = read.Hash;
+        }
+        return json;
+    }
+
+    private async Task ApproveAsync(HttpContext context, OverlayLayer layer)
+    {
+        var json = await ReadJsonAsync(context).ConfigureAwait(false);
+        var hash = json?["hash"] is JsonValue v && v.GetValueKind() == JsonValueKind.String ? v.GetValue<string>() : "";
+        if (services.Widgets?.Review.Approve(layer, hash) == true)
+        {
+            services.Log.Info("Overlays", $"The code of '{layer.Name}' was approved");
+            await JsonAsync(context, new JsonObject { ["approved"] = true }).ConfigureAwait(false);
+            return;
+        }
+        await JsonAsync(context, new JsonObject { ["error"] = "The code is not the code you read any more. Load this page again and read it." }, StatusCodes.Status409Conflict)
+            .ConfigureAwait(false);
     }
 
     private static WidgetCode ReadCode(JsonObject? json)
@@ -168,13 +257,26 @@ internal sealed class OverlayEditor(Func<ServerSettings> settings, ServerService
             await JsonAsync(context, new JsonObject { ["error"] = ex.Message }, StatusCodes.Status400BadRequest).ConfigureAwait(false);
             return;
         }
-        if (layer.ElementId is not { } element || services.WidgetCode is not { } store)
+        if (layer.ElementId is null || services.Widgets is not { } widgets)
         {
             await JsonAsync(context, new JsonObject { ["error"] = "This layer has no widget code" }, StatusCodes.Status400BadRequest).ConfigureAwait(false);
             return;
         }
-        store.Write(element, code);
-        await JsonAsync(context, new JsonObject { ["saved"] = true }).ConfigureAwait(false);
+        widgets.Review.SaveOwn(layer, code);
+        await JsonAsync(context, new JsonObject { ["saved"] = true, ["needsApproval"] = !widgets.MayRun(layer) }).ConfigureAwait(false);
+    }
+
+    private async Task PreviewAsync(HttpContext context, OverlayLayer layer)
+    {
+        var draft = await ReadJsonAsync(context).ConfigureAwait(false);
+        var read = services.Widgets?.Review.Read(layer);
+        if (read is null || read.NeedsApproval)
+        {
+            await JsonAsync(context, new JsonObject { ["error"] = "Read and approve the code first", ["needsApproval"] = true }, StatusCodes.Status409Conflict).ConfigureAwait(false);
+            return;
+        }
+        // Only ordinary widgets preview unsaved drafts. Imported widgets preview exactly the approved snapshot.
+        await JsonAsync(context, Preview(read.Hash.Length > 0 ? read.Code : ReadCode(draft), layer)).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -189,14 +291,17 @@ internal sealed class OverlayEditor(Func<ServerSettings> settings, ServerService
         while (_drafts.Count >= MaxDrafts && _drafts.Keys.FirstOrDefault() is { } oldest) _drafts.TryRemove(oldest, out _);
 
         var id = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(24));
-        _drafts[id] = (OverlayWidgetHost.Document(code), now + DraftLifetime);
-        var json = OverlayWidgetHost.Settings(code, BuiltInWidgets.IsAlertBox(layer.ElementId is { } element ? services.Elements?.Get(element) : null));
+        var element = layer.ElementId is { } elementId ? services.Elements?.Get(elementId) : null;
+        var policy = OverlayWidgetHost.ReferrerPolicy(element);
+        _drafts[id] = (OverlayWidgetHost.Document(code, policy), policy, now + DraftLifetime);
+        var json = OverlayWidgetHost.Settings(code, BuiltInWidgets.IsAlertBox(element));
         json["src"] = "/p/" + id;
         json["session"] = services.SessionData?.Snapshot() ?? new JsonObject();
         json["recents"] = services.SessionData?.Recents() ?? new JsonArray();
         json["polls"] = services.Polls?.Snapshot() ?? new JsonArray();
         json["giveaway"] = services.Giveaways?.Snapshot();
         json["media"] = services.Media?.Snapshot();
+        json["queue"] = services.ViewerQueue?.Snapshot();
         json["currency"] = OverlayServer.Currency(services.Spending?.Settings.Currency);
         // As overlay pages get it in their hello: muted and paused alerts are muted and paused in the preview too.
         json["alerts"] = services.AlertQueue?.Snapshot() ?? new JsonObject { ["paused"] = false, ["muted"] = false };

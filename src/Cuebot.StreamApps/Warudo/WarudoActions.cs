@@ -78,7 +78,7 @@ internal static class WarudoSubActions
                 [
                     new("message", "Message", ParameterKind.Multiline)
                     {
-                        Help = "Text for Warudo's \"On WebSocket Message Received\" nodes (no Stream Deck node needed); may use %arguments%",
+                        Help = "Text for Warudo's \"On WebSocket Raw Message\" nodes (no Stream Deck node needed); may use %arguments%",
                     },
                 ],
                 (_, v, ct) => warudo.SendWebSocketMessageAsync(v["message"], ct)),
@@ -126,7 +126,7 @@ internal sealed class WarudoScriptFunctions(WarudoService warudo) : IScriptFunct
             await warudo.SendMessageAsync(a.GetString("receiver"), a.GetString("message"), ct).ConfigureAwait(false);
             return null;
         }),
-        new("warudo.sendWebSocket", "Send text to Warudo's On WebSocket Message Received nodes", ["message"], async (_, a, ct) =>
+        new("warudo.sendWebSocket", "Send text to Warudo's On WebSocket Raw Message nodes", ["message"], async (_, a, ct) =>
         {
             await warudo.SendWebSocketMessageAsync(a.GetString("message"), ct).ConfigureAwait(false);
             return null;

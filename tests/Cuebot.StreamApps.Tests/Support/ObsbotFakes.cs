@@ -53,6 +53,12 @@ internal sealed class FakeObsbotCenter : IAsyncDisposable
     public int Zoom { get; set; } = 20;
     public int Fov { get; set; }
     public int AiLocked { get; set; }
+
+    /// <summary>AI lock of cameras asked for by number (the sheet's optional first argument), by device index.</summary>
+    public Dictionary<int, int> AiLockedOf { get; } = [];
+
+    /// <summary>The run state in DeviceInfo: of the selected camera only, as the sheet says.</summary>
+    public int Awake { get; set; } = 1;
     public int Selected { get; set; }
     public string DeviceName { get; set; } = "OBSBOT Tiny 2";
 
@@ -114,6 +120,9 @@ internal sealed class FakeObsbotCenter : IAsyncDisposable
             case g + "GetGimbalPosInfo":
                 yield return new OscMessage(ObsbotProtocol.GimbalPosInfo, 0, -10, 25);
                 break;
+            case ObsbotProtocol.Tiny + "GetAiTrackingInfo" when m.Args.Count == 2:
+                if (AiLockedOf.TryGetValue(m.Int(0) ?? -1, out var locked)) yield return new OscMessage(ObsbotProtocol.AiTrackingInfo, m.Int(0)!.Value, locked);
+                break;
             case ObsbotProtocol.Tiny + "GetAiTrackingInfo":
                 yield return new OscMessage(ObsbotProtocol.AiTrackingInfo, AiLocked);
                 break;
@@ -130,7 +139,7 @@ internal sealed class FakeObsbotCenter : IAsyncDisposable
     }
 
     private OscMessage DeviceInfo() =>
-        new(ObsbotProtocol.DeviceInfo, 1, DeviceName, 1, "OBSBOT Meet 2", 0, "", 0, "", Selected, 1, 0);
+        new(ObsbotProtocol.DeviceInfo, 1, DeviceName, 1, "OBSBOT Meet 2", 0, "", 0, "", Selected, Awake, 0);
 
     private async Task UdpLoopAsync()
     {

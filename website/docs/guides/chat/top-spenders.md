@@ -18,7 +18,7 @@ every platform you connected:
 - Kick: Kicks, subs and gift subs
 - Rumble: rants, subscriptions and gift subs
 - Tip services: Streamlabs, StreamElements and TipeeeStream tips, and merch
-- Webhooks: Ko-fi, Patreon, Fourthwall, Shopify and Throne
+- Webhooks: Ko-fi, Patreon, Fourthwall, Shopify, Throne and Buy Me a Coffee
 
 ## Pick a time and a platform
 

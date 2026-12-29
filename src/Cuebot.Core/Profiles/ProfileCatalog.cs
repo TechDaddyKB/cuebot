@@ -63,7 +63,7 @@ public sealed class ProfileCatalog
     public static readonly IReadOnlySet<string> SharedEntries = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
     {
         FileName, FolderName, ServerSettingsFile, "app.json", "updates.json", "updates", "instance.lock", "instance.sock", "restore.pending", "restore.failed", "restore.attempt", "restore.work",
-        "logs", "backups", "python", "piper", "voices", "voice-engine", "voxcpm", "voxcpm-voices", "models", "cache", "crashes", "reports",
+        "logs", "backups", "python", "piper", "voices", "voice-engine", "voxcpm", "voxcpm-voices", "models", "cache", "crashes", "reports", "web-files",
     };
 
     /// <summary>The files (and folders) each copyable part is made of.</summary>
@@ -73,7 +73,7 @@ public sealed class ProfileCatalog
         [ProfileParts.Commands] = ["commands.json"],
         [ProfileParts.Overlays] = ["overlays.json", "elements.json", "widget-store.json", "overlays"],
         [ProfileParts.DecksAndHotkeys] = ["decks.json", "hotkeys.json", "controllers.json", "midi.json", "streamdeck-usb.json"],
-        [ProfileParts.Variables] = ["globals.json"],
+        [ProfileParts.Variables] = ["globals.json", "counters.json"],
         [ProfileParts.AppsAndDevices] =
             ["obs.json", "streamapps.json", "streamlabs-desktop.json", "elgato.json", "wavelink.json", "goxlr.json", "desktop.json"],
         [ProfileParts.Voices] = ["speech.json", "voices.json", "voicecontrol.json"],

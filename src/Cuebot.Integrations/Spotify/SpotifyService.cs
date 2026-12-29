@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
+using Cuebot.Core.Actions;
 using Cuebot.Core;
 using Cuebot.Core.Auth;
 using Cuebot.Core.Logging;
@@ -186,7 +187,7 @@ public sealed class SpotifyService : IConnectable, IAsyncDisposable
         try
         {
             var s = Settings;
-            if (!s.IsSignedIn) throw new SpotifySignInRequiredException("Sign in to Spotify first on Cuebot's Music page.", "not_signed_in");
+            if (!s.IsSignedIn) throw new SpotifySignInRequiredException("Sign in to Spotify first on Cuebot's Music page.", "not_signed_in").AsMiss(StepMiss.NotConnected);
             if (!force && s.AccessToken.Length > 0 && s.AccessTokenExpires - RefreshMargin > _time.GetUtcNow()) return s.AccessToken;
             if (s.RefreshToken.Length == 0) throw new SpotifySignInRequiredException(SpotifyErrors.SignInAgain);
             var clientId = s.TokenClientId.Length > 0 ? s.TokenClientId : s.ClientId.Trim();
@@ -305,7 +306,7 @@ public sealed class SpotifyService : IConnectable, IAsyncDisposable
     public async Task<bool> TogglePlayAsync(CancellationToken ct = default)
     {
         var (status, body) = await SendAsync(HttpMethod.Get, "me/player", true, ct).ConfigureAwait(false);
-        if (status == (int)HttpStatusCode.NoContent) throw new SpotifyException(SpotifyErrors.NoDevice, 404, "NO_ACTIVE_DEVICE");
+        if (status == (int)HttpStatusCode.NoContent) throw new SpotifyException(SpotifyErrors.NoDevice, 404, "NO_ACTIVE_DEVICE").AsMiss(StepMiss.NotConnected);
         var playing = SpotifyJson.ParsePlayer(body).IsPlaying;
         if (playing) await PauseAsync(ct).ConfigureAwait(false);
         else await ResumeAsync(ct).ConfigureAwait(false);

@@ -93,7 +93,7 @@
       "description": "Runs when a viewer uses one of your Kick channel rewards. The reward can be waiting, accepted or rejected.",
       "fields": {
         "reward": "The title of the reward to react to, like \"Hydrate!\". Capital letters do not matter. Leave empty to react to every reward.",
-        "status": "Pick when to run: \"pending\" = waiting for you to accept or reject, \"accepted\" = you accepted it, \"rejected\" = you rejected it. \"Any\" runs for all of them."
+        "status": "Pick when to run: \"pending\" = waiting for you to accept or reject, \"accepted\" = you accepted it, \"rejected\" = you rejected it. \"Any\" runs for all of them, so it can run again for the same redemption when you accept or reject it."
       },
       "variables": {
         "user": "Name of the viewer",
@@ -104,13 +104,15 @@
         "status": "pending, accepted or rejected",
         "redemptionId": "ID of this redemption, to accept or reject it",
         "counter": "How many times this reward was redeemed",
-        "userCounter": "How many times this viewer redeemed it"
+        "userCounter": "How many times this viewer redeemed it",
+        "isStatusUpdate": "True when this redemption was seen before and only its status changed. It is not counted again"
       }
     },
     "kick.kicksGifted": {
       "description": "Runs when a viewer sends Kicks (Kick's paid gifts) to your channel. Good for a thank-you or an alert.",
       "fields": {
-        "minKicks": "Only run when at least this many Kicks were sent. 0 runs for every gift. Example: 100."
+        "minKicks": "Only run when at least this many Kicks were sent. 0 runs for every gift. Example: 100.",
+        "maxKicks": "Only run when at most this many Kicks were sent. 0 means no maximum. When several triggers have a maximum and fit, the one with the smallest range runs."
       },
       "variables": {
         "user": "Name of the sender",
@@ -629,7 +631,7 @@
     "kick.setTags": {
       "description": "Changes the tags of your Kick stream, the short words viewers see under it, like \"chill\" or \"english\".",
       "fields": {
-        "tags": "The tags, separated by commas, like \"chill, english, cozy\". Leave empty to remove every tag."
+        "tags": "The tags, separated by commas, like \"chill, english, cozy\". Kick allows up to 10. Leave empty to remove every tag."
       },
       "variables": {
         "tags": "The tags that were set",

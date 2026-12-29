@@ -68,7 +68,7 @@
       }
     },
     "warudo.webSocketMessage": {
-      "description": "Sends text to Warudo's own WebSocket port (19190): every \"On WebSocket Message Received\" node in the open scene starts with it. This needs no Stream Deck node and no Stream Deck connection, only Warudo running.",
+      "description": "Sends text to Warudo's own WebSocket port (19190): every \"On WebSocket Raw Message\" node in the open scene starts with it. This needs no Stream Deck node and no Stream Deck connection, only Warudo running.",
       "fields": {
         "message": "The text to send. It can use %arguments% like %user%, and can be JSON if your blueprint parses it."
       },

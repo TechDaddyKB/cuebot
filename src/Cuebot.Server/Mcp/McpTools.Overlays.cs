@@ -39,7 +39,7 @@ public static partial class McpTools
 
         new("list_widget_kinds", "List widget kinds",
             "What can go on an overlay: Cuebot's widgets (alert box, chat box, label, goal, event list, credits, countdown, emote rain, hype cup, "
-            + "hype boss, poll, giveaway, media player, charity, products, seasonal) and text, image, video and slideshow layers, plus the animations.",
+            + "hype boss, poll, giveaway, viewer queue, media player, charity, products, seasonal) and text, image, video and slideshow layers, plus the animations.",
             Schema([]), ReadOnlyHints, (_, _) => Done(ApiOperations.WidgetKinds())),
         new("add_widget", "Add widget or layer",
             "Add one of Cuebot's widgets (kind from list_widget_kinds) or a text/image/video/slideshow layer to an overlay. settings are its first "

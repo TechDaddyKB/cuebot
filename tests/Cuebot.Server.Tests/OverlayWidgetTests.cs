@@ -168,6 +168,22 @@ public sealed class OverlayWidgetTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_page_that_loads_later_gets_the_viewer_queue_and_then_every_change()
+    {
+        _bot.ViewerQueue.SetOpen(true);
+        await _bot.ViewerQueue.JoinAsync(Cuebot.Core.ViewerQueues.QueuedViewer.Of("twitch", "1", "ada", "Ada", input: "my private words"));
+        await using var client = await WsClient.ConnectAsync(_bot.Manager.Overlays.Port, $"/o/{_overlay.Id}/ws?token={Token}");
+        var hello = await client.NextAsync(m => m["type"]?.GetValue<string>() == "hello");
+        Assert.True(hello["queue"]!["open"]!.GetValue<bool>());
+        Assert.Equal("Ada", hello["queue"]!["viewers"]![0]!["name"]!.GetValue<string>());
+        Assert.DoesNotContain("private words", hello.ToJsonString());   // pages get names, not what viewers typed
+
+        await _bot.ViewerQueue.JoinAsync(Cuebot.Core.ViewerQueues.QueuedViewer.Of("kick", "2", "ben", "Ben"));
+        var change = await client.NextAsync(m => m["listener"]?.GetValue<string>() == "cuebot-queue");
+        Assert.Equal(["Ada", "Ben"], change["event"]!["viewers"]!.AsArray().Select(v => v!["name"]!.GetValue<string>()));
+    }
+
+    [Fact]
     public async Task Only_the_alert_box_can_speak_through_cuebot()
     {
         var box = _bot.Widgets.AddAlertBox(_overlay.Id)!;
@@ -178,6 +194,7 @@ public sealed class OverlayWidgetTests : IAsyncLifetime
         Assert.Empty(hello["polls"]!.AsArray());
         Assert.Null(hello["giveaway"]);
         Assert.Null(hello["media"]!["current"]);
+        Assert.Equal((false, 0), (hello["queue"]!["open"]!.GetValue<bool>(), hello["queue"]!["total"]!.GetValue<int>()));
         _bot.ChatPolls.StartPoll("Snack?", ["Chips", "Fruit"], 0);
         var poll = await client.NextAsync(m => m["listener"]?.GetValue<string>() == "cuebot-poll");
         Assert.Equal("Snack?", poll["event"]!["title"]!.GetValue<string>());
@@ -267,5 +284,20 @@ public sealed class OverlayWidgetTests : IAsyncLifetime
 
         _bot.WidgetCode.Write(_layer.ElementId!.Value, new WidgetCode("<p>new</p>", "", "", "{}", "{}"));
         Assert.Equal("reload", (await client.NextAsync(m => m["type"]?.GetValue<string>() == "command"))["command"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task Only_the_media_player_tells_youtube_which_page_it_is_on_and_never_its_key()
+    {
+        var player = _bot.Widgets.AddBuiltIn(_overlay.Id, "media")!;
+        using var media = await _widgets.GetAsync(WidgetPath(player.Id));
+        Assert.Equal("strict-origin-when-cross-origin", media.Headers.GetValues("Referrer-Policy").Single());
+        var html = await media.Content.ReadAsStringAsync();
+        Assert.Contains("<meta name=\"referrer\" content=\"strict-origin-when-cross-origin\">", html);
+        Assert.Contains("origin: window.location.origin", html);
+
+        using var other = await _widgets.GetAsync(WidgetPath(_layer.Id));
+        Assert.Equal("no-referrer", other.Headers.GetValues("Referrer-Policy").Single());
+        Assert.Contains("<meta name=\"referrer\" content=\"no-referrer\">", await other.Content.ReadAsStringAsync());
     }
 }

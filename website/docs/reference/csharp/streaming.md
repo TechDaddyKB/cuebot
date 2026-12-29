@@ -7,7 +7,7 @@ C# methods for a **Run C# code** step. See [C# methods](index.md) for how to use
 
 ## SendWhisper
 
-Sends a private Twitch whisper to someone. Your bot account sends it when one is signed in, otherwise your broadcaster account. Set bot to false to always use the broadcaster.
+Sends a private Twitch whisper to someone. Your bot account sends it when one is signed in, otherwise your broadcaster account. Set bot to false to always use the broadcaster. Twitch cuts off everything after 500 characters when the person never whispered you.
 
 ```csharp
 bool SendWhisper(string userName, string message, bool bot = true)

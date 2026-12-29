@@ -92,6 +92,39 @@ public sealed class StreamlabsTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Started_triggers_run_once_per_real_start()
+    {
+        await _slobs.ConnectAsync();
+
+        // Dual output reports "live" more than once, and a reconnect ends in "live" again.
+        foreach (var status in new[] { "starting", "live", "live", "reconnecting", "live", "ending", "offline", "starting", "live" })
+            await _server.SendEventAsync("StreamingService.streamingStatusChange", status);
+        foreach (var status in new[] { "recording", "recording", "stopping", "offline", "recording" })
+            await _server.SendEventAsync("StreamingService.recordingStatusChange", status);
+        await _server.SendEventAsync("StreamingService.replayBufferFileWrite", "C:/replay.mp4");
+
+        await _recorder.WaitForAsync(StreamlabsEvents.ReplayBufferSaved);
+        int Count(string type) => _recorder.Events.Count(e => e.Type == type);
+        Assert.Equal((2, 1), (Count(StreamlabsEvents.StreamStarted), Count(StreamlabsEvents.StreamStopped)));
+        Assert.Equal((2, 1), (Count(StreamlabsEvents.RecordStarted), Count(StreamlabsEvents.RecordStopped)));
+    }
+
+    [Fact]
+    public async Task Connecting_during_a_reconnect_does_not_start_the_stream_again()
+    {
+        _server.StreamingStatus = "reconnecting";
+        _server.GetScenesLimit = 0;   // the scenes call can be refused; the stream state is still read
+        await _slobs.ConnectAsync();
+        Assert.True(_slobs.IsStreaming);
+
+        await _server.SendEventAsync("StreamingService.streamingStatusChange", "live");
+        await _server.SendEventAsync("StreamingService.streamingStatusChange", "offline");
+
+        await _recorder.WaitForAsync(StreamlabsEvents.StreamStopped);
+        Assert.DoesNotContain(_recorder.Events, e => e.Type == StreamlabsEvents.StreamStarted);
+    }
+
+    [Fact]
     public async Task Repeated_source_toggles_and_item_events_do_not_exhaust_the_getScenes_limit()
     {
         // Streamlabs Desktop refuses ScenesService.getScenes after a few calls (found with the real app); toggles and
@@ -145,7 +178,9 @@ public sealed class StreamlabsTests : IAsyncLifetime
 
         await Run("slobs.flipSource", new() { ["scene"] = "Main", ["source"] = "Cam", ["axis"] = "Vertical" });
         await Run("slobs.rotateSource", new() { ["scene"] = "Main", ["source"] = "Cam", ["degrees"] = "-90" });
-        Assert.Equal(["""{"scale":{"x":1,"y":-2}}""", """{"rotation":270}"""], _server.Transforms);
+        await Run("slobs.rotateSource", new() { ["scene"] = "Main", ["source"] = "Cam", ["degrees"] = "270" });   // already there
+        // The app's own methods keep the source in its place; rotate adds to the current angle (90 in the fake).
+        Assert.Equal(["flipY[]", "rotate[180]"], _server.Transforms);
 
         var raw = await Run("slobs.raw", new() { ["resource"] = "ScenesService", ["method"] = "activeSceneId" });
         Assert.Equal("\"s2\"", raw["slobsResult"]);
@@ -254,6 +289,17 @@ public sealed class StreamlabsTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_closed_program_and_a_missing_scene_or_source_are_misses()
+    {
+        async Task<StepMiss?> Miss(Func<Task> call) => (await Assert.ThrowsAsync<StreamlabsException>(call)).Miss();
+        Assert.Equal(StepMiss.NotConnected, await Miss(() => _slobs.SetSceneAsync("Main")));
+        await _slobs.ConnectAsync();
+        Assert.Equal(StepMiss.TargetNotFound, await Miss(() => _slobs.SetSceneAsync("Nope")));
+        Assert.Equal(StepMiss.TargetNotFound, await Miss(() => _slobs.SetSourceVisibilityAsync("Main", "Nope", VisibilityMode.Toggle)));
+        Assert.Equal(StepMiss.TargetNotFound, await Miss(() => _slobs.SetSceneCollectionAsync("Nope")));
+    }
+
+    [Fact]
     public async Task A_rejected_promise_fails_the_step_instead_of_reporting_success()
     {
         // toggleStreaming returns a promise: the reply is SUBSCRIPTION/PROMISE, then one EVENT with isRejected.
@@ -261,6 +307,7 @@ public sealed class StreamlabsTests : IAsyncLifetime
         await _slobs.ConnectAsync();
 
         var ex = await Assert.ThrowsAsync<StreamlabsException>(() => _slobs.ControlStreamingAsync(OutputCommand.Start));
+        Assert.Null(ex.Miss());
 
         Assert.Contains("No stream key", ex.Message);
         Assert.Equal("offline", _server.StreamingStatus);

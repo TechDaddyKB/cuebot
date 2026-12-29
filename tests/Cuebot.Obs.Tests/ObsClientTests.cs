@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Cuebot.Core.Actions;
 using Cuebot.Obs.Protocol;
 using Cuebot.Obs.Tests.Fakes;
 
@@ -95,6 +96,7 @@ public class ObsClientTests
         await using var client = await ConnectAsync(server);
 
         var error = await Assert.ThrowsAsync<ObsRequestException>(() => client.RequestAsync("GetSceneItemId"));
+        Assert.Equal(StepMiss.TargetNotFound, error.Miss());
 
         Assert.Equal(600, error.Code);
         Assert.Equal("GetSceneItemId", error.RequestType);
@@ -110,6 +112,7 @@ public class ObsClientTests
         await client.ConnectAsync(server.Uri, "");
 
         var error = await Assert.ThrowsAsync<TimeoutException>(() => client.RequestAsync("GetStats"));
+        Assert.Null(error.Miss());
 
         Assert.Contains("GetStats", error.Message);
     }
@@ -143,10 +146,10 @@ public class ObsClientTests
 
         await server.CloseSessionAsync();
 
-        await Assert.ThrowsAsync<ObsConnectionException>(() => pending);
+        Assert.Null((await Assert.ThrowsAsync<ObsConnectionException>(() => pending)).Miss());
         Assert.Equal("OBS closed the connection.", await disconnected.Task.WaitAsync(TimeSpan.FromSeconds(10)));
         Assert.False(client.IsConnected);
-        await Assert.ThrowsAsync<ObsConnectionException>(() => client.RequestAsync("GetStats"));
+        Assert.Equal(StepMiss.NotConnected, (await Assert.ThrowsAsync<ObsConnectionException>(() => client.RequestAsync("GetStats"))).Miss());
     }
 
     [Fact]

@@ -33,17 +33,20 @@ public sealed partial class MainWindowViewModel
         commands.OpenCard = OpenCard;
         commands.OpenPage = OpenPage;
         commands.OpenAction = OpenAction;
-        setup.First.OpenCommand = id =>
-        {
-            commands.Show(id);
-            SelectedPage = commands;
-        };
+        setup.First.OpenCommand = OpenCommand;
+        foreach (var starter in Pages.OfType<Extras.ViewerQueueViewModel>().SelectMany(p => p.Commands)) starter.OpenCommand = OpenCommand;
         setup.First.OpenAction = OpenAction;
         Dashboard.Feed.WhyRequested += e =>
         {
             history.ShowEvent(e);
             SelectedPage = history;
         };
+
+        void OpenCommand(Guid id)
+        {
+            commands.Show(id);
+            SelectedPage = commands;
+        }
 
         void OpenAction(Guid id)
         {

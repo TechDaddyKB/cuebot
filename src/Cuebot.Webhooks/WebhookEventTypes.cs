@@ -83,6 +83,26 @@ public static class ThroneEventTypes
     public const string GiftCrowdfunded = "throne.giftCrowdfunded";
 }
 
+/// <summary>Bot events published for Buy Me a Coffee webhooks (Streamer.bot has none).</summary>
+public static class BuyMeACoffeeEventTypes
+{
+    public const string Donation = "buymeacoffee.donation";
+    public const string ShopOrder = "buymeacoffee.shopOrder";
+    public const string ShopOrderUpdated = "buymeacoffee.shopOrderUpdated";
+    public const string Commission = "buymeacoffee.commission";
+    public const string WishlistPayment = "buymeacoffee.wishlistPayment";
+
+    /// <summary>A donation, shop order, commission or wishlist payment was refunded (%refundOf%).</summary>
+    public const string Refunded = "buymeacoffee.refunded";
+    public const string MembershipStarted = "buymeacoffee.membershipStarted";
+    public const string MembershipUpdated = "buymeacoffee.membershipUpdated";
+    public const string MembershipPaused = "buymeacoffee.membershipPaused";
+    public const string MembershipCancelled = "buymeacoffee.membershipCancelled";
+    public const string MonthlySupportStarted = "buymeacoffee.monthlySupportStarted";
+    public const string MonthlySupportUpdated = "buymeacoffee.monthlySupportUpdated";
+    public const string MonthlySupportCancelled = "buymeacoffee.monthlySupportCancelled";
+}
+
 /// <summary>Bot event published for user-defined (custom) webhooks.</summary>
 public static class CustomWebhookEventTypes
 {

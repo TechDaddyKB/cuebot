@@ -8,7 +8,7 @@ namespace Cuebot.App.ViewModels.Webhooks;
 
 /// <summary>
 /// Webhook services page: per-service secret (masked), enable switch, last delivery and local test events for
-/// Ko-fi, Patreon, Fourthwall, Shopify and Throne, the custom hook list and the last events. The URLs to paste into
+/// Ko-fi, Patreon, Fourthwall, Shopify, Throne and Buy Me a Coffee, the custom hook list and the last events. The URLs to paste into
 /// each service are shown by the relay page.
 /// </summary>
 public sealed partial class WebhookServicesViewModel : PageViewModel
@@ -32,6 +32,8 @@ public sealed partial class WebhookServicesViewModel : PageViewModel
             new WebhookCardViewModel(services.Throne, services.Throne.Settings, "URL token (optional)",
                 "On throne.com open Settings → Integrations → Webhooks and add the Cuebot URL for Throne. Throne signs every delivery and Cuebot checks that signature, so no secret is needed. Throne uses one signing key for every creator, though, so for extra safety you can generate a URL token and add /<token> to the URL (or ?token=<token>); once set, deliveries without it are refused.",
                 canGenerate: true, secretOptional: "No URL token — Throne's signature alone is checked"),
+            new WebhookCardViewModel(services.BuyMeACoffee, services.BuyMeACoffee.Settings, "Signing secret",
+                "On buymeacoffee.com open Integrations → Webhooks and click Create webhook. Paste the Cuebot URL for Buy Me a Coffee, pick the events and save. Then open the webhook and copy its Signing Secret here. Its \"Send test event\" button arrives as a test event. Buy Me a Coffee does not tell Cuebot when a membership or monthly support renews, only when it starts, changes or ends."),
         ];
         Custom = new CustomHooksViewModel(services.Custom);
         Ifttt = new IftttKeyViewModel(services);
@@ -787,15 +789,36 @@ public sealed partial class FourthwallOptionsViewModel : ObservableObject
         }
     }
 
-    public string GiftingNote => Options.RunGiftDraws && Tracker.GiftingPlatform is { Length: > 0 } p && p != "OPEN_API"
-        ? $"Fourthwall's stream gifting is run by {p}, not Open API, so Fourthwall will not wait for Cuebot's draw. Change it in Fourthwall's gifting settings."
-        : "";
+    /// <summary>What stops Cuebot from running gift draws: another platform has the shop's only place for it, or the last draw failed.</summary>
+    public string GiftingNote
+    {
+        get
+        {
+            var owner = Options.RunGiftDraws && Tracker.GiftingPlatform is { Length: > 0 } p && p != "OPEN_API"
+                ? (p == "NOT_SELECTED" ? "No tool runs this shop's gift draws yet, so Cuebot cannot run them."
+                    : $"{FourthwallTracker.GiftingOwner(p)} runs this shop's gift draws, so Cuebot cannot.") + " Press \"Let Cuebot run gift draws\" to change that."
+                : "";
+            return string.Join(" ", new[] { owner, Tracker.DrawProblem }.Where(x => x.Length > 0));
+        }
+    }
+
+    /// <summary>Who has the shop's gifting slot, "" until it was read.</summary>
+    public string GiftingOwner => Tracker.HasCredentials && Tracker.GiftingPlatform is { Length: > 0 } p
+        ? $"Gift draws in this shop are run by: {FourthwallTracker.GiftingOwner(p)}." : "";
+
+    private string _giftingPlatform = "";
+
+    /// <summary>What to confirm before Cuebot takes the gifting slot; "" while nothing is asked.</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(AsksGifting))] private string _giftingQuestion = "";
+
+    public bool AsksGifting => GiftingQuestion.Length > 0;
 
     internal void Refresh()
     {
         OnPropertyChanged(nameof(Status));
         OnPropertyChanged(nameof(WebhookHealth));
         OnPropertyChanged(nameof(GiftingNote));
+        OnPropertyChanged(nameof(GiftingOwner));
         OnPropertyChanged(nameof(SavedCredentials));
         OnPropertyChanged(nameof(ApiUser));
         OnPropertyChanged(nameof(ApiPassword));
@@ -835,10 +858,37 @@ public sealed partial class FourthwallOptionsViewModel : ObservableObject
     [RelayCommand]
     private Task CatchUp() => Run(() => Tracker.CatchUpAsync());
 
+    /// <summary>Asks before anything changes: the shop's gifting slot may belong to another platform.</summary>
+    [RelayCommand]
+    private Task AskGifting() => Run(async () =>
+    {
+        GiftingQuestion = "";
+        var (question, platform) = await Tracker.AskGiftingSlotAsync();
+        _giftingPlatform = platform;
+        GiftingQuestion = question;
+        return question.Length > 0 ? "" : "Cuebot already runs this shop's gift draws. Nothing was changed.";
+    });
+
+    [RelayCommand]
+    private Task TakeGifting()
+    {
+        if (!AsksGifting) return Task.CompletedTask;
+        GiftingQuestion = "";
+        return Run(() => Tracker.TakeGiftingSlotAsync(_giftingPlatform));
+    }
+
+    [RelayCommand]
+    private void CancelGifting()
+    {
+        GiftingQuestion = "";
+        Info = "Nothing was changed.";
+    }
+
     [RelayCommand]
     private void Disconnect()
     {
         Tracker.Disconnect();
+        GiftingQuestion = "";
         Info = "Disconnected: the API user was removed. Webhooks keep working.";
         Refresh();
     }
@@ -1024,6 +1074,7 @@ public sealed partial class ShopifyOptionsViewModel : ObservableObject
             var shop = Tracker.ShopName is { Length: > 0 } n ? n : "your store";
             var catchUp = Tracker.LastCatchUp is { At: { } c } last ? $"; last catch-up {c.ToLocalTime():t} ({last.Count} order(s) run)" : "";
             return $"{shop}: {Tracker.Products().Count} product(s) for the showcase{catchUp}."
+                + (Tracker.NamesNote is { Length: > 0 } names ? " " + names : "")
                 + (Tracker.LastError.Length > 0 ? " Last problem: " + Tracker.LastError : "");
         }
     }

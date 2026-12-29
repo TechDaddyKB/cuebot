@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using Cuebot.Core.Actions;
 using Cuebot.Core.BuiltIn;
 using Cuebot.Core.Commands;
+using Cuebot.Core.Transfer.Profile.Import;
 using static Cuebot.Core.Transfer.StreamerBot.SbJson;
 
 namespace Cuebot.Core.Transfer.StreamerBot;
@@ -183,7 +184,7 @@ public sealed class StreamerBotImporter(StreamerBotMappingTable? table = null)
                 {
                     try
                     {
-                        action.Triggers.Add(rule.Map(t, this));
+                        action.Triggers.AddRange(StreamerBotMappingTable.PerTier(rule, t).Select(part => rule.Map(part, this)).ToList());
                         Count(rule, "Trigger", inferred);
                         continue;
                     }
@@ -278,6 +279,8 @@ public sealed class StreamerBotImporter(StreamerBotMappingTable? table = null)
                 return [Placeholder(node, "sub-action", ": " + ex.Message, children)];
             }
             if (!Has(node, SyntheticGroupKey)) Count(rule, "Sub-action", inferred);
+            // Streamer.bot goes on with the next step when a message cannot be sent or OBS is not connected.
+            CarryOnSteps.Mark([step]);
             if (flat is null) return [step];
 
             switch (step.Type)
@@ -370,7 +373,7 @@ public sealed class StreamerBotImporter(StreamerBotMappingTable? table = null)
             // Permissions: grant type 0 = Allow (only the listed users/groups), 1 = Deny (everyone except them). An
             // empty Allow list allows everyone; an empty Deny list denies everyone (the broadcaster always may).
             var users = Strings(Get(c, "permittedUsers", "allowedUsers"));
-            var groups = Strings(Get(c, "permittedGroups", "allowedGroups"));
+            var groups = Strings(Get(c, "permittedGroups", "allowedGroups")).ConvertAll(GroupName);
             if (Normalize(Str(c, "grantType")) is "1" or "deny")
             {
                 command.DeniedUsers = users;
@@ -386,15 +389,21 @@ public sealed class StreamerBotImporter(StreamerBotMappingTable? table = null)
             return command;
         }
 
+        // Streamer.bot's own groups, by their name in Cuebot. Another name ("Regulars") is a group the streamer made.
+        private static string GroupName(string group) => BuiltInOnes.FirstOrDefault(g => g[1..].Equals(group.Trim(), StringComparison.OrdinalIgnoreCase)) ?? group;
+
+        private static readonly string[] BuiltInOnes = [BuiltInGroups.Moderators, BuiltInGroups.Vips, BuiltInGroups.Subscribers];
+
         /// <summary>
-        /// Chat sources, documented as Twitch Message, YouTube Message, Twitch Whisper, Twitch (re)sub message; older
-        /// exports list their indexes ([0, 1]), newer ones a number (1 = Twitch Message, read here as bit flags in the
-        /// same order). Anything unknown keeps every source, with a warning.
+        /// Chat sources. Older exports list their indexes in the documented order ([0, 1] = Twitch Message, YouTube Message; 2 is
+        /// Twitch Whisper). 1.0 saves one number with a bit for each box (<see cref="SourceBits"/>, read off Streamer.bot 1.0.7).
+        /// Anything unknown keeps every source, with a warning.
         /// </summary>
         private List<string> CommandSources(JsonObject c, string name)
         {
             var node = Get(c, "sources");
             var codes = new List<int>();
+            var names = SourceIndexes;
             if (node is JsonArray list)
             {
                 foreach (var item in list)
@@ -402,25 +411,37 @@ public sealed class StreamerBotImporter(StreamerBotMappingTable? table = null)
             }
             else if (int.TryParse(AsString(node), out var flags) && flags > 0)
             {
+                names = SourceBits;
                 for (var bit = 0; bit < 31; bit++)
-                    if ((flags & (1 << bit)) != 0) codes.Add(bit);
+                    if ((flags & (1 << bit)) != 0) codes.Add(1 << bit);
             }
-            if (codes.Count == 0) return [];
             var sources = new List<string>();
             foreach (var code in codes.Distinct())
             {
-                switch (code)
+                if (!names.TryGetValue(code, out var source))
                 {
-                    case 0: sources.Add("Twitch:Message"); break;
-                    case 1: sources.Add("YouTube:Message"); break;
-                    case 2: sources.Add("Twitch:Whisper"); break;
-                    default:
-                        Warn($"Command '{name}' listens to a chat source Cuebot does not know (code {code}); it was set to every source.");
-                        return [];
+                    Warn($"Command '{name}' listens to a chat source Cuebot does not know (code {code}); it was set to every source.");
+                    return [];
                 }
+                if (source.Length > 0) sources.Add(source);
             }
-            return sources;
+            // Cuebot hears shared chat as Twitch chat, and has no command source for the text of a resub.
+            if (names == SourceBits && codes.Contains(16) && !codes.Contains(1))
+                Warn($"Command '{name}' listened only to the shared part of a Twitch shared chat. In Cuebot it listens to your whole Twitch chat.");
+            if (names == SourceBits && codes.Contains(8))
+                Warn($"Command '{name}' also listened to the messages of Twitch resubs. Cuebot's commands do not hear those: use the Resubscription trigger.");
+            // No source at all would mean every chat.
+            if (codes.Count > 0 && sources.Count == 0) sources.Add("Twitch:Message");
+            return [.. sources.Distinct()];
         }
+
+        private static readonly Dictionary<int, string> SourceIndexes = new() { [0] = "Twitch:Message", [1] = "YouTube:Message", [2] = "Twitch:Whisper" };
+
+        private static readonly Dictionary<int, string> SourceBits = new()
+        {
+            [1] = "Twitch:Message", [2] = "Twitch:Whisper", [4] = "Twitch:Whisper" /* to the bot */, [8] = "" /* resub message */,
+            [16] = "Twitch:Message" /* shared chat */, [1024] = "YouTube:Message", [2097152] = "Kick:Message",
+        };
 
         private TimerDefinition MapTimer(JsonObject t)
         {

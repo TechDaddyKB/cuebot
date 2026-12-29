@@ -13,6 +13,22 @@ internal sealed class OverlayOutbox : IDisposable
     public const int HardLimit = 5000;
 
     private readonly LinkedList<OverlayMessage> _queue = new();
+    private long _revision;
+    private LinkedListNode<OverlayMessage>? _render;
+
+    // Each render replaces the complete live state. Keep only the newest even when a page falls behind.
+    public void Render(long revision, OverlayMessage message)
+    {
+        lock (_queue)
+        {
+            if (_revision >= revision) return;
+            _revision = revision;
+            if (_render?.List is not null) _queue.Remove(_render);
+            Enqueue(message);
+            _render = _queue.Last;
+        }
+    }
+
     private readonly SemaphoreSlim _signal = new(0);
 
     public int Count

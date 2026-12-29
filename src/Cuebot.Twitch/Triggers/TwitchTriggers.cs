@@ -131,14 +131,14 @@ internal sealed class TwitchTriggers : ITriggerProvider
 
         // Channel points
         Event(T.RewardRedemption, "Channel point reward",
-            [new("rewardTitle", "Reward title") { Help = "Leave empty to match every reward", Suggestions = _rewardTitles }],
-            (e, s) => Equal(e, "rewardTitle", s["rewardTitle"])),
+            [new("rewardTitle", "Reward title") { Help = "Leave empty to match every reward. A reward's ID works too.", Suggestions = _rewardTitles }],
+            (e, s) => IsReward(e, s)),
         Event(T.RewardRedemptionUpdated, "Reward redemption updated",
             [
-                new("rewardTitle", "Reward title") { Help = "Leave empty to match every reward", Suggestions = _rewardTitles },
+                new("rewardTitle", "Reward title") { Help = "Leave empty to match every reward. A reward's ID works too.", Suggestions = _rewardTitles },
                 new("status", "Status", ParameterKind.Choice) { DefaultValue = "Any", Choices = ["Any", "fulfilled", "canceled"] },
             ],
-            (e, s) => Equal(e, "rewardTitle", s["rewardTitle"]) && (s["status"] == "Any" || Equal(e, "status", s["status"]))),
+            (e, s) => IsReward(e, s) && (s["status"] == "Any" || Equal(e, "status", s["status"]))),
         Event(T.AutomaticRewardRedemption, "Automatic reward redemption",
             [new("rewardType", "Reward type") { Help = "e.g. send_highlighted_message; leave empty for every type" }],
             (e, s) => Equal(e, "rewardType", s["rewardType"])),
@@ -264,6 +264,8 @@ internal sealed class TwitchTriggers : ITriggerProvider
 
     private static ParameterDescriptor Min(string key, string label, string defaultValue) =>
         new(key, label, ParameterKind.Number) { DefaultValue = defaultValue };
+
+    private static bool IsReward(BotEvent e, ParameterValues s) => Equal(e, "rewardTitle", s["rewardTitle"]) || Equal(e, "rewardId", s["rewardTitle"]);
 
     private static bool TierMatches(BotEvent e, ParameterValues s) =>
         s["tier"] is "" or "Any" || e.Args.GetString("tier") == s["tier"];

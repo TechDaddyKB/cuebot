@@ -41,7 +41,7 @@
       "example": { "receiver": "Say", "message": "Thanks for the follow!" }
     },
     "warudo.sendWebSocket": {
-      "description": "Sends text to Warudo's own WebSocket port (19190), which starts every \"On WebSocket Message Received\" node. Needs no Stream Deck node.",
+      "description": "Sends text to Warudo's own WebSocket port (19190), which starts every \"On WebSocket Raw Message\" node. Needs no Stream Deck node.",
       "parameters": {
         "message": "The text to send, for example a viewer's name or some JSON."
       },

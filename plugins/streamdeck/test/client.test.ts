@@ -186,6 +186,17 @@ describe("CuebotClient", () => {
 		expect(pending()).toHaveLength(0);
 	});
 
+	it("tries the saved connection again after Connect did not work", () => {
+		const { client, sockets, statuses, connect, pending } = setup();
+		connect();
+		client.pause({ state: "connecting", message: "Click Allow" });
+		expect(pending()).toHaveLength(0);
+		client.pause({ state: "error", message: "Not allowed" }, true);
+		expect(statuses.at(-1)!.message).toBe("Not allowed; retrying in 16 s");
+		pending()[0]!.fn();
+		expect(sockets).toHaveLength(2);
+	});
+
 	it("routes commands and pushes to listeners", () => {
 		const { client, sockets, connect } = setup();
 		const seen: string[] = [];

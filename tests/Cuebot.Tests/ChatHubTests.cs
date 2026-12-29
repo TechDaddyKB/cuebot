@@ -89,6 +89,22 @@ public class ChatHubTests : IDisposable
         _beta.CanSend = false;
         var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => _hub.SendAsync(ChatHub.AllPlatforms, "yo"));
         Assert.Contains("Alpha: boom", ex.Message);
+        Assert.Null(ex.Miss());
+    }
+
+    [Fact]
+    public async Task Sending_to_nobody_is_a_miss_but_one_real_failure_is_not()
+    {
+        Task<InvalidOperationException> Fails(string platform = ChatHub.AllPlatforms) => Assert.ThrowsAsync<InvalidOperationException>(() => _hub.SendAsync(platform, "yo"));
+        (_alpha.Error, _beta.Error) = (new InvalidOperationException("signed out").AsMiss(StepMiss.NotConnected), new InvalidOperationException("signed out").AsMiss(StepMiss.NotConnected));
+        Assert.Equal(StepMiss.NotConnected, (await Fails()).Miss());
+        _beta.Error = new InvalidOperationException("rejected");
+        Assert.Null((await Fails()).Miss());
+
+        (_alpha.CanSend, _beta.CanSend) = (false, false);
+        var nobody = await Fails();
+        Assert.Equal(("No chat platform is connected", StepMiss.NotConnected), (nobody.Message, nobody.Miss()));
+        Assert.Null((await Fails("Gamma")).Miss());   // a wrong setting
     }
 
     [Fact]
@@ -128,12 +144,14 @@ public class ChatHubTests : IDisposable
     {
         public List<string> Sent { get; } = [];
         public bool Fail { get; set; }
+        public Exception? Error { get; set; }
         public string Platform => platform;
         public bool CanSend { get; set; } = true;
 
         public Task SendAsync(string text, CancellationToken ct = default)
         {
             if (Fail) throw new InvalidOperationException("boom");
+            if (Error is not null) throw Error;
             Sent.Add(text);
             return Task.CompletedTask;
         }

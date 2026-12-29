@@ -1,5 +1,6 @@
 using System.Net.WebSockets;
 using System.Text.Json;
+using Cuebot.Core.Actions;
 using Cuebot.Core;
 using Cuebot.Core.Events;
 using Cuebot.Core.Logging;
@@ -105,7 +106,7 @@ public sealed class StreamlabsDesktopService : IConnectable, IAsyncDisposable
     /// <summary>Calls any Remote Control API method and returns its result.</summary>
     public async Task<JsonElement> CallAsync(string resource, string method, object?[]? args = null, CancellationToken ct = default)
     {
-        if (_client is not { IsConnected: true } client) throw new StreamlabsException("Streamlabs Desktop is not connected.");
+        if (_client is not { IsConnected: true } client) throw new StreamlabsException("Streamlabs Desktop is not connected.").AsMiss(StepMiss.NotConnected);
         return await client.CallAsync(resource, method, args, ct).ConfigureAwait(false);
     }
 
@@ -128,7 +129,7 @@ public sealed class StreamlabsDesktopService : IConnectable, IAsyncDisposable
     {
         var scene = await FreshSceneAsync(sceneName, ct).ConfigureAwait(false);   // fresh visibility for Toggle
         var item = scene.Items.FirstOrDefault(i => string.Equals(i.Name, sourceName, StringComparison.OrdinalIgnoreCase))
-                   ?? throw new StreamlabsException($"Scene '{scene.Name}' has no source named '{sourceName}'.");
+                   ?? throw new StreamlabsException($"Scene '{scene.Name}' has no source named '{sourceName}'.").AsMiss(StepMiss.TargetNotFound);
         var visible = mode switch { VisibilityMode.Visible => true, VisibilityMode.Hidden => false, _ => !item.Visible };
         await CallAsync(item.ResourceId, "setVisibility", [visible], ct).ConfigureAwait(false);
         return visible;
@@ -185,7 +186,7 @@ public sealed class StreamlabsDesktopService : IConnectable, IAsyncDisposable
         if (_sources.Length == 0) await RefreshSourcesAsync(ct).ConfigureAwait(false);
         var sourceId = _sources.FirstOrDefault(s => string.Equals(s.Name, sourceName, StringComparison.OrdinalIgnoreCase))?.Id
                        ?? _scenes.FirstOrDefault(s => string.Equals(s.Name, sourceName, StringComparison.OrdinalIgnoreCase))?.Id
-                       ?? throw new StreamlabsException($"Streamlabs Desktop has no source named '{sourceName}'.");
+                       ?? throw new StreamlabsException($"Streamlabs Desktop has no source named '{sourceName}'.").AsMiss(StepMiss.TargetNotFound);
         await CallAsync("SourceFiltersService", "setVisibility", [sourceId, filterName, enabled], ct).ConfigureAwait(false);
     }
 
@@ -258,7 +259,7 @@ public sealed class StreamlabsDesktopService : IConnectable, IAsyncDisposable
         {
             var filter = (await GetFiltersAsync(sourceId, ct).ConfigureAwait(false))
                          .FirstOrDefault(f => string.Equals(f.Name, filterName, StringComparison.OrdinalIgnoreCase))
-                         ?? throw new StreamlabsException($"Streamlabs Desktop has no filter named '{filterName}'.");
+                         ?? throw new StreamlabsException($"Streamlabs Desktop has no filter named '{filterName}'.").AsMiss(StepMiss.TargetNotFound);
             visible = !filter.Visible;
             filterName = filter.Name;
         }
@@ -282,7 +283,7 @@ public sealed class StreamlabsDesktopService : IConnectable, IAsyncDisposable
     {
         var scene = await FreshSceneAsync(sceneName, ct).ConfigureAwait(false);   // fresh visibility
         var group = scene.Items.FirstOrDefault(i => i.IsFolder && string.Equals(i.Name, groupName, StringComparison.OrdinalIgnoreCase))
-                    ?? throw new StreamlabsException($"Scene '{scene.Name}' has no group named '{groupName}'.");
+                    ?? throw new StreamlabsException($"Scene '{scene.Name}' has no group named '{groupName}'.").AsMiss(StepMiss.TargetNotFound);
         return scene.Items.Where(i => i.ParentId == group.Id && !i.IsFolder).ToArray();
     }
 
@@ -325,7 +326,7 @@ public sealed class StreamlabsDesktopService : IConnectable, IAsyncDisposable
         var match = collections.FirstOrDefault(c => string.Equals(c.Name, name.Trim(), StringComparison.OrdinalIgnoreCase));
         if (match.Id is null)
             throw new StreamlabsException($"Streamlabs Desktop has no scene collection named '{name}'" +
-                (collections.Count > 0 ? $" (there are: {string.Join(", ", collections.Select(c => c.Name))})." : "."));
+                (collections.Count > 0 ? $" (there are: {string.Join(", ", collections.Select(c => c.Name))})." : ".")).AsMiss(StepMiss.TargetNotFound);
         await CallAsync("SceneCollectionsService", "load", [match.Id], ct).ConfigureAwait(false);
         return match.Id;
     }
@@ -347,22 +348,21 @@ public sealed class StreamlabsDesktopService : IConnectable, IAsyncDisposable
             [new { message, type = type.ToString().ToUpperInvariant(), playSound, unread = true }], ct);
     }
 
-    /// <summary>Mirrors a source by negating its scale on one axis.</summary>
+    /// <summary>Mirrors a source where it is (setting its scale would turn it around its corner, so it would jump).</summary>
     public async Task FlipSourceAsync(string sceneName, string sourceName, FlipAxis axis, CancellationToken ct = default)
     {
         var item = await FindItemAsync(sceneName, sourceName, ct).ConfigureAwait(false);
-        var model = await CallAsync(item.ResourceId, "getModel", null, ct).ConfigureAwait(false);
-        var scale = model.TryGetProperty("transform", out var t) && t.TryGetProperty("scale", out var s) ? s : default;
-        var x = scale.GetDoubleOrNull("x") ?? 1;
-        var y = scale.GetDoubleOrNull("y") ?? 1;
-        var flipped = axis == FlipAxis.Horizontal ? new { x = -x, y } : new { x, y = -y };
-        await CallAsync(item.ResourceId, "setTransform", [new { scale = flipped }], ct).ConfigureAwait(false);
+        await CallAsync(item.ResourceId, axis == FlipAxis.Horizontal ? "flipX" : "flipY", null, ct).ConfigureAwait(false);
     }
 
+    /// <summary>Turns a source to an angle, where it is. The app's <c>rotate</c> adds to the current angle.</summary>
     public async Task RotateSourceAsync(string sceneName, string sourceName, double degrees, CancellationToken ct = default)
     {
         var item = await FindItemAsync(sceneName, sourceName, ct).ConfigureAwait(false);
-        await CallAsync(item.ResourceId, "setTransform", [new { rotation = ((degrees % 360) + 360) % 360 }], ct).ConfigureAwait(false);
+        var model = await CallAsync(item.ResourceId, "getModel", null, ct).ConfigureAwait(false);
+        var current = model.TryGetProperty("transform", out var t) ? t.GetDoubleOrNull("rotation") ?? 0 : 0;
+        var turn = ((degrees % 360) + 360) % 360 - current;
+        if (turn != 0) await CallAsync(item.ResourceId, "rotate", [turn], ct).ConfigureAwait(false);
     }
 
     public async ValueTask DisposeAsync()
@@ -516,6 +516,8 @@ public sealed class StreamlabsDesktopService : IConnectable, IAsyncDisposable
                     var streamStatus = data.ValueKind == JsonValueKind.String ? data.GetString() : null;
                     if (StreamlabsParser.StreamingState(streamStatus) is { } live)
                     {
+                        // "live" comes again after "reconnecting", and once per output with dual output.
+                        if (IsStreaming == live) break;
                         IsStreaming = live;
                         Publish(live ? StreamlabsEvents.StreamStarted : StreamlabsEvents.StreamStopped);
                     }
@@ -569,6 +571,7 @@ public sealed class StreamlabsDesktopService : IConnectable, IAsyncDisposable
                 case "StreamingService.recordingStatusChange":
                     if (StreamlabsParser.RecordingState(data.ValueKind == JsonValueKind.String ? data.GetString() : null) is { } recording)
                     {
+                        if (IsRecording == recording) break;
                         IsRecording = recording;
                         Publish(recording ? StreamlabsEvents.RecordStarted : StreamlabsEvents.RecordStopped);
                     }
@@ -599,14 +602,23 @@ public sealed class StreamlabsDesktopService : IConnectable, IAsyncDisposable
         {
             await RefreshScenesAsync(ct).ConfigureAwait(false);
             await RefreshSourcesAsync(ct).ConfigureAwait(false);
-            var model = await CallAsync("StreamingService", "getModel", null, ct).ConfigureAwait(false);
-            IsStreaming = StreamlabsParser.StreamingState(model.GetStringOrNull("streamingStatus")) ?? false;
-            IsRecording = StreamlabsParser.RecordingState(model.GetStringOrNull("recordingStatus")) ?? false;
-            IsReplayBufferActive = StreamlabsParser.ReplayBufferState(model.GetStringOrNull("replayBufferStatus")) ?? false;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             _log.Warn(LogSource, $"Could not load scenes and sources: {ex.Message}");
+        }
+        try
+        {
+            var model = await CallAsync("StreamingService", "getModel", null, ct).ConfigureAwait(false);
+            IsStreaming = StreamlabsParser.IsActive(model.GetStringOrNull("streamingStatus"));
+            IsRecording = StreamlabsParser.IsActive(model.GetStringOrNull("recordingStatus"));
+            IsReplayBufferActive = StreamlabsParser.ReplayBufferState(model.GetStringOrNull("replayBufferStatus")) ?? false;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // Unknown: a state from before the connection was lost must not hide the next start.
+            IsStreaming = IsRecording = IsReplayBufferActive = false;
+            _log.Warn(LogSource, $"Could not read whether you are streaming or recording: {ex.Message}");
         }
         try
         {
@@ -637,7 +649,7 @@ public sealed class StreamlabsDesktopService : IConnectable, IAsyncDisposable
     private async Task<SlobsScene> RefreshSceneAsync(string sceneId, CancellationToken ct)
     {
         var fresh = StreamlabsParser.ParseScene(await CallAsync("ScenesService", "getScene", [sceneId], ct).ConfigureAwait(false))
-                    ?? throw new StreamlabsException($"Streamlabs Desktop has no scene with id '{sceneId}'.");
+                    ?? throw new StreamlabsException($"Streamlabs Desktop has no scene with id '{sceneId}'.").AsMiss(StepMiss.TargetNotFound);
         var scenes = _scenes;
         var index = Array.FindIndex(scenes, s => s.Id == sceneId);
         _scenes = index < 0 ? [.. scenes, fresh] : [.. scenes[..index], fresh, .. scenes[(index + 1)..]];
@@ -687,19 +699,19 @@ public sealed class StreamlabsDesktopService : IConnectable, IAsyncDisposable
             await RefreshScenesAsync(ct).ConfigureAwait(false);   // added since the last reload
             scene = _scenes.FirstOrDefault(s => string.Equals(s.Name, sceneName, StringComparison.OrdinalIgnoreCase));
         }
-        return scene ?? throw new StreamlabsException($"Streamlabs Desktop has no scene named '{sceneName}'.");
+        return scene ?? throw new StreamlabsException($"Streamlabs Desktop has no scene named '{sceneName}'.").AsMiss(StepMiss.TargetNotFound);
     }
 
     private async Task<SlobsSceneItem> FindItemAsync(string sceneName, string sourceName, CancellationToken ct)
     {
         var scene = await FindSceneAsync(sceneName, ct).ConfigureAwait(false);
         return scene.Items.FirstOrDefault(i => string.Equals(i.Name, sourceName, StringComparison.OrdinalIgnoreCase))
-               ?? throw new StreamlabsException($"Scene '{scene.Name}' has no source named '{sourceName}'.");
+               ?? throw new StreamlabsException($"Scene '{scene.Name}' has no source named '{sourceName}'.").AsMiss(StepMiss.TargetNotFound);
     }
 
     private SlobsSource FindSource(string sourceName) =>
         _sources.FirstOrDefault(s => string.Equals(s.Name, sourceName, StringComparison.OrdinalIgnoreCase))
-        ?? throw new StreamlabsException($"Streamlabs Desktop has no source named '{sourceName}'.");
+        ?? throw new StreamlabsException($"Streamlabs Desktop has no source named '{sourceName}'.").AsMiss(StepMiss.TargetNotFound);
 
     /// <summary>
     /// Streamer.bot's connection id for the single Streamlabs Desktop connection (sd.id). Streamer.bot's is a Guid;

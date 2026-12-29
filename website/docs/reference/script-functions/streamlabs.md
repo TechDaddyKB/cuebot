@@ -84,7 +84,7 @@ Gets your latest Streamlabs donations, newest first. Needs your Streamlabs app c
 | Value | In Python | What to put in |
 | --- | --- | --- |
 | `count` | `count` | Optional. How many (default 5). |
-| `currency` | `currency` | Optional. Only this currency. |
+| `currency` | `currency` | Optional. Amounts are converted to this currency; without it each keeps its own. |
 
 **Gives back:** A list of {id, user, amount, currency, formattedAmount, message, createdAt}.
 

@@ -20,7 +20,8 @@ with **+ Add > Alert box** in the [designer](overlay-designer.md). It lands at t
 
 Alerts come from every platform and service Cuebot is connected to: Twitch, Kick, Rumble, YouTube, StreamElements,
 Streamlabs and the other donation services, Ko-fi (tips, memberships, shop orders, commissions), Patreon, Fourthwall
-(donations, orders, stream gifts) and Shopify (paid orders). [Which events become which alert](#which-events-become-which-alert)
+(donations, orders, stream gifts), Shopify (paid orders) and Buy Me a Coffee (donations, orders, commissions, new
+memberships). [Which events become which alert](#which-events-become-which-alert)
 lists them all.
 
 !!! note "Alert boxes added with an older Cuebot"
@@ -74,17 +75,17 @@ Many events share a type. This is where each one lands:
 | Type | Also covers |
 | --- | --- |
 | **Follow** | YouTube channel subscribers (a "subscribe" on YouTube is a follow), and a free Patreon member joining |
-| **Subscriber** | Twitch Prime-to-paid and gift-to-paid upgrades (amount 1), YouTube members, Ko-fi memberships (amount = payments seen, so a resub is 2 or more), a new or upgraded Patreon pledge (a downgrade is no alert) |
-| **Tip / donation** | Rumble Rants, Ko-fi donations, Fourthwall donations, StreamElements, Streamlabs, TipeeeStream, TreatStream and Pally.gg tips |
+| **Subscriber** | Twitch Prime-to-paid and gift-to-paid upgrades (amount 1), YouTube members, Ko-fi memberships (amount = payments seen, so a resub is 2 or more), a new or upgraded Patreon pledge (a downgrade is no alert), a new Buy Me a Coffee membership or monthly support |
+| **Tip / donation** | Rumble Rants, Ko-fi donations, Fourthwall donations, Buy Me a Coffee donations and wishlist payments, StreamElements, Streamlabs, TipeeeStream, TreatStream and Pally.gg tips |
 | **Super Chat** | YouTube Super Chats and Super Stickers |
 | **Raid** | Kick hosts too |
 | **Channel points** | Twitch and Kick reward redemptions, and items bought in Cuebot's own [points store](../chat/points.md) |
-| **Merch** | Shop orders, Ko-fi commissions and Fourthwall stream gifts |
+| **Merch** | Shop orders, Ko-fi and Buy Me a Coffee commissions and Fourthwall stream gifts |
 | **Charity donation** | Twitch charity donations, Streamlabs and StreamElements charity donations, and DonorDrive |
 
-Only Twitch has real sub tiers. Kick, Rumble, YouTube, Ko-fi and Patreon always send Tier 1. For Patreon, `{tier}`
+Only Twitch has real sub tiers. Kick, Rumble, YouTube, Ko-fi, Patreon and Buy Me a Coffee always send Tier 1. For Patreon, `{tier}`
 always says Tier 1 and **Amount** is always 1; `{formattedAmount}` shows the monthly price, and `{tierName}` (in new
-alert boxes) shows the Patreon or Ko-fi tier's own name.
+alert boxes) shows the own name of a Patreon, Ko-fi or Buy Me a Coffee tier.
 
 !!! warning "Community gifts play many alerts"
     When someone gifts 50 subs at once on Twitch, Kick or YouTube, the alert box gets one **Community gift** alert
@@ -148,7 +149,7 @@ What **Check** can look at:
 | --- | --- | --- |
 | **Amount (months, bits, viewers, money…)** | **at least**, **exactly** or **between** two numbers | Tips at least 50; cheers between 100 and 499 |
 | **Sub tier** | **Tier 1**, **Tier 2**, **Tier 3** or **Prime** | A gold design for Tier 3 |
-| **Platform** | **Twitch**, **Kick**, **Rumble**, **YouTube**, **StreamElements**, **Donations**, **Ko-fi**, **Patreon**, **Fourthwall** or **Shopify** | A green follow alert for Kick |
+| **Platform** | **Twitch**, **Kick**, **Rumble**, **YouTube**, **StreamElements**, **Donations**, **Ko-fi**, **Patreon**, **Fourthwall**, **Shopify** or **Buy Me a Coffee** | A green follow alert for Kick |
 | **User name** | A name, or several separated by commas | A special alert for your best friend |
 | **Gifted sub** | **Yes** or **No** | Someone got a sub as a gift |
 | **Community gift** | **Yes** or **No** | Someone gave several gift subs at once (the alert for the whole gift) |
@@ -208,7 +209,7 @@ The words you can put in the headline:
 | `{currency}` | The currency code, like `USD` |
 | `{message}` | The viewer's message |
 | `{tier}` | The sub tier: `Tier 1`, `Tier 2`, `Tier 3` or `Prime`. Only Twitch has real tiers; everything else says `Tier 1` |
-| `{tierName}` | A Patreon or Ko-fi tier's own name, like `Cozy Club` (new alert boxes only) |
+| `{tierName}` | A Patreon, Ko-fi or Buy Me a Coffee tier's own name, like `Cozy Club` (new alert boxes only) |
 | `{sender}` | Who gave a gifted sub |
 | `{platform}` | The platform, like `Twitch` |
 | `{redemption}` | The channel point reward's name |
@@ -273,7 +274,7 @@ through the alert queue and picks the variation exactly as a live alert would, s
 ![The Emulate row with Ko-fi picked: Tip, Membership, Resub, Shop order and Commission](../../assets/screens/alert-designer-emulate.png)
 
 1. Pick a platform or service in the **Emulate** list: **Twitch**, **Kick**, **Rumble**, **YouTube**, **Donations**,
-   **Ko-fi**, **Patreon**, **Fourthwall** or **Shopify**.
+   **Ko-fi**, **Patreon**, **Fourthwall**, **Shopify** or **Buy Me a Coffee**.
 2. Click one of its buttons, like **Follow**, **Sub**, **Gift subs**, **Cheer** or **Tip** (the same buttons as in
    the [widget editor](widget-editor.md#emulate), without **Chat**).
 3. The status says, for example, "Sent a Ko-fi membership to the preview", and the alert plays (and speaks, if text
@@ -300,8 +301,8 @@ kept in its **Data**.
 ## Missed alerts (catch-up)
 
 When Cuebot was disconnected or closed, it catches up afterwards: Streamlabs and StreamElements donations it fetches
-after a reconnect, Ko-fi payments your relay kept, orders and donations Fourthwall or Shopify catch-up finds, and
-Patreon's backlog after a paused webhook. These still count in event lists, goals, stream totals and top spenders, but
+after a reconnect, Ko-fi payments your relay kept, orders and donations Fourthwall or Shopify catch-up finds,
+Buy Me a Coffee payments that come more than 10 minutes late, and Patreon's backlog after a paused webhook. These still count in event lists, goals, stream totals and top spenders, but
 the alert box does **not** pop them up, so twenty old alerts never play in a row. To show them anyway, tick **Show
 catch-up alerts (missed while disconnected)** at the top of the alert designer.
 

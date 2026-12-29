@@ -121,5 +121,15 @@ public sealed class QuotaAndHelpersTests
         Assert.Equal("Alice", d.NameOf("UC1"));
         Assert.Equal("hi", d.MessageAuthor("m1")!.Text);
         Assert.Null(d.IdOf("nobody"));
+        d.RememberDetails("UC1", "photo", true);
+        d.Remember("UC1", "Renamed");
+        d.Remember("UC2", "Alice");
+        var store = Assert.IsAssignableFrom<Cuebot.Core.Users.IViewerDataStore>(d);
+        store.Forget(v => v.UserId == "UC1");
+        Assert.Null(d.NameOf("UC1"));
+        Assert.Null(d.IdOf("Renamed"));
+        Assert.Null(d.DetailsOf("UC1"));
+        Assert.Null(d.MessageAuthor("m1"));
+        Assert.Equal("UC2", d.IdOf("Alice"));
     }
 }

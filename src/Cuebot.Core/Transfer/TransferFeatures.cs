@@ -5,6 +5,8 @@ using Cuebot.Core.Logging;
 using Cuebot.Core.Overlays;
 using Cuebot.Core.Profiles;
 using Cuebot.Core.Scripting;
+using Cuebot.Core.Transfer.Profile.Import;
+using Cuebot.Core.Transfer.StreamerBot.Folder;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Cuebot.Core.Transfer;
@@ -23,6 +25,28 @@ public static class TransferFeatures
         {
             ActiveProfile = () => sp.GetService<ProfileSwitcher>() is { } switcher ? (switcher.Current?.Id, switcher.IsSwitching) : (null, false),
         });
+        services.AddSingleton<Func<SourceTextServices>>(sp => () => new(
+            sp.GetService<Users.UserRegistry>(), sp.GetService<Points.PointsService>(), sp.GetService<Quotes.QuoteStore>(),
+            sp.GetService<Chat.ChatHub>(), sp.GetService<Users.AccountLinks>(), sp.GetServices<ISourceTextProvider>(),
+            sp.GetService<Users.WatchTime.WatchTimeService>(), sp.GetService<Users.ViewerNotes>(), sp.GetService<ViewerQueues.ViewerQueue>())
+        {
+            LeftOut = (platform, id, name) => sp.GetService<Profile.Import.ImportedViewers>()?.State.Group is { } group &&
+                sp.GetService<Users.GroupStore>()?.GroupsOf(platform, id, name).Contains(group, StringComparer.OrdinalIgnoreCase) == true,
+        });
+        services.AddSingleton(sp => new Profile.SourceProfileReader(sp.GetRequiredService<AppPaths>(), sp.GetService<AppLog>()));
+        services.AddProfileImport();
+        services.AddStreamerBotCommunityParts();
+        services.AddSingleton(sp => new StreamerBot.Folder.StreamerBotFolderImport(sp.GetRequiredService<TransferService>(),
+            sp.GetServices<StreamerBot.Folder.IStreamerBotPart>, sp.GetRequiredService<AppLog>()));
+        services.AddSingleton<StreamerBot.Folder.IStreamerBotPart>(sp => new StreamerBot.Folder.StreamerBotSupportPart(sp.GetRequiredService<Spending.SpendingLedger>(),
+            sp.GetRequiredService<Users.UserRegistry>(), sp.GetRequiredService<Users.YouTube.YouTubeViewerKeeper>()));
+        services.AddSingleton<StreamerBot.Folder.IStreamerBotPart>(sp => new StreamerBot.Folder.StreamerBotHistoryPart(sp.GetRequiredService<Variables.UserVariables>()));
+        services.AddSingleton<StreamerBot.Folder.IStreamerBotPart>(sp => new StreamerBot.Folder.StreamerBotWatchersPart(sp.GetRequiredService<SystemTools.WatcherService>()));
+        services.AddSingleton<StreamerBot.Folder.IStreamerBotPart>(sp => new StreamerBot.Folder.StreamerBotEmotesPart(sp.GetRequiredService<Storage.JsonFile<Chat.Emotes.EmoteSettings>>()));
+        services.AddSingleton<StreamerBot.Folder.IStreamerBotPart>(sp => new StreamerBot.Folder.StreamerBotCreditsPart(sp.GetRequiredService<Credits.CreditsCollector>()));
+        services.AddSingleton<StreamerBot.Folder.IStreamerBotPart, StreamerBot.Folder.StreamerBotLeftoversPart>();
+        services.AddSingleton<StreamerBot.Folder.IStreamerBotPart>(sp => new StreamerBot.Folder.StreamerBotFilesPart(sp.GetRequiredService<ProfileService>(), sp.GetRequiredService<AppPaths>()));
+        services.AddSingleton<StreamerBot.Folder.IStreamerBotPart>(sp => new StreamerBot.Folder.StreamerBotSignInsPart(sp.GetRequiredService<ProfileService>(), sp.GetServices<ImportAccount>));
         services.AddSingleton<IImportDependencySource>(sp => new CoreDependencySource(sp.GetServices<ImportAccount>, sp.GetServices<IConnectionStatus>,
             sp.GetService<OverlayStore>, sp.GetService<ElementStore>));
         services.AddSingleton<IScriptFunctionProvider>(sp => new TransferScriptFunctions(sp.GetRequiredService<TransferService>(),

@@ -82,7 +82,7 @@ Charity donations use a built-in message with no setting. Channel points, Kicks 
 
 A Streamlabs goal shows **this stream's** count (followers, subs, bits) or amount (tips, Super Chats), plus the
 **Starting amount**. Its target is **Target**; when that is empty, the goal you set in Cuebot (with the **Set a stream
-total's goal** sub-action) is used. Streamlabs counts from when you started the goal; Cuebot counts from the start of
+total's goal** sub-action) is used. With a start of 50, a target of 100 and 10 new ones it stands at 60 (60%). Streamlabs counts from when you started the goal; Cuebot counts from the start of
 the stream, because that is the closest total it has.
 
 ## Streamlabs events
@@ -92,6 +92,8 @@ platform, … }`.
 
 - `type` is `follow`, `subscription`, `donation`, `bits`, `raid`, `superchat`, `merch`, `twitchcharitydonation`,
   `redemption`, `kicks` or `jewels`.
+- For `superchat`, `amount` is in millionths, as on Streamlabs: $25 is `25000000`. Use `displayString` or
+  `formattedAmount` to show it.
 - `platform` is `twitch_account`, `youtube_account`, `kick_account` or `rumble_account` for alerts from those
   platforms, as in Streamlabs' own examples. Tips and orders carry the raw service name instead, like `donations` or
   `kofi`.

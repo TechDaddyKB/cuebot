@@ -74,6 +74,34 @@ public sealed class CphStreamerBotScriptTests : IDisposable
         }
         """;
 
+    [Fact]
+    public async Task The_folder_of_the_program_is_where_the_import_put_the_copied_web_folders()
+    {
+        var copies = Directory.CreateTempSubdirectory("cuebot-webfiles-").FullName;
+        var code = Inline("""
+            args["domain"] = AppDomain.CurrentDomain.BaseDirectory;
+            args["context"] = System . AppContext
+                .BaseDirectory;   // a comment stays
+            System.IO.Directory.CreateDirectory(System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "timer", "runtime"));
+            """);
+        try
+        {
+            await RunAsync(code);
+            Assert.Equal(AppContext.BaseDirectory, Args["domain"]);
+            Directory.Delete(Path.Combine(AppContext.BaseDirectory, "timer"), recursive: true);
+
+            ProgramFolder.Copies = copies;
+            await RunAsync(code);
+            Assert.Equal((copies + Path.DirectorySeparatorChar, copies + Path.DirectorySeparatorChar), (Args["domain"], Args["context"]));
+            Assert.True(Directory.Exists(Path.Combine(copies, "timer", "runtime")));
+        }
+        finally
+        {
+            ProgramFolder.Copies = null;
+            Directory.Delete(copies, recursive: true);
+        }
+    }
+
     private Dictionary<string, object?> Args => _bot.Capture.Args!;
 
     [Fact]

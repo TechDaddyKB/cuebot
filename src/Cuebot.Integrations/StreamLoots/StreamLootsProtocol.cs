@@ -92,6 +92,7 @@ internal static partial class StreamLootsProtocol
             ["message"] = message,
             ["alertMessage"] = alertMessage,
             ["alertType"] = type,
+            ["isSubscriptionAlert"] = data.Obj("reaction").Bool("isSubscriptionAlert") ?? false,
             ["imageUrl"] = root.Str("imageUrl"),
             ["soundUrl"] = root.Str("soundUrl"),
             ["videoUrl"] = root.Str("videoUrl"),

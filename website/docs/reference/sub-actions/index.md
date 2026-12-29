@@ -9,17 +9,19 @@ A **sub-action** is one step of an action: the "then do this" part. An action ru
 | --- | --- |
 | [Animaze](animaze.md) | 8 |
 | [Audio](audio.md) | 3 |
-| [Chat (all platforms)](chat-all-platforms.md) | 2 |
+| [Auto-moderation](auto-moderation.md) | 6 |
+| [Chat (all platforms)](chat-all-platforms.md) | 3 |
+| [Chat games](chat-games.md) | 3 |
 | [Code](code.md) | 3 |
-| [Commands](commands.md) | 6 |
+| [Commands](commands.md) | 7 |
 | [Core](core.md) | 19 |
 | [Credits](credits.md) | 3 |
 | [Crowd Control](crowd-control.md) | 2 |
 | [Decks](decks.md) | 10 |
-| [Discord](discord.md) | 11 |
+| [Discord](discord.md) | 12 |
 | [Elgato Camera Hub](elgato-camera-hub.md) | 14 |
 | [Elgato Control Center](elgato-control-center.md) | 6 |
-| [Files](files.md) | 7 |
+| [Files](files.md) | 8 |
 | [Fourthwall](fourthwall.md) | 12 |
 | [Game Controller](game-controller.md) | 4 |
 | [Giveaways](giveaways.md) | 2 |
@@ -42,14 +44,14 @@ A **sub-action** is one step of an action: the "then do this" part. An action ru
 | [Now playing](now-playing.md) | 2 |
 | [OBS](obs.md) | 99 |
 | [OBSBOT](obsbot.md) | 24 |
-| [Overlays](overlays.md) | 2 |
+| [Overlays](overlays.md) | 9 |
 | [Patreon](patreon.md) | 3 |
 | [PNGTuber Remix](pngtuber-remix.md) | 12 |
-| [Points](points.md) | 18 |
+| [Points](points.md) | 20 |
 | [Polls](polls.md) | 4 |
 | [PolyPop](polypop.md) | 1 |
 | [Pronouns](pronouns.md) | 1 |
-| [Quotes](quotes.md) | 5 |
+| [Quotes](quotes.md) | 6 |
 | [RahiTuber](rahituber.md) | 1 |
 | [Remote](remote.md) | 2 |
 | [Rumble](rumble.md) | 1 |
@@ -67,11 +69,12 @@ A **sub-action** is one step of an action: the "then do this" part. An action ru
 | [Subathon timer](subathon-timer.md) | 5 |
 | [System](system.md) | 6 |
 | [T.I.T.S.](t-i-t-s.md) | 8 |
-| [Timers](timers.md) | 2 |
-| [Twitch](twitch.md) | 126 |
-| [Users](users.md) | 2 |
+| [Timers](timers.md) | 4 |
+| [Twitch](twitch.md) | 127 |
+| [Users](users.md) | 7 |
 | [Variables](variables.md) | 11 |
 | [veadotube](veadotube.md) | 6 |
+| [Viewer queue](viewer-queue.md) | 8 |
 | [VMC (3D avatars)](vmc-3d-avatars.md) | 2 |
 | [VNyan](vnyan.md) | 5 |
 | [Voice Control](voice-control.md) | 5 |

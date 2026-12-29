@@ -296,6 +296,44 @@ public sealed class TwitchServiceTests : IAsyncLifetime
         Assert.DoesNotContain(_log.Recent(), e => e.Message.Contains("retrying", StringComparison.Ordinal));
     }
 
+    /// <summary>Only 400 and 401 from the token endpoint mean the sign-in is over; anything else is tried again.</summary>
+    [Theory]
+    [InlineData(HttpStatusCode.InternalServerError)]
+    [InlineData(HttpStatusCode.TooManyRequests)]
+    [InlineData(null)]   // no connection
+    public async Task Twitch_having_a_problem_while_the_sign_in_is_renewed_does_not_end_the_sign_in(HttpStatusCode? problem)
+    {
+        var renewals = 0;
+        var http = new FakeHttpHandler(r => r.Path != "/oauth2/token" || Interlocked.Increment(ref renewals) > 1 ? Respond(r)
+            : problem is { } status ? FakeHttpHandler.Json(status, """{"message":"oops"}""") : throw new HttpRequestException("no network"));
+        await using var service = ServiceWithShortRetries(http);
+        var messages = new ConcurrentQueue<string>();
+        service.StatusChanged += () => messages.Enqueue(service.StatusMessage);
+
+        await service.StartAsync();
+        Assert.NotNull(service.AutoConnectRetrying);
+        await service.AutoConnectRetrying!.WaitAsync(FakeEventSubServer.Timeout);
+
+        Assert.Equal("streamer", service.ConnectedLogin);
+        Assert.DoesNotContain(messages, m => m.Contains("sign in again", StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain(_log.Recent(), e => e.Message.Contains("sign in again", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.BadRequest)]
+    [InlineData(HttpStatusCode.Unauthorized)]
+    public async Task A_refresh_token_Twitch_refuses_needs_a_new_sign_in(HttpStatusCode status)
+    {
+        var http = new FakeHttpHandler(r => r.Path == "/oauth2/token"
+            ? FakeHttpHandler.Json(status, """{"message":"Invalid refresh token"}""") : Respond(r));
+        await using var service = ServiceWithShortRetries(http);
+
+        await service.StartAsync();
+
+        Assert.Null(service.AutoConnectRetrying);
+        Assert.Contains("sign in again", service.StatusMessage);
+    }
+
     [Fact]
     public void SignOut_forgets_tokens_and_account()
     {
@@ -328,6 +366,26 @@ public sealed class TwitchServiceTests : IAsyncLifetime
         Assert.DoesNotContain(_log.Recent(), e => e.Message.Contains("Could not revoke"));
     }
 
+    [Fact]
+    public void Says_when_a_list_of_viewers_comes_for_watch_time()
+    {
+        Cuebot.Core.Users.WatchTime.IViewerListSource source = _service;
+        _settings.Value.Scopes = ["moderator:read:chatters"];
+        (_settings.Value.UserId, _settings.Value.Bot.UserId) = ("1337", "777");
+        Assert.Equal(("Twitch", TimeSpan.FromMinutes(5), 10_000), (source.Platform, source.Interval, source.Limit));
+        Assert.Equal(["1337", "777"], source.OwnUserIds);
+        _settings.Value.PresentViewersIntervalSeconds = 1;
+        Assert.Equal(TimeSpan.FromSeconds(15), source.Interval);   // as often as Cuebot really asks
+        _settings.Value.PresentViewersIntervalSeconds = 0;
+        Assert.Null(source.Interval);
+        _settings.Value.PresentViewersIntervalSeconds = 300;
+        _settings.Value.Scopes = [];
+        Assert.Null(source.Interval);
+        _settings.Value.Scopes = ["moderator:read:chatters"];
+        _settings.Value.AccessToken = "";
+        Assert.Null(source.Interval);
+    }
+
     private sealed class SlowRevokeHandler(HttpMessageHandler inner) : DelegatingHandler(inner)
     {
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
@@ -355,6 +413,7 @@ public sealed class TwitchRegistrationTests
                 var registry = provider.GetRequiredService<Registry>();
                 Assert.NotNull(registry.GetTrigger("twitch.command"));
                 Assert.NotNull(registry.GetTrigger("twitch.follow"));
+                Assert.Same(provider.GetRequiredService<TwitchService>(), provider.GetRequiredService<Cuebot.Core.Users.WatchTime.IViewerListSource>());
                 var send = registry.GetSubAction("twitch.sendMessage");
                 Assert.NotNull(send);
                 Assert.Equal("Send chat message", send.DisplayName);

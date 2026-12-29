@@ -71,12 +71,20 @@ internal sealed class TwitchAuthClient(HttpClient http, Uri authBase, TimeProvid
 
     public async Task<TwitchTokens> RefreshAsync(string clientId, string refreshToken, CancellationToken ct)
     {
-        using var response = await PostFormAsync("token", new()
+        var form = new Dictionary<string, string>
         {
             ["client_id"] = clientId,
             ["refresh_token"] = refreshToken,
             ["grant_type"] = "refresh_token",
-        }, ct).ConfigureAwait(false);
+        };
+        var first = await PostFormAsync("token", form, ct).ConfigureAwait(false);
+        if (first.StatusCode == HttpStatusCode.ServiceUnavailable)   // Twitch asks for one retry
+        {
+            first.Dispose();
+            await Task.Delay(TimeSpan.FromSeconds(1), time, ct).ConfigureAwait(false);
+            first = await PostFormAsync("token", form, ct).ConfigureAwait(false);
+        }
+        using var response = first;
         var body = await ReadJsonAsync(response, ct).ConfigureAwait(false);
         return response.IsSuccessStatusCode
             ? ParseTokens(body)

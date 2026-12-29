@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Text;
 using System.Threading.Channels;
+using Cuebot.Core.Actions;
 using Cuebot.Core.Desktop.DBus;
 using Cuebot.Core.Logging;
 using Cuebot.Integrations.NowPlaying;
@@ -313,11 +314,26 @@ public sealed class SmtcTests
         var script = SmtcProtocol.Script();
         Assert.Contains("GlobalSystemMediaTransportControlsSessionManager", script);
         Assert.Contains("ReadLineAsync", script);
+        Assert.DoesNotContain("[Console]::In\n", script.ReplaceLineEndings("\n"));   // reading it would hold up the whole helper
         Assert.DoesNotContain(script.Split('\n'), l => l.TrimStart().StartsWith('#'));
         var args = SmtcProtocol.Arguments(script);
         Assert.StartsWith("-NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand ", args);
         Assert.Equal(script, Encoding.Unicode.GetString(Convert.FromBase64String(args.Split(' ')[^1])));
         Assert.True(args.Length < 30_000, "Windows command lines stop at 32767 characters");
+    }
+
+    /// <summary>The real helper: on Windows it has to say something without being asked first.</summary>
+    [Fact]
+    public async Task The_real_helper_reports_before_any_command()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        using var helper = SmtcSource.StartPowerShell();
+        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        var line = await helper.ReadLineAsync(limit.Token);
+        Assert.Contains("\"type\":", line);
+        if (line!.Contains("unsupported", StringComparison.Ordinal)) return;   // Windows without media controls
+        await helper.WriteLineAsync(SmtcProtocol.Command(MediaCommand.Play, "no such app"), limit.Token);
+        helper.Dispose();
     }
 
     private sealed class FakeHelper : ILineProcess
@@ -541,7 +557,7 @@ public sealed class NowPlayingServiceTests : IDisposable
         var target = await service.ControlAsync(MediaCommand.Next);
         Assert.Equal("VLC", target.Name);
         Assert.Equal(("vlc", MediaCommand.Next), Assert.Single(system.Keys));
-        await Assert.ThrowsAsync<InvalidOperationException>(() => service.ControlAsync(MediaCommand.Next, "winamp"));
+        Assert.Equal(StepMiss.TargetNotFound, (await Assert.ThrowsAsync<InvalidOperationException>(() => service.ControlAsync(MediaCommand.Next, "winamp"))).Miss());
     }
 
     [Fact]

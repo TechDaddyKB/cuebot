@@ -9,7 +9,7 @@ Runs when something happens on any platform, like a follow, a subscription, a ti
 
 | Setting | What to put in |
 | --- | --- |
-| **Platform** | Pick one platform, or "All" to react to events from all of them. Options: All, Twitch, Rumble, YouTube, Kick, Streamlabs, StreamElements, TipeeeStream, DonorDrive, TreatStream, Pally.gg, StreamLoots, Crowd Control, Ko-fi, Patreon, Shopify, Fourthwall, Throne. Starts as: `All`. |
+| **Platform** | Pick one platform, or "All" to react to events from all of them. Options: All, Twitch, Rumble, YouTube, Kick, Streamlabs, StreamElements, TipeeeStream, DonorDrive, TreatStream, Pally.gg, StreamLoots, Crowd Control, Ko-fi, Patreon, Shopify, Fourthwall, Throne, Buy Me a Coffee. Starts as: `All`. |
 | **Kind** | The kind of event to react to, like Follow, Tip or Raid. "Any" runs for every kind. "Other" is anything that fits no kind. Options: Any, Follow, Subscription, GiftSubscription, Tip, Raid, Redemption, StreamOnline, StreamOffline, Other. Starts as: `Any`. |
 
 **Variables you get**
@@ -31,7 +31,7 @@ Runs when someone writes in the chat of any connected platform, or just one. Use
 
 | Setting | What to put in |
 | --- | --- |
-| **Platform** | Pick one platform, or "All" to react to chat from all of them. Options: All, Twitch, Rumble, YouTube, Kick, Streamlabs, StreamElements, TipeeeStream, DonorDrive, TreatStream, Pally.gg, StreamLoots, Crowd Control, Ko-fi, Patreon, Shopify, Fourthwall, Throne. Starts as: `All`. |
+| **Platform** | Pick one platform, or "All" to react to chat from all of them. Options: All, Twitch, Rumble, YouTube, Kick, Streamlabs, StreamElements, TipeeeStream, DonorDrive, TreatStream, Pally.gg, StreamLoots, Crowd Control, Ko-fi, Patreon, Shopify, Fourthwall, Throne, Buy Me a Coffee. Starts as: `All`. |
 | **Message contains** | Only run when the message has this text in it, like "hello". Capital letters do not matter. Leave empty to run for every message. |
 
 **Variables you get**

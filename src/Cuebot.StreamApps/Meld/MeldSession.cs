@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Cuebot.Core.Actions;
 using Cuebot.StreamApps.Common;
 
 namespace Cuebot.StreamApps.Meld;
@@ -108,7 +109,7 @@ public sealed class MeldSession
     public MeldItem FindScene(string nameOrId) =>
         Find(Scenes, nameOrId)
         ?? VerticalScenes.FirstOrDefault(s => string.Equals(s.Id, nameOrId.Trim(), StringComparison.OrdinalIgnoreCase))
-        ?? throw new StreamAppRequestException($"Meld Studio has no scene '{nameOrId}'.");
+        ?? throw new StreamAppRequestException($"Meld Studio has no scene '{nameOrId}'.").AsMiss(StepMiss.TargetNotFound);
 
     /// <summary>A layer by id or name, inside <paramref name="scene"/> when given (empty = any scene, current scene first).</summary>
     public MeldItem FindLayer(string scene, string nameOrId)
@@ -117,25 +118,25 @@ public sealed class MeldSession
         {
             var s = FindScene(scene);
             return Find(LayersOf(s.Id), nameOrId)
-                   ?? throw new StreamAppRequestException($"Meld Studio scene '{s.Name}' has no layer '{nameOrId}'.");
+                   ?? throw new StreamAppRequestException($"Meld Studio scene '{s.Name}' has no layer '{nameOrId}'.").AsMiss(StepMiss.TargetNotFound);
         }
         var current = CurrentScene;
         return (current is null ? null : Find(LayersOf(current.Id), nameOrId))
                ?? Find(Layers.OrderBy(l => Get(l.Parent)?.Vertical == true ? 1 : 0).ThenBy(l => l.Parent).ThenBy(l => l.Index), nameOrId)
-               ?? throw new StreamAppRequestException($"Meld Studio has no layer '{nameOrId}'.");
+               ?? throw new StreamAppRequestException($"Meld Studio has no layer '{nameOrId}'.").AsMiss(StepMiss.TargetNotFound);
     }
 
     public MeldItem FindEffect(MeldItem layer, string nameOrId) =>
-        Find(EffectsOf(layer.Id), nameOrId) ?? throw new StreamAppRequestException($"Meld Studio layer '{layer.Name}' has no effect '{nameOrId}'.");
+        Find(EffectsOf(layer.Id), nameOrId) ?? throw new StreamAppRequestException($"Meld Studio layer '{layer.Name}' has no effect '{nameOrId}'.").AsMiss(StepMiss.TargetNotFound);
 
     /// <summary>A track by id or name: global tracks by their name, layer tracks by their layer's name.</summary>
     public MeldItem FindTrack(string nameOrId) =>
-        Find(Tracks.OrderBy(t => t.Parent.Length > 0 ? 1 : 0), nameOrId) ?? throw new StreamAppRequestException($"Meld Studio has no audio track '{nameOrId}'.");
+        Find(Tracks.OrderBy(t => t.Parent.Length > 0 ? 1 : 0), nameOrId) ?? throw new StreamAppRequestException($"Meld Studio has no audio track '{nameOrId}'.").AsMiss(StepMiss.TargetNotFound);
 
     /// <summary>The audio track of a layer (Meld gives layers with audio a track whose parent is the layer).</summary>
     public MeldItem TrackOfLayer(MeldItem layer) =>
         Tracks.FirstOrDefault(t => string.Equals(t.Parent, layer.Id, StringComparison.OrdinalIgnoreCase))
-        ?? throw new StreamAppRequestException($"Meld Studio layer '{layer.Name}' has no audio track.");
+        ?? throw new StreamAppRequestException($"Meld Studio layer '{layer.Name}' has no audio track.").AsMiss(StepMiss.TargetNotFound);
 
     /// <summary>Name for event arguments: the item's name, or its parent layer's for layer tracks.</summary>
     public string DisplayName(MeldItem item) => item.Name.Length > 0 ? item.Name : Get(item.Parent)?.Name ?? item.Id;

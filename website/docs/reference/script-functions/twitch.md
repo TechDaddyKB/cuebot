@@ -59,7 +59,7 @@ Adds a stream to your Twitch schedule. Fails when Twitch is not connected.
 | `duration` | `duration` | Optional. How long it runs, in minutes (30 to 1380). |
 | `title` | `title` | Optional. The stream's title, up to 140 characters. |
 | `category` | `category` | Optional. A category name or id. Leave empty for none. |
-| `recurring` | `recurring` | Optional. Tick to repeat it every week. |
+| `recurring` | `recurring` | Optional. true repeats it every week. Twitch lets only affiliates and partners add a stream that does not repeat. |
 
 **Gives back:** An object with scheduleSegmentId.
 
@@ -2046,7 +2046,7 @@ Approves or denies an unban request. Approving lets the person chat again. Fails
 | `decision` | `decision` | Optional. Approve lets them back in; deny keeps the ban. |
 | `message` | `message` | Optional. An optional note the person sees, up to 500 characters. |
 
-**Gives back:** An object with unbanRequestStatus.
+**Gives back:** An object with unbanRequestStatus: approved, denied, or pending when Twitch could not unban the person.
 
 === "C#"
 
@@ -2183,8 +2183,9 @@ Sends a message in your Twitch chat. Empty text is skipped. Fails when Twitch is
 | --- | --- | --- |
 | `message` | `message` | What to say, like "Thanks for the follow!" |
 | `sendAs` | `send_as` | Optional. Who sends it: "Default" (your bot account when it is signed in, otherwise you), "Bot" or "Broadcaster". |
+| `messageIdVariable` | `message_id_variable` | Optional. A variable name, without percent signs. The id of the sent message is saved in it. |
 
-**Gives back:** Nothing.
+**Gives back:** An object with the variable and its new value if it changed. Otherwise nothing.
 
 === "C#"
 
@@ -2196,6 +2197,28 @@ Sends a message in your Twitch chat. Empty text is skipped. Fails when Twitch is
 
     ```python
     answer = cb.twitch_send_message(message="Thanks for the follow!")
+    ```
+
+## twitch.sendPinnedMessage
+
+Sends a message as the broadcaster and pins it for 20 minutes. If Twitch cannot pin it, nothing is sent. In Shared Chat, all channels see the message.
+
+| Value | In Python | What to put in |
+| --- | --- | --- |
+| `message` | `message` | What to write in chat, up to 500 characters. Empty text is skipped. |
+
+**Gives back:** Nothing.
+
+=== "C#"
+
+    ```csharp
+    var answer = await Cb.Call("twitch.sendPinnedMessage", new { message = "Please read the chat rules." });
+    ```
+
+=== "Python"
+
+    ```python
+    answer = cb.twitch_send_pinned_message(message="Please read the chat rules.")
     ```
 
 ## twitch.sendShoutout
@@ -2227,7 +2250,7 @@ Sends a private whisper to a Twitch viewer. The sending account needs a verified
 | Value | In Python | What to put in |
 | --- | --- | --- |
 | `user` | `user` | Optional. A Twitch login name (a leading @ is fine) or "id:12345". Leave it out for the user who triggered the action. |
-| `message` | `message` | What to whisper, like "Your code is 1234". |
+| `message` | `message` | What to whisper, like "Your code is 1234". Twitch cuts off everything after 500 characters, without an error, when the person never whispered you. |
 | `sendAs` | `send_as` | Optional. Who sends it: "Default" (your bot account when it is signed in, otherwise you), "Bot" or "Broadcaster". |
 
 **Gives back:** Nothing.
@@ -2550,7 +2573,7 @@ Changes the text viewers see under a channel point reward. Twitch only lets Cueb
 | Value | In Python | What to put in |
 | --- | --- | --- |
 | `reward` | `reward` | Optional. The reward's title or id, like "Hydrate". Leave it out for the reward that was just redeemed. |
-| `prompt` | `prompt` | The new text, like "Make me drink some water". |
+| `prompt` | `prompt` | The new text, like "Make me drink some water". An empty text changes nothing: Twitch keeps the old one. |
 
 **Gives back:** Nothing.
 
@@ -2729,7 +2752,7 @@ Turns slow mode on or off: viewers must wait between messages. Fails when Twitch
 
 Pushes your next scheduled Twitch ad back, if you have snoozes left. Fails when Twitch is not connected.
 
-**Gives back:** An object with snooze.success, nextAdAt, lastAdAt, adDuration, prerollFreeTime, snoozeCount, snoozeRefreshAt, prerollFree and prerollFreeSeconds.
+**Gives back:** An object with snooze.success, nextAdAt, snoozeCount and snoozeRefreshAt.
 
 === "C#"
 
@@ -2930,7 +2953,7 @@ Changes your Twitch Guest Star settings. Anything left at its default stays as i
 | Value | In Python | What to put in |
 | --- | --- | --- |
 | `slotCount` | `slot_count` | Optional. How many guest slots, 1 to 6. Leave it out (or 0) to keep it. |
-| `layout` | `layout` | Optional. "TILED_LAYOUT", "SCREENSHARE_LAYOUT", "HORIZONTAL_LAYOUT", "VERTICAL_LAYOUT" or "Keep" (the default). |
+| `layout` | `layout` | Optional. "TILED_LAYOUT", "SCREENSHARE_LAYOUT" or "Keep" (the default). |
 | `moderatorSendLive` | `moderator_send_live` | Optional. Whether moderators can send guests live: "On", "Off" or "Keep" (the default). |
 | `browserSourceAudio` | `browser_source_audio` | Optional. Whether the browser sources play audio: "On", "Off" or "Keep" (the default). |
 | `regenerateBrowserSources` | `regenerate_browser_sources` | Optional. true makes new browser source links; the old ones stop working. Leave it out for false. |
@@ -2975,7 +2998,7 @@ Moves a Twitch Guest Star guest from one slot to another. Fails when Twitch is n
 
 ## twitch.updateGuestStarSlotSettings
 
-Changes audio, video, live state or volume of one Twitch Guest Star slot. Fails when Twitch is not connected.
+Changes audio, video or live state of one Twitch Guest Star slot. Set at least one of them. Fails when Twitch is not connected.
 
 | Value | In Python | What to put in |
 | --- | --- | --- |
@@ -2983,7 +3006,7 @@ Changes audio, video, live state or volume of one Twitch Guest Star slot. Fails 
 | `audio` | `audio` | Optional. The guest's audio: "On", "Off" or "Keep" (the default, leaves it as it is). |
 | `video` | `video` | Optional. The guest's video: "On", "Off" or "Keep" (the default, leaves it as it is). |
 | `live` | `live` | Optional. Whether the guest is live on stream: "On", "Off" or "Keep" (the default, leaves it as it is). |
-| `volume` | `volume` | Optional. Volume from 0 to 100. Leave it out (or -1) to keep it. |
+| `volume` | `volume` | Optional. No longer works: Twitch does not let apps change a guest's volume. Leave it out. |
 | `sessionId` | `session_id` | Optional. The Guest Star session id. Leave it out for the session running now. |
 
 **Gives back:** Nothing.

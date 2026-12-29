@@ -83,7 +83,7 @@ Not every dollar is the same to you:
 - A **Ko-fi** or **Streamlabs** donation is money in your pocket.
 
 So under **Money by service** every service has its own box: YouTube, Rumble, Twitch, Ko-fi, Patreon, Fourthwall,
-Shopify, Throne, Streamlabs, StreamElements, TipeeeStream, TreatStream, Pally.gg, DonorDrive and Manual.
+Shopify, Throne, Buy Me a Coffee, Streamlabs, StreamElements, TipeeeStream, TreatStream, Pally.gg, DonorDrive and Manual.
 
 - **Empty box:** money from that service uses **Each 1 of money**.
 - **A number:** money from that service uses that number instead.

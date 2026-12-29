@@ -1,4 +1,3 @@
-using System.Net.WebSockets;
 using System.Text.Json;
 using Cuebot.Core.Logging;
 using Cuebot.Donations.Transport;
@@ -44,7 +43,7 @@ internal sealed class PallyClient(Func<IWebSocketTransport> transports, Donation
             {
                 return;
             }
-            catch (WebSocketException ex) when (IsRefusal(ex.Message))
+            catch (WebSocketUpgradeException ex) when (ex.Status is 400 or 401 or 403)
             {
                 // Pally answers the upgrade with 400/401/403 when the key (or channel) is wrong.
                 end = new PallySessionEnd("Pally.gg rejected the API key", Fatal: true);
@@ -70,10 +69,6 @@ internal sealed class PallyClient(Func<IWebSocketTransport> transports, Donation
             if (!end.Fatal) delay = TimeSpan.FromTicks(Math.Min(timings.MaxReconnectDelay.Ticks, delay.Ticks * 2));
         }
     }
-
-    internal static bool IsRefusal(string message) =>
-        message.Contains("'400'", StringComparison.Ordinal) || message.Contains("'401'", StringComparison.Ordinal)
-        || message.Contains("'403'", StringComparison.Ordinal);
 
     private async Task<PallySessionEnd> RunSessionAsync(Uri url, Action onHealthy, CancellationToken ct)
     {

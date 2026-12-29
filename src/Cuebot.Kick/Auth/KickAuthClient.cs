@@ -1,4 +1,6 @@
 using System.Net;
+using System.Net.Http.Headers;
+using System.Text;
 using System.Text.Json;
 
 namespace Cuebot.Kick.Auth;
@@ -48,21 +50,31 @@ internal sealed class KickAuthClient(HttpClient http, KickEndpoints endpoints, T
             ("client_id", clientId),
             ("client_secret", clientSecret));
 
-    /// <summary>Revokes a token. Best effort: failures are reported as false, never thrown.</summary>
-    public async Task<bool> RevokeAsync(string token, string hint, CancellationToken ct)
+    /// <summary>
+    /// Revokes a token; Kick then ends both the access and the refresh token it belongs to. Best effort: returns null
+    /// when it worked, else why not (never the token), and does not throw for a failed request.
+    /// </summary>
+    public async Task<string?> RevokeAsync(string clientId, string clientSecret, string token, string hint, CancellationToken ct)
     {
         try
         {
-            // Kick's OpenAPI spec (and RFC 7009) name the hint token_type_hint; its prose docs say token_hint_type. The hint
-            // is optional, so both spellings are sent.
-            var url = new Uri(endpoints.Id, "oauth/revoke?" + Form(("token", token), ("token_type_hint", hint), ("token_hint_type", hint)));
-            using var request = new HttpRequestMessage(HttpMethod.Post, url) { Content = new FormUrlEncodedContent([]) };
+            // Since 2026-12-17 Kick takes the token only in the form body, with the app's credentials as Basic auth.
+            using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(endpoints.Id, "oauth/revoke"))
+            {
+                Content = new FormUrlEncodedContent([new("token", token), new("token_type_hint", hint)]),
+            };
+            request.Headers.Authorization = new AuthenticationHeaderValue("Basic",
+                Convert.ToBase64String(Encoding.UTF8.GetBytes(clientId + ":" + clientSecret)));
             using var response = await http.SendAsync(request, ct).ConfigureAwait(false);
-            return response.IsSuccessStatusCode;
+            return response.IsSuccessStatusCode ? null : $"Kick answered {(int)response.StatusCode}";
         }
-        catch (HttpRequestException)
+        catch (HttpRequestException ex)
         {
-            return false;
+            return ex.Message;
+        }
+        catch (TaskCanceledException) when (!ct.IsCancellationRequested)
+        {
+            return "Kick did not answer in time";
         }
     }
 
@@ -83,7 +95,7 @@ internal sealed class KickAuthClient(HttpClient http, KickEndpoints endpoints, T
     public async Task<KickTokenInfo> IntrospectAsync(string accessToken, CancellationToken ct)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(endpoints.Id, "oauth/token/introspect"));
-        request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", accessToken);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
         using var response = await http.SendAsync(request, ct).ConfigureAwait(false);
         var body = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
         if (response.StatusCode == HttpStatusCode.Unauthorized) return KickTokenInfo.Inactive;

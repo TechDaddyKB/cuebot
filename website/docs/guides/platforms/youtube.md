@@ -33,6 +33,17 @@ and alerts. If YouTube briefly stops the chat during a stream, Cuebot starts rea
 [Broadcaster account and bot account](index.md#broadcaster-account-and-bot-account)). The bot can only write in chat:
 moderation and title changes always use your own (broadcaster) account. **Sign out bot** removes it.
 
+**Signing out:** Google can only end all of Cuebot's sign-ins of one Google account together. So while Cuebot has another
+Google sign-in (YouTube, the bot, [Google Drive](../help/google-drive-backups.md) or another
+[profile](profiles.md)), **Sign out** only forgets this one on your computer. Cuebot then stays listed in your Google
+account; the page tells you, and **Open my Google connections** opens the
+[Google page](https://myaccount.google.com/connections) where you can remove it. Removing it there can also sign out the
+others. When you sign out the last one, Cuebot ends its access at Google too, also for Cuebot on your other computers.
+
+Cuebot uses YouTube's own service for apps, so the
+[YouTube Terms of Service](https://www.youtube.com/t/terms) and the
+[Google Privacy Policy](https://policies.google.com/privacy) apply. Both links are also on the **Accounts** card.
+
 **Check it:** open **Send a test message**, type a **Message to the live chat** and click **Send**. It needs a live
 stream, and real viewers see it.
 
@@ -46,7 +57,7 @@ live and while waiting. Checking less often makes the allowance last longer, but
 
 | Setting | What it does | Default |
 | --- | --- | --- |
-| **Stream live chat (messages arrive as they are posted, for about half the quota)** | Gets chat as it is posted. It uses about half the units of asking again and again. Leave it ticked unless chat stops working. | on |
+| **Stream live chat (about half the quota of asking again and again)** | Lets YouTube send new messages to Cuebot. YouTube closes the connection every few seconds, so a message can take about 8 seconds. It uses about half the units of asking again and again. Leave it ticked unless chat stops working. | on |
 | **Minimum seconds between chat polls** | The shortest wait before asking for new chat again (also the wait between two chat streams). | 8 (2–120) |
 | **Seconds between checks for a live broadcast** | How often Cuebot looks to see if you are live. | 120 (30–3600) |
 | **Seconds between viewer statistics updates** | How often viewer numbers update while live. | 60 (15–3600) |
@@ -60,6 +71,10 @@ With the defaults and streamed chat, a live hour costs about 1,100 units, so 10,
 streaming. Google's own numbers are in [YouTube: quota costs](https://developers.google.com/youtube/v3/determine_quota_cost):
 for example, sending or deleting a chat message costs 20 units, a ban or timeout 200, and changing the title or
 category 50.
+
+Cuebot also checks once a month whether [YouTube viewers who stay away](../chat/users-and-groups.md#youtube-viewers-who-stay-away)
+still exist: about 24 units a month for 1,000 viewers and 240 for 10,000. It normally uses at most 100 units a day for this,
+and up to 700 when viewers are late because Cuebot was closed. It never touches the units kept for reading chat.
 
 If you stream a lot and run out, make your own Google Cloud project (below). That gives you your own allowance.
 

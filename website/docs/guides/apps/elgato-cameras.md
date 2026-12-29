@@ -165,8 +165,8 @@ sub-action **Send chat message (any platform)** with `Oops, %deviceName% fell of
 
 !!! warning "Not tried yet"
     Webcam controls have only been checked by Cuebot's own tests, with a pretend webcam. Nobody has tried a real
-    webcam yet, or spotting the Elgato Studio and Camera Hub apps (the name Elgato Studio 2.0 runs under was not
-    checked). Please try it before you rely on it on stream. See [What's experimental](../help/experimental.md).
+    webcam yet. Spotting the Camera Hub app was tried on Windows, spotting Elgato Studio was not (the name Elgato
+    Studio 2.0 runs under was not checked). Please try it before you rely on it on stream. See [What's experimental](../help/experimental.md).
 
 ## How it works (for the curious)
 

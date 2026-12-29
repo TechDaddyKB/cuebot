@@ -216,6 +216,15 @@ public sealed partial class ChatViewModel : PageViewModel
         // published, before the emote service has indexed that event's emote arguments.
         hub.MessageReceived += m => Avalonia.Threading.Dispatcher.UIThread.Post(() => AddLine(m));
         hub.FeedItemAdded += f => OnUi(() => AddFeed(f));
+        hub.HistoryRemoved += (messages, feed) => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        {
+            _all.RemoveAll(messages.Contains);
+            if (SelectedLine is { } line && messages.Contains(line.Message)) SelectedLine = null;
+            foreach (var row in Messages.Where(r => messages.Contains(r.Message)).ToArray()) Messages.Remove(row);
+            foreach (var row in Feed.Where(r => feed.Contains(r.Item)).ToArray()) Feed.Remove(row);
+            RefreshUserLines();
+            RefilterFeed();
+        });
         hub.ModerationSeen += n => OnUi(() => ApplyNotice(n));
         if (_moderation?.Log is { } log)
         {

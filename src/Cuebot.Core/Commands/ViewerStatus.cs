@@ -56,6 +56,9 @@ public sealed class ViewerStatusCache : IDisposable
         _subscription = bus?.Subscribe(OnEvent);
     }
 
+    /// <summary>Whether the platform can be asked at all; without a source every answer is No.</summary>
+    public bool HasSource(string platform) => _sources.ContainsKey(platform);
+
     public ViewerFact Follower(string platform, string userId)
     {
         if (!_sources.ContainsKey(platform) || userId.Length == 0) return ViewerFact.No;
@@ -171,13 +174,18 @@ public static class BuiltInGroups
     public const string SubscribersT2 = "@Subscribers T2+";
     public const string SubscribersT3 = "@Subscribers T3";
     public const string Followers = "@Followers";
+    /// <summary>Viewers with the hours of a regular (watch time); no role, so it never counts as moderator, VIP or subscriber.</summary>
+    public const string Regulars = "@Regulars";
+
     public const string Banned = "@Banned";
     public const string KnownBots = "@KnownBots";
 
     public static IReadOnlyList<string> All { get; } =
-        [Moderators, Vips, Subscribers, SubscribersT2, SubscribersT3, Followers, Banned, KnownBots];
+        [Moderators, Vips, Subscribers, SubscribersT2, SubscribersT3, Followers, Regulars, Banned, KnownBots];
 
     public static bool IsBuiltIn(string name) => All.Contains(name.Trim(), StringComparer.OrdinalIgnoreCase);
+
+    public static bool IsRegulars(string name) => string.Equals(name.Trim(), Regulars, StringComparison.OrdinalIgnoreCase);
 
     public static bool NeedsFollower(string name) => string.Equals(name.Trim(), Followers, StringComparison.OrdinalIgnoreCase);
 

@@ -47,8 +47,8 @@ internal static partial class VTubeStudioSubActions
 
     private static IReadOnlyList<ISubActionHandler> Core(VTubeStudioService vts)
     {
-        ParameterDescriptor Hotkey() => new("hotkey", "Hotkey (name or id)") { Suggestions = () => vts.Hotkeys.Select(h => h.Name) };
-        ParameterDescriptor Model() => new("model", "Model (name or id)") { Suggestions = () => vts.Models.Select(m => m.Name) };
+        ParameterDescriptor Hotkey() => new("hotkey", "Hotkey (name or id)") { Suggestions = () => vts.Hotkeys.Select(h => h.Name), NameOf = id => vts.Hotkeys.FirstOrDefault(h => h.Id == id)?.Name };
+        ParameterDescriptor Model() => new("model", "Model (name or id)") { Suggestions = () => vts.Models.Select(m => m.Name), NameOf = id => vts.Models.FirstOrDefault(m => m.Id == id)?.Name };
         ParameterDescriptor Expression() => new("expression", "Expression (name or file)") { Suggestions = () => vts.Expressions.Select(e => e.DisplayName) };
         ParameterDescriptor ItemFile() => new("fileName", "Item file") { Suggestions = () => vts.ItemFiles.Select(f => f.FileName) };
         ParameterDescriptor ItemInstance() => new("item", "Item (instance id or file name)")

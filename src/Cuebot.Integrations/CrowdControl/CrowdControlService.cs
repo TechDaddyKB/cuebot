@@ -18,7 +18,7 @@ public sealed record CrowdControlTimedEffect(string RequestId, string EffectName
 /// <summary>
 /// Crowd Control over its PubSub websocket (wss://pubsub.crowdcontrol.live), authenticated with the overlay key from the
 /// user's Overlay URL, exactly as Crowd Control's own overlay does: subscribes to the public, private and overlay topics of
-/// the key's owner, pings every 8 minutes and reconnects whenever the socket closes (the service ends sockets after 2 h).
+/// the key's owner, pings every 8 minutes and reconnects whenever the socket closes, and shortly before the service would end it (after 2 h).
 /// </summary>
 public sealed class CrowdControlService : IntegrationConnection
 {
@@ -107,7 +107,10 @@ public sealed class CrowdControlService : IntegrationConnection
         var keepAlive = KeepAliveAsync();
         try
         {
-            var ended = await Task.WhenAny(reader, keepAlive).ConfigureAwait(false);
+            var lifetime = Task.Delay(Timings.PubSubLifetime, session.Token);
+            var ended = await Task.WhenAny(reader, keepAlive, lifetime).ConfigureAwait(false);
+            if (ended == lifetime && !ct.IsCancellationRequested)
+                throw new TimeoutException("Crowd Control ends every connection after 2 hours, so Cuebot starts a new one");
             await session.CancelAsync().ConfigureAwait(false);
             await ended.ConfigureAwait(false);
         }
@@ -155,11 +158,21 @@ public sealed class CrowdControlService : IntegrationConnection
         if (CrowdControlProtocol.Map(message, isTest) is not { } e) return false;
         // A message delivered twice (the same request, transaction or session event) is published once.
         if (!isTest && DedupeKey(e) is { } key && !_seen.Add(key)) return false;
+        FillSessionNames(e);
         Track(e);
         Publish(e.Name, e.Args);
         LastEvent = CrowdControlFeedAdapter.Describe(new BotEvent($"{EventPrefix}.{e.Name}", e.Args))?.Title ?? Describe(e);
         DataChanged?.Invoke();
         return true;
+    }
+
+    /// <summary>The stop and pause messages carry only the session id: adds the names of the session seen at its start.</summary>
+    private void FillSessionNames(CrowdControlEvent e)
+    {
+        if (e.Name is not ("gameSessionEnd" or "gameSessionPaused") || Session is not { } s
+            || !Equals(e.Args["gameSessionId"], s.GameSessionId)) return;
+        foreach (var (key, name) in new[] { ("gameName", s.GameName), ("game.name", s.GameName), ("gamePackName", s.GamePackName), ("gamePack.name", s.GamePackName) })
+            if (e.Args.GetValueOrDefault(key) is null or "") e.Args[key] = name;
     }
 
     private static string? DedupeKey(CrowdControlEvent e)

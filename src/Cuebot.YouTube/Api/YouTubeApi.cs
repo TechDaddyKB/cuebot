@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Cuebot.Core.Actions;
 using Cuebot.YouTube.Auth;
 
 namespace Cuebot.YouTube.Api;
@@ -30,6 +31,29 @@ internal sealed class YouTubeApi(YouTubeApiClient client)
         var body = await Get(account, "channels", [Q("part", "snippet,statistics"), Q("id", channelId)], QuotaCosts.ChannelsList, ct)
             .ConfigureAwait(false);
         return body.Items().Select(YouTubeChannel.Parse).FirstOrDefault();
+    }
+
+    /// <summary>Current names of up to 50 channels. Only ids returned with a name count as checked.</summary>
+    public async Task<Cuebot.Core.Users.YouTube.YouTubeChannelAnswer> GetChannelNamesAsync(AccountTokens account,
+        IReadOnlyCollection<string> ids, int viewerLimit, CancellationToken ct)
+    {
+        var body = await client.SendAsync(account, HttpMethod.Get, "channels",
+            [Q("part", "snippet"), Q("id", string.Join(',', ids)), Q("maxResults", "50")], null, QuotaCosts.ChannelsList, ct, viewerLimit)
+            .ConfigureAwait(false);
+        if (body.Str("kind") != "youtube#channelListResponse" || body.TryGetProperty("error", out _)
+            || body.Prop("items").ValueKind != JsonValueKind.Array)
+            return Cuebot.Core.Users.YouTube.YouTubeChannelAnswer.Failed("YouTube sent an empty or unreadable answer.");
+        var found = new Dictionary<string, Cuebot.Core.Users.ViewerName>(StringComparer.Ordinal);
+        foreach (var item in body.Items())
+        {
+            var id = item.Str("id");
+            var snippet = item.Prop("snippet");
+            var title = snippet.Str("title");
+            if (id.Length == 0 || string.IsNullOrWhiteSpace(title)
+                || !found.TryAdd(id, new(title, snippet.Str("customUrl") is ['@', ..] handle ? handle : "")))
+                return Cuebot.Core.Users.YouTube.YouTubeChannelAnswer.Failed("YouTube sent incomplete or repeated channel details.");
+        }
+        return new Cuebot.Core.Users.YouTube.YouTubeChannelAnswer(found, ids.All(found.ContainsKey));
     }
 
     /// <summary>Looks a channel up by its @handle.</summary>
@@ -167,7 +191,7 @@ internal sealed class YouTubeApi(YouTubeApiClient client)
         var current = await Get(account, "videos", [Q("part", "snippet,status"), Q("id", videoId)], QuotaCosts.VideosList, ct)
             .ConfigureAwait(false);
         var item = current.Items().FirstOrDefault();
-        if (!item.Exists()) throw new YouTubeApiException($"YouTube video {videoId} was not found.", 404, "videoNotFound");
+        if (!item.Exists()) throw new YouTubeApiException($"YouTube video {videoId} was not found.", 404, "videoNotFound").AsMiss(StepMiss.TargetNotFound);
 
         var parts = new List<string> { "snippet" };
         var body = new Dictionary<string, object?> { ["id"] = videoId, ["snippet"] = BuildSnippet(item.Prop("snippet"), change) };
@@ -198,7 +222,8 @@ internal sealed class YouTubeApi(YouTubeApiClient client)
     internal static Dictionary<string, object?> BuildStatus(JsonElement status, string privacy)
     {
         var result = new Dictionary<string, object?> { ["privacyStatus"] = privacy };
-        foreach (var key in (string[])["license", "publishAt"])
+        // YouTube takes a release time only for a private video.
+        foreach (var key in privacy == "private" ? (string[])["license", "publishAt"] : ["license"])
             if (status.Str(key) is { Length: > 0 } value) result[key] = value;
         foreach (var key in (string[])["embeddable", "publicStatsViewable", "selfDeclaredMadeForKids"])
             if (status.Prop(key).ValueKind is JsonValueKind.True or JsonValueKind.False) result[key] = status.Bool(key);

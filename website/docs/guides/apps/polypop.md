@@ -9,7 +9,7 @@ the follower's name.
     **Connect** (left rail) › **OBS & Stream Apps** › sub-page **Meld & PolyPop** › card **PolyPop**. Or press ++ctrl+k++ and
     type "polypop".
 
-![The PolyPop card: the "Cuebot listens (plugin connects)" list, Address, Port 9652, Endpoint, Start and Stop, and the Test alert boxes](../../assets/shots/apps/card-stream-apps-polypop.png)
+![The PolyPop card: the "Cuebot listens (plugin connects)" list, Address, Port 38031, Endpoint, Start and Stop, and the Test alert boxes](../../assets/shots/apps/card-stream-apps-polypop.png)
 
 ## What you need
 
@@ -23,8 +23,11 @@ the follower's name.
 There are two sides: Cuebot opens a "door" (a **port**: the door number an app listens on), and the PolyPop plugin
 comes in through it. Both sides need the same number.
 
-**The easiest number is `38031`**: that is what the plugin uses unless you change it. Cuebot starts with `9652`
-(the number Streamer.bot setups use, so an old setup keeps working). Change one side so they match.
+Both start with `38031`, so you do not have to change anything.
+
+!!! note "Did you use Streamer.bot with PolyPop?"
+    Then the plugin's **Port** is probably `9652`. Type `9652` in Cuebot's **Port** too. Did you set up PolyPop in an
+    older Cuebot? Your number stays as it was.
 
 **In Cuebot:**
 
@@ -32,17 +35,20 @@ comes in through it. Both sides need the same number.
 2. Click the **PolyPop** card to open it.
 3. Leave the list at the top on **Cuebot listens (plugin connects)**.
 4. Leave **Address** at `127.0.0.1` and **Endpoint** at `/`.
-5. Type `38031` in **Port** (or the number you set in PolyPop).
+5. Leave **Port** at `38031` (or type the number you set in PolyPop).
 6. Tick **Start automatically on startup** if you want the link to start with Cuebot.
-7. Click **Start**. The status says **Waiting for PolyPop on ws://127.0.0.1:38031/ (set the WebSocket plugin's Port to
-   38031)**.
+7. Click **Start**. The status says **Waiting for PolyPop on ws://127.0.0.1:38031/ (the WebSocket plugin's Port must
+   be 38031; restart PolyPop after you change it)**.
 
 **In PolyPop:**
 
 1. Add a **WebSocket** source (it comes with the plugin).
-2. Check its **Port** is the same number as in Cuebot.
+2. Check its **Port** is the same number as in Cuebot. If you change it, **restart PolyPop**: until then the plugin
+   disconnects and connects again every 5 seconds.
 3. For each alert you want Cuebot to play, add a **WebSocket Alert** to that source and give it a name, like `Follow`.
 4. For each value you want to send, add a **Text Variable** to the alert with the same name Cuebot sends, like `user`.
+5. Connect the alert to your scene: drag its red **on Action** ring to a socket, like the one beside **Text** of a 2D
+   Text. An alert that is connected to nothing does nothing.
 
 **How to know it worked:** Cuebot's status changes to **PolyPop connected (...)**. In the card's **Test alert** row,
 type an alert name in the first box, values like `user=CozyCass` in the second, and click **Send**. PolyPop plays the
@@ -55,7 +61,7 @@ under **Last message from PolyPop**.
 | --- | --- | --- |
 | Who opens the link (the list at the top) | **Cuebot listens (plugin connects)**: Cuebot waits for the plugin. Use this one. **Cuebot connects (custom plugin builds only)**: Cuebot reaches out to the plugin; the published plugin cannot do that. | Cuebot listens |
 | **Address** | The address Cuebot listens on. `127.0.0.1` means this computer only, which is what the plugin needs. | `127.0.0.1` |
-| **Port** | The door number. Must be the same as the **Port** of the WebSocket source in PolyPop. | `9652` |
+| **Port** | The door number. Must be the same as the **Port** of the WebSocket source in PolyPop. | `38031` |
 | **Endpoint** | The path at the end of the web address. Most setups use `/`. | `/` |
 | **Start automatically on startup** | Starts the PolyPop link as soon as Cuebot starts. | Off |
 | **Test alert** (two boxes and **Send**) | Plays an alert in PolyPop now: its name, and values as `name=value`. | |
@@ -94,17 +100,9 @@ See the [PolyPop sub-actions page](../../reference/sub-actions/polypop.md). Scri
 2. In Cuebot, make an action called `PolyPop follow` with your platform's follow trigger.
 3. Add **PolyPop › Trigger alert** with **Alert name** `Follow` and **Variables** `user=%user%`.
 
-**A PolyPop button that runs a Cuebot action.**
-
-1. In PolyPop, the WebSocket source has a **Trigger Alert** group with **AlertTitle**, **AlertValue** and a
-   **Trigger** button. Connect your button to it and give it a title, like `Scene2`.
-2. In Cuebot, make an action with the trigger **PolyPop › Message from PolyPop** and type `Scene2` in **Names**.
-3. Add any steps you like, for example an OBS scene switch.
-
-!!! warning "This direction may not work yet"
-    In the published plugin, the code that sends from PolyPop to Cuebot reads field names that do not match the
-    **Trigger Alert** group, so messages from PolyPop may never arrive. Nobody has tried it with a real PolyPop yet.
-    Alerts from Cuebot to PolyPop are not affected.
+!!! warning "PolyPop cannot start your actions with plugin 1.1"
+    The plugin's **Trigger** button is broken: PolyPop shows an error with "AlertName" and sends nothing. So the trigger
+    **Message from PolyPop** does not run with this version of the plugin. Alerts from Cuebot to PolyPop work.
 
 ## On the PolyPop side
 
@@ -119,15 +117,16 @@ See the [PolyPop sub-actions page](../../reference/sub-actions/polypop.md). Scri
 | Cuebot says | What to do |
 | --- | --- |
 | **Waiting for PolyPop on ws://...** and it stays that way | The plugin is not connecting. Check the WebSocket source's **Port** in PolyPop is the same as in Cuebot, and that PolyPop runs on this computer. |
-| **cannot listen on 127.0.0.1:9652 (...)** | Another program already uses that port. Pick another port in Cuebot and in PolyPop. |
-| **N PolyPop plugin instances connected** | More than one PolyPop plugin is connected. That is fine: an alert goes to all of them. |
+| **cannot listen on 127.0.0.1:38031 (...)** | Another program already uses that port. Pick another port in Cuebot and in PolyPop. |
+| **N PolyPop plugin instances connected** | More than one PolyPop plugin is connected, and an alert goes to all of them. Do you have only one WebSocket source? Then each alert is sent twice: restart PolyPop. |
+| PolyPop connects and disconnects every few seconds | The plugin does this after its **Port** was changed. Restart PolyPop. |
 | **PolyPop not reachable at ...; retrying in ...** or **PolyPop disconnected; reconnecting in ...** | You picked **Cuebot connects (custom plugin builds only)**. The published plugin cannot be reached that way: pick **Cuebot listens (plugin connects)**. |
 | **PolyPop is not connected.** (when a step runs) | No plugin is connected right now. Open PolyPop and check the status on the card. |
-| The alert does not play | The **Alert name** must match the WebSocket Alert in PolyPop exactly. |
+| The alert does not play | The **Alert name** must match the WebSocket Alert in PolyPop exactly (PolyPop does not say when it has no such alert), and its **on Action** ring must be connected. |
 
-!!! warning "Experimental"
-    PolyPop support is checked by Cuebot's tests only, not yet with a real PolyPop and the WebSocket plugin. See
-    [What's experimental](../help/experimental.md).
+!!! warning "Partly tested"
+    Alerts from Cuebot were tried with PolyPop 1.01 and the WebSocket plugin 1.1 on Windows. Messages from PolyPop do not
+    come with that plugin. See [What's experimental](../help/experimental.md).
 
 ## How it works (for the curious)
 

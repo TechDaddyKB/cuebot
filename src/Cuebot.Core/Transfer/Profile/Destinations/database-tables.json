@@ -1,0 +1,11 @@
+{
+  "area": "databaseTable",
+  "entries": [
+    {"key":"Commands","status":"differs","targets":[{"kind":"store","id":"CommandStore"},{"kind":"store","id":"ProfileService"}],"reason":"table_commands_imported","plan":"done","sensitive":true},
+    {"key":"ImportedUsers","status":"differs","targets":[{"kind":"store","id":"ImportedViewers"}],"reason":"table_pending_viewers","plan":"done","sensitive":true},
+    {"key":"Quotes","status":"works","targets":[{"kind":"store","id":"QuoteStore"}],"reason":"table_quotes_preserved","plan":"done","sensitive":true},
+    {"key":"SettingsBackupHistory","status":"secret","reason":"secret_backup_history","plan":"notPlanned","sensitive":true},
+    {"key":"Statistics","status":"leftOut","reason":"table_statistics_kept","plan":"notPlanned","sensitive":true},
+    {"key":"Users","status":"differs","targets":[{"kind":"store","id":"ImportedViewers"}],"reason":"table_users_bulk_import","plan":"done","sensitive":true}
+  ]
+}

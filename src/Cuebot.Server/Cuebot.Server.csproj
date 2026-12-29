@@ -16,5 +16,7 @@
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Cuebot.Server.Tests" />
+    <InternalsVisibleTo Include="Cuebot.StreamDeck.Tests" />
+    <InternalsVisibleTo Include="Cuebot.UiTests" />
   </ItemGroup>
 </Project>

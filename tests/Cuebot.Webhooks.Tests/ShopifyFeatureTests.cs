@@ -161,6 +161,13 @@ public sealed class ShopifyFeatureTests : IDisposable
         Assert.Contains("choose 2026-10", ShopifyApiVersions.Check("2025-07", now).Advice, StringComparison.Ordinal);
         Assert.Equal("", ShopifyApiVersions.Check("2026-07", now).Advice);
         Assert.Equal("2027-01", ShopifyApiVersions.LatestStable(new DateTimeOffset(2027, 1, 1, 0, 0, 0, TimeSpan.Zero)));
+
+        // A version works until the 16th of the month, 15:00 UTC.
+        var last = new DateTimeOffset(2027, 1, 16, 14, 59, 0, TimeSpan.Zero);
+        Assert.Equal((ShopifyVersionState.RetiringSoon, "2026-01"), (ShopifyApiVersions.Check("2026-01", last).State, ShopifyApiVersions.OldestSupported(last)));
+        Assert.Contains("retired on 16 January 2027", ShopifyApiVersions.Check("2026-01", last).Advice, StringComparison.Ordinal);
+        var after = last.AddMinutes(1);
+        Assert.Equal((ShopifyVersionState.Retired, "2026-04"), (ShopifyApiVersions.Check("2026-01", after).State, ShopifyApiVersions.OldestSupported(after)));
     }
 
     [Fact]
@@ -373,11 +380,53 @@ public sealed class ShopifyFeatureTests : IDisposable
         Assert.Equal(("Cuebot hoodie", "M / Black", "HOODIE-M-BLK", "Cuebot hoodie (M / Black)"),
             (low.Args["productName"], low.Args["variantName"], low.Args["sku"], low.Args["item"]));
         Assert.True(Matches(ShopifyEventTypes.LowStock, low, new() { ["product"] = "hoodie" }));
-        var query = _api.Requests.Single(r => r.Body.Contains("inventoryItem(", StringComparison.Ordinal));
+        var query = _api.Requests.Single(r => IsNameQuery(r.Body));
         Assert.Contains("gid://shopify/InventoryItem/271878346596884015", query.Body, StringComparison.Ordinal);
         // Cached: the next alert for the item asks nothing.
         Send("inventory_levels/update", Level(0));
-        Assert.Single(_api.Requests, r => r.Body.Contains("inventoryItem(", StringComparison.Ordinal));
+        Assert.Single(_api.Requests, r => IsNameQuery(r.Body));
+        Assert.Single(_api.Requests, r => r.Body.Contains("inventoryLevels(", StringComparison.Ordinal));   // the stock is read once per item too
+    }
+
+    private static bool IsNameQuery(string body) =>
+        body.Contains("inventoryItem(", StringComparison.Ordinal) && !body.Contains("inventoryLevels(", StringComparison.Ordinal);
+
+    private static string Level(int available, string location = "24826418", string item = "271878346596884015") => Harness.Data("shopify-inventory-level.json")
+        .Replace("\"available\": 3", $"\"available\": {available}", StringComparison.Ordinal)
+        .Replace("271878346596884015", item, StringComparison.Ordinal)
+        .Replace("\"location_id\": 24826418", $"\"location_id\": {location}", StringComparison.Ordinal);
+
+    [Fact]
+    public void Sold_out_is_not_claimed_while_the_stock_elsewhere_is_unknown()
+    {
+        // Without the API the first message only tells about one location.
+        Assert.Equal(WebhookOutcome.Ignored, Send("inventory_levels/update", Level(0)));
+        Assert.Empty(_h.Events(ShopifyEventTypes.SoldOut));
+
+        // The store has a second location (seen with another item), and this item's stock there is not known.
+        Send("inventory_levels/update", Level(7, "99", "500"));
+        Send("inventory_levels/update", Level(4));
+        Assert.Equal(WebhookOutcome.Ignored, Send("inventory_levels/update", Level(0)));
+        Assert.Empty(_h.Events(ShopifyEventTypes.SoldOut));
+
+        // Once both locations are known, the total is.
+        Send("inventory_levels/update", Level(1, "99"));
+        Assert.Equal(ShopifyEventTypes.SoldOut, Deliver("inventory_levels/update", Level(0, "99")).Type);
+    }
+
+    [Fact]
+    public void The_api_gives_the_stock_at_every_location()
+    {
+        UseApi();
+        _api.Stock = new() { ["24826418"] = 0, ["99"] = 12 };
+        Assert.Equal(WebhookOutcome.Ignored, Send("inventory_levels/update", Level(0)));   // 12 left at the other location
+        Assert.Empty(_h.Events(ShopifyEventTypes.SoldOut));
+        var out1 = Deliver("inventory_levels/update", Level(0, "99"));
+        Assert.Equal((ShopifyEventTypes.SoldOut, 0, 12), (out1.Type, out1.Args["available"], out1.Args["previousAvailable"]));
+
+        // The very first message can be the last one sold.
+        _api.Stock = new() { ["24826418"] = 0, ["99"] = 0 };
+        Assert.Equal(ShopifyEventTypes.SoldOut, Deliver("inventory_levels/update", Level(0, item: "600")).Type);
     }
 
     // ---- triggers ----
@@ -513,6 +562,41 @@ public sealed class ShopifyFeatureTests : IDisposable
     }
 
     [Fact]
+    public async Task Catch_up_finds_an_older_order_that_was_paid_late_but_not_one_that_only_changed()
+    {
+        UseApi();
+        await _shop.Tracker.ConnectAsync();
+        _clock.Advance(TimeSpan.FromMinutes(30));
+        _api.OrdersCreatedAt = _clock.GetUtcNow() - TimeSpan.FromDays(3);
+        // Both changed just now: 1001 was paid, 1002 was paid three days ago and shipped now.
+        _api.PaidAt = new() { ["1001"] = _clock.GetUtcNow() - TimeSpan.FromMinutes(5), ["1002"] = _api.OrdersCreatedAt };
+        Assert.Equal("Ran Order Paid for 1 order(s) that never arrived.", await _shop.Tracker.CatchUpAsync());
+        var e = _h.Events(ShopifyEventTypes.OrderPaid).Single();
+        Assert.Equal(("1001", 300L), (e.Args["orderId"], e.Args["delaySeconds"]));
+        Assert.Contains("updated_at:", _api.Requests.Last().Body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Orders_without_protected_customer_data_access_still_count_and_the_status_says_what_to_do()
+    {
+        UseApi();
+        await _shop.Tracker.ConnectAsync();
+        Assert.Equal("", _shop.Tracker.NamesNote);
+        _clock.Advance(TimeSpan.FromMinutes(30));
+        _api.OrdersCreatedAt = _clock.GetUtcNow() - TimeSpan.FromMinutes(10);
+        _api.HideCustomers = true;
+        Assert.Equal("Ran Order Paid for 2 order(s) that never arrived.", await _shop.Tracker.CatchUpAsync());
+        Assert.All(_h.Events(ShopifyEventTypes.OrderPaid), e => Assert.Equal("Someone", e.Args["user"]));
+        Assert.Contains("Protected customer data access", _shop.Tracker.NamesNote, StringComparison.Ordinal);
+
+        // No access to orders at all: a clear reason, and the rest of the connection keeps working.
+        _api.RefuseOrders = true;
+        var ex = await Assert.ThrowsAsync<HttpRequestException>(() => _shop.Tracker.CatchUpAsync());
+        Assert.Contains("Protected customer data access", ex.Message, StringComparison.Ordinal);
+        Assert.False(_shop.Tracker.NeedsReconnect);
+    }
+
+    [Fact]
     public async Task Sub_actions_read_the_counter_set_the_goal_and_total_sales()
     {
         var dir = Directory.CreateTempSubdirectory("cuebot-shopify-").FullName;
@@ -620,6 +704,29 @@ public sealed class ShopifyFeatureTests : IDisposable
 
         public DateTimeOffset OrdersCreatedAt { get; set; } = DateTimeOffset.UtcNow;
 
+        /// <summary>When an order's payment went through, per order id (none: the order has no transactions).</summary>
+        public Dictionary<string, DateTimeOffset> PaidAt { get; set; } = [];
+
+        private string Listed(string id, string firstName)
+        {
+            var order = JsonNode.Parse(Order(id, firstName, "LISTED", OrdersCreatedAt))!;
+            order["transactions"] = PaidAt.TryGetValue(id, out var at)
+                ? new JsonArray(
+                    new JsonObject { ["kind"] = "SALE", ["status"] = "FAILURE", ["processedAt"] = OrdersCreatedAt.ToString("O") },
+                    new JsonObject { ["kind"] = "SALE", ["status"] = "SUCCESS", ["processedAt"] = at.ToString("O") })
+                : new JsonArray();
+            return order.ToJsonString();
+        }
+
+        /// <summary>Available stock per location id, for every item.</summary>
+        public Dictionary<string, int> Stock { get; set; } = new() { ["24826418"] = 20 };
+
+        /// <summary>No protected customer data access to names: orders come with a null customer and an error for each.</summary>
+        public bool HideCustomers { get; set; }
+
+        /// <summary>No protected customer data access at all.</summary>
+        public bool RefuseOrders { get; set; }
+
         public void RevokeTokens()
         {
             lock (_valid) _valid.RemoveWhere(t => t.StartsWith("token-", StringComparison.Ordinal));
@@ -671,14 +778,39 @@ public sealed class ShopifyFeatureTests : IDisposable
                        "featuredMedia":null,"priceRangeV2":{"minVariantPrice":{"amount":"25.0","currencyCode":"USD"}}}]}},
                      "extensions":{"cost":{"requestedQueryCost":5,"actualQueryCost":4,"throttleStatus":{"maximumAvailable":2000,"currentlyAvailable":1996,"restoreRate":100}}}}
                     """);
+            if (body.Contains("inventoryLevels(", StringComparison.Ordinal))
+                return Json(HttpStatusCode.OK, new JsonObject
+                {
+                    ["data"] = new JsonObject { ["inventoryItem"] = new JsonObject { ["inventoryLevels"] = new JsonObject
+                    {
+                        ["pageInfo"] = new JsonObject { ["hasNextPage"] = false },
+                        ["nodes"] = new JsonArray([.. Stock.Select(s => (JsonNode)new JsonObject
+                        {
+                            ["location"] = new JsonObject { ["legacyResourceId"] = s.Key },
+                            ["quantities"] = new JsonArray(new JsonObject { ["quantity"] = s.Value }),
+                        })]),
+                    } } },
+                }.ToJsonString());
             if (body.Contains("inventoryItem(", StringComparison.Ordinal))
                 return Json(HttpStatusCode.OK, """
                     {"data":{"inventoryItem":{"id":"gid://shopify/InventoryItem/271878346596884015","sku":"HOODIE-M-BLK",
                       "variant":{"title":"M / Black","displayName":"Cuebot hoodie - M / Black","product":{"title":"Cuebot hoodie"}}}}}
                     """);
+            if (RefuseOrders && body.Contains("orders(", StringComparison.Ordinal))
+                return Json(HttpStatusCode.OK, """
+                    {"data":null,"errors":[{"message":"This app is not approved to access the Order object.","path":["orders"],"extensions":{"code":"ACCESS_DENIED"}}]}
+                    """);
+            if (HideCustomers && body.Contains("orders(", StringComparison.Ordinal))
+                return Json(HttpStatusCode.OK, """{"data":{"orders":{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":["""
+                    + (Order("1002", "Ada", "LISTED", OrdersCreatedAt) + "," + Order("1001", "Grace", "LISTED", OrdersCreatedAt))
+                        .Replace("{\"firstName\":\"Ada\",\"lastName\":\"Smith\"}", "null", StringComparison.Ordinal)
+                        .Replace("{\"firstName\":\"Grace\",\"lastName\":\"Smith\"}", "null", StringComparison.Ordinal)
+                    + """]}},"errors":["""
+                    + """{"message":"This app is not approved to access the Customer object.","path":["orders","nodes",0,"customer"],"extensions":{"code":"ACCESS_DENIED"}},"""
+                    + """{"message":"This app is not approved to access the Customer object.","path":["orders","nodes",1,"customer"],"extensions":{"code":"ACCESS_DENIED"}}]}""");
             if (body.Contains("orders(", StringComparison.Ordinal))
                 return Json(HttpStatusCode.OK, """{"data":{"orders":{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":["""
-                    + Order("1002", "Ada", "LISTED", OrdersCreatedAt) + "," + Order("1001", "Grace", "LISTED", OrdersCreatedAt) + "]}}}");
+                    + Listed("1002", "Ada") + "," + Listed("1001", "Grace") + "]}}}");
             return Json(HttpStatusCode.OK, """{"errors":[{"message":"Unknown query"}]}""");
         }
 

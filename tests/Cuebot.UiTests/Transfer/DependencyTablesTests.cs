@@ -37,7 +37,7 @@ public sealed class DependencyTablesTests : IDisposable
         // A new step with a file, or a voice, belongs in the tables (or here, with why not).
         string[] notNeeded =
         [
-            "core.deleteFile", "core.fileExists", "core.writeFile",   // fine when it is not there
+            "core.deleteFile", "core.fileExists", "core.writeFile", "core.editFileLines",   // fine when it is not there
             "obs.screenshot",   // where it saves to
         ];
         var files = registry.SubActions.Where(s => !s.TypeId.StartsWith("core.json", StringComparison.Ordinal) && s.Parameters.Any(p =>
@@ -48,7 +48,11 @@ public sealed class DependencyTablesTests : IDisposable
 
         var kinds = host.GetAll<IImportDependencySource>().SelectMany(s => s.Kinds).ToList();
         Assert.Equal(kinds.Count, kinds.Distinct().Count());
-        DependencyKind[] own = [DependencyKind.Queue, DependencyKind.Global, DependencyKind.Action, DependencyKind.Command, DependencyKind.Timer, DependencyKind.Step, DependencyKind.Script];
+        DependencyKind[] own =
+        [
+            DependencyKind.Queue, DependencyKind.Global, DependencyKind.Action, DependencyKind.Command,
+            DependencyKind.Timer, DependencyKind.TimerGroup, DependencyKind.ChatGame, DependencyKind.Step, DependencyKind.Script,
+        ];
         Assert.Equal(Enum.GetValues<DependencyKind>().Order(), kinds.Concat(own).Order());
     }
 

@@ -6,6 +6,7 @@ import type { ActionSummary } from "../src/protocol.js";
 function deps(request: (method: string) => Promise<unknown>, cached: ActionSummary[] | null = null) {
 	let cache = cached;
 	let reconnects = 0;
+	let pairs = 0;
 	const status: Status = { state: "connected", message: "Connected to Cuebot 0.1.0" };
 	return {
 		deps: {
@@ -22,13 +23,25 @@ function deps(request: (method: string) => Promise<unknown>, cached: ActionSumma
 				cache = a;
 			},
 			buttonId: "key-1",
+			pair: () => {
+				pairs++;
+			},
 		},
+		pairs: () => pairs,
 		cache: () => cache,
 		reconnects: () => reconnects,
 	};
 }
 
 describe("handlePiMessage", () => {
+	it("starts connecting with a click only when asked", async () => {
+		const d = deps(async () => ({}));
+		await handlePiMessage({ event: "getStatus" }, d.deps);
+		expect(d.pairs()).toBe(0);
+		expect(await handlePiMessage({ event: "pair" }, d.deps)).toBeNull();
+		expect(d.pairs()).toBe(1);
+	});
+
 	it("reports status with the button id", async () => {
 		const d = deps(async () => ({}));
 		expect(await handlePiMessage({ event: "getStatus" }, d.deps)).toEqual({

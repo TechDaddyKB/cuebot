@@ -59,7 +59,15 @@ public sealed class FakeEventSubServer : IAsyncDisposable
                 context.Response.Close();
                 continue;
             }
-            var socket = await context.AcceptWebSocketAsync(null);
+            HttpListenerWebSocketContext socket;
+            try
+            {
+                socket = await context.AcceptWebSocketAsync(null);
+            }
+            catch (Exception) when (!_listener.IsListening)
+            {
+                return;   // the test ended while a client was just connecting
+            }
             var connection = new FakeEventSubConnection(context.Request.Url!.AbsolutePath, socket.WebSocket);
             lock (_all) _all.Add(connection);
             _connections.Writer.TryWrite(connection);

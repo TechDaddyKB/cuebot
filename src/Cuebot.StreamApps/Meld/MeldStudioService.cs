@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Text.Json;
+using Cuebot.Core.Actions;
 using Cuebot.Core.Events;
 using Cuebot.Core.Logging;
 using Cuebot.Core.Storage;
@@ -342,7 +343,7 @@ public sealed class MeldStudioService : StreamAppConnection
     public async Task<JsonElement> InvokeAsync(string method, IReadOnlyList<object?> args, CancellationToken ct = default)
     {
         EnsureConnected();
-        var meld = _meld ?? throw new StreamAppNotConnectedException(Name);
+        var meld = _meld ?? throw new StreamAppNotConnectedException(Name).AsMiss(StepMiss.NotConnected);
         if (!meld.HasMethod(method))
             throw new StreamAppRequestException($"This Meld Studio version does not offer '{method}' (WebChannel API v{ApiVersion}). Update Meld Studio.");
         var id = Interlocked.Increment(ref _nextId);
@@ -473,6 +474,9 @@ public sealed class MeldStudioService : StreamAppConnection
     public async Task<MeldItem> SetBrowserLayerUrlAsync(string scene, string layer, string url, CancellationToken ct = default)
     {
         var item = LiveSession().FindLayer(scene, layer);
+        // Meld gives no error for a layer of another kind: the step would say Completed and nothing would happen.
+        if (!Has(item, "url") && (Has(item, "source") || Has(item, "mediaSource")))
+            throw new StreamAppRequestException($"Layer '{item.Name}' is not a browser layer.");
         await SetPropertyAsync(item.Id, "url", Steps.Require(url, "URL"), ct).ConfigureAwait(false);
         return item;
     }
@@ -484,12 +488,18 @@ public sealed class MeldStudioService : StreamAppConnection
     public async Task<MeldItem> SetLayerSourceAsync(string scene, string layer, string source, CancellationToken ct = default)
     {
         var item = LiveSession().FindLayer(scene, layer);
-        var property = item.Json.TryGetProperty("mediaSource", out _) ? "mediaSource"
-            : item.Json.TryGetProperty("source", out _) ? "source"
+        var property = Has(item, "mediaSource") ? "mediaSource"
+            : Has(item, "source") ? "source"
             : throw new StreamAppRequestException($"Layer '{item.Name}' is not an image or media layer.");
-        await SetPropertyAsync(item.Id, property, SourceUrl(Steps.Require(source, "Source")), ct).ConfigureAwait(false);
+        var url = SourceUrl(Steps.Require(source, "Source"));
+        // Meld shows "Unable to open image" on the stream instead of an error. Its files are ours only on this computer.
+        if (Host is "127.0.0.1" or "localhost" or "::1" && Uri.TryCreate(url, UriKind.Absolute, out var file) && file.IsFile && !File.Exists(file.LocalPath))
+            throw new StreamAppRequestException($"The file '{file.LocalPath}' does not exist.");
+        await SetPropertyAsync(item.Id, property, url, ct).ConfigureAwait(false);
         return item;
     }
+
+    private static bool Has(MeldItem item, string property) => item.Json.TryGetProperty(property, out _);
 
     /// <summary>A file path as a file:// URL; anything that already has a scheme (file://, https://...) unchanged.</summary>
     internal static string SourceUrl(string source)
@@ -502,6 +512,8 @@ public sealed class MeldStudioService : StreamAppConnection
     public async Task MediaAsync(string scene, string layer, string action, double seconds, CancellationToken ct = default)
     {
         var item = LiveSession().FindLayer(scene, layer);
+        if (!Has(item, "mediaSource") && (Has(item, "source") || Has(item, "url")))
+            throw new StreamAppRequestException($"Layer '{item.Name}' is not a media layer.");
         switch (action.Trim().ToLowerInvariant())
         {
             case "play":

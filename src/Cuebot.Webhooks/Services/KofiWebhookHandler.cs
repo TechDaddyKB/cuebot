@@ -78,7 +78,7 @@ public sealed class KofiWebhookHandler(JsonFile<WebhooksSettings> settings, Even
         var kind = data.Str("type");
         var type = kind.ToLowerInvariant() switch
         {
-            "donation" => KofiEventTypes.Donation,
+            "donation" or "tip" => KofiEventTypes.Donation,
             "subscription" => data.Bool("is_first_subscription_payment") ? KofiEventTypes.Subscription : KofiEventTypes.Resubscription,
             "commission" => KofiEventTypes.Commission,
             "shop order" or "shoporder" or "shop_order" => KofiEventTypes.ShopOrder,

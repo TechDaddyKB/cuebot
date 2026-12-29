@@ -26,6 +26,8 @@ internal sealed class RumbleConnection : IChatStreamListener, IAsyncDisposable
     private readonly ActivityTracker _tracker = new();
     private readonly ChatEchoFilter _streamEchoes = new();
     private readonly ChatEchoFilter _apiEchoes = new();
+    private readonly ChatEchoFilter _streamRants = new();
+    private readonly ChatEchoFilter _apiRants = new();
     private readonly CancellationTokenSource _stop = new();
     private Task _poll = Task.CompletedTask;
     private ChatAttachment? _chat;
@@ -99,11 +101,18 @@ internal sealed class RumbleConnection : IChatStreamListener, IAsyncDisposable
 
     void IChatStreamListener.OnMessage(ChatStreamMessage message)
     {
-        if (_apiEchoes.TryConsume(message.UserName, message.Text, message.Time)) return;
-        _streamEchoes.Record(message.UserName, message.Text, message.Time);
-        _bus.Publish(RumbleEvents.ChatMessage(message, Snapshot.UserName));
-        if (message.IsRant) _bus.Publish(RumbleEvents.Rant(message.UserName, message.UserId, message.Text, message.RantCents, message.Id));
+        if (!_apiEchoes.TryConsume(message.UserName, message.Text, message.Time))
+        {
+            _streamEchoes.Record(message.UserName, message.Text, message.Time);
+            _bus.Publish(RumbleEvents.ChatMessage(message, Snapshot.UserName));
+        }
+        // Rants have their own filters: the API lists them apart from the messages, and may not list them as messages.
+        if (!message.IsRant || _apiRants.TryConsume(message.UserName, RantKey(message.Text, message.RantCents), message.Time)) return;
+        _streamRants.Record(message.UserName, RantKey(message.Text, message.RantCents), message.Time);
+        _bus.Publish(RumbleEvents.Rant(message.UserName, message.UserId, message.Text, message.RantCents, message.Id));
     }
+
+    private static string RantKey(string text, long cents) => $"{cents}|{text}";
 
     void IChatStreamListener.OnDeleted(IReadOnlyList<string> messageIds)
     {
@@ -176,12 +185,14 @@ internal sealed class RumbleConnection : IChatStreamListener, IAsyncDisposable
         foreach (var follower in changes.Followers) _bus.Publish(RumbleEvents.Follow(follower));
         foreach (var subscriber in changes.Subscribers) _bus.Publish(RumbleEvents.Subscribe(subscriber));
         foreach (var gift in changes.GiftedSubs) _bus.Publish(RumbleEvents.GiftSub(gift));
-        if (!_chatAttached) PublishApiChat(changes, snapshot.UserName);
+        // Rants the chat stream already announced; also while attached, so a record never hides a later rant like it.
+        var rants = changes.Rants.Where(r => !_streamRants.TryConsume(r.UserName, RantKey(r.Text, r.AmountCents), r.CreatedOn)).ToArray();
+        if (!_chatAttached) PublishApiChat(changes, rants, snapshot.UserName);
         ReportStatus();
     }
 
     /// <summary>Chat and rants from the Live Stream API, used while the chat stream is not attached.</summary>
-    private void PublishApiChat(PollChanges changes, string broadcaster)
+    private void PublishApiChat(PollChanges changes, IReadOnlyList<ApiRant> newRants, string broadcaster)
     {
         foreach (var message in changes.ChatMessages)
         {
@@ -190,7 +201,11 @@ internal sealed class RumbleConnection : IChatStreamListener, IAsyncDisposable
             var rant = changes.Rants.FirstOrDefault(r => r.UserName == message.UserName && r.Text == message.Text && r.CreatedOn == message.CreatedOn);
             _bus.Publish(RumbleEvents.ChatMessage(message, rant?.AmountCents ?? 0, broadcaster));
         }
-        foreach (var rant in changes.Rants) _bus.Publish(RumbleEvents.Rant(rant.UserName, "", rant.Text, rant.AmountCents));
+        foreach (var rant in newRants)
+        {
+            _apiRants.Record(rant.UserName, RantKey(rant.Text, rant.AmountCents), rant.CreatedOn);
+            _bus.Publish(RumbleEvents.Rant(rant.UserName, "", rant.Text, rant.AmountCents));
+        }
     }
 
     private void AttachChat(ApiLivestream stream, DateTimeOffset publishSince)

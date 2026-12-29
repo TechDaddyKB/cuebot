@@ -146,12 +146,25 @@ public sealed class StreamlabsApiTests
         Assert.True(await _api.GetAlertQueuePausedAsync(Access, default));
 
         On("POST /api/v2.0/alerts/send_test_alert", """{"success":true}""");
-        await _api.SendTestAlertAsync(Access, "follow", "YouTube", default);
-        Assert.Equal("youtube", Body(Last).GetProperty("platform").GetString());
+        async Task<(string?, string?)> Test(string type, string platform)
+        {
+            await _api.SendTestAlertAsync(Access, type, platform, default);
+            return (Body(Last).GetProperty("type").GetString(), Body(Last).GetProperty("platform").GetString());
+        }
+        Assert.Equal(("subscription", "youtube"), await Test("follow", "YouTube"));   // YouTube has no "follow"
+        Assert.Equal(("superchat", "youtube"), await Test("superchat", "youtube"));
+        Assert.Equal(("follow", "twitch"), await Test("follow", "twitch"));
+        var sent = _http.Requests.Count;
+        var wrong = await Assert.ThrowsAsync<StreamlabsApiException>(() => _api.SendTestAlertAsync(Access, "bits", "youtube", default));
+        Assert.Contains("superchat", wrong.Message);
+        await Assert.ThrowsAsync<StreamlabsApiException>(() => _api.SendTestAlertAsync(Access, "sponsor", "twitch", default));
+        Assert.Equal(sent, _http.Requests.Count);
 
-        On("GET /api/v2.0/alert_profiles/get", """{"data":[{"id":"p1","name":"Default","active":true},{"id":"p2","name":"Just Chatting"}]}""");
-        var profiles = await _api.GetAlertProfilesAsync(Access, default);
-        Assert.Equal([new StreamlabsAlertProfile("p1", "Default", true), new StreamlabsAlertProfile("p2", "Just Chatting", false)], profiles);
+        On("GET /api/v2.0/alert_profiles/get", """{"profiles":[{"id":1,"name":"Default","active":0},{"id":2,"name":"Just Chatting","active":0}],"active_profile":1}""");
+        StreamlabsAlertProfile[] expected = [new("1", "Default", true), new("2", "Just Chatting", false)];
+        Assert.Equal(expected, await _api.GetAlertProfilesAsync(Access, default));
+        On("GET /api/v2.0/alert_profiles/get", """{"data":[{"id":1,"name":"Default","active":1},{"id":2,"name":"Just Chatting"}]}""");   // without active_profile
+        Assert.Equal(expected, await _api.GetAlertProfilesAsync(Access, default));
     }
 
     [Fact]
@@ -172,9 +185,13 @@ public sealed class StreamlabsApiTests
         await _api.ImportPointsAsync(Access, "streamer", new Dictionary<string, long> { ["anna"] = 25 }, default);
         Assert.Equal(25, Body(Last).GetProperty("users").GetProperty("anna").GetInt64());
 
-        On("GET /api/v2.0/points/user_points?limit=2&page=1&sort=points&order=desc", """{"data":[{"username":"b","points":5},{"username":"a","points":50},{"username":"c","points":1}]}""");
-        var board = await _api.GetPointsLeaderboardAsync(Access, 2, default);
-        Assert.Equal([new StreamlabsPointsRow("a", 50), new StreamlabsPointsRow("b", 5)], board);
+        const string rows = """[{"username":"b","time_watched":10,"points":5},{"username":"a","time_watched":10,"points":50},{"username":"c","time_watched":10,"points":1}]""";
+        foreach (var body in new[] { "{\"points\":{\"total\":3,\"data\":" + rows + "}}", "{\"data\":" + rows + "}" })   // documented; older guess
+        {
+            On("GET /api/v2.0/points/user_points?limit=2&page=1&sort=points&order=desc", body);
+            var board = await _api.GetPointsLeaderboardAsync(Access, 2, default);
+            Assert.Equal([new StreamlabsPointsRow("a", 50), new StreamlabsPointsRow("b", 5)], board);
+        }
     }
 
     [Fact]
@@ -196,12 +213,13 @@ public sealed class StreamlabsApiTests
     {
         On("POST /api/v2.0/credits/roll", $$"""{"message":"not live for {{Access}}"}""", (HttpStatusCode)422);
         var ex = await Assert.ThrowsAsync<StreamlabsApiException>(() => _api.RollCreditsAsync(Access, default));
+        Assert.Null(ex.Miss());
         Assert.Equal(422, ex.Status);
         Assert.DoesNotContain(Access, ex.Message);
 
         On("POST /api/v2.0/wheel/spin", "{}", HttpStatusCode.TooManyRequests);
         Assert.Contains("5 requests a minute", (await Assert.ThrowsAsync<StreamlabsApiException>(() => _api.SpinWheelAsync(Access, default))).Message);
-        await Assert.ThrowsAsync<StreamlabsApiException>(() => _api.EmptyJarAsync("", default));
+        Assert.Equal(StepMiss.NotConnected, (await Assert.ThrowsAsync<StreamlabsApiException>(() => _api.EmptyJarAsync("", default))).Miss());
     }
 
     [Fact]
@@ -361,6 +379,7 @@ public sealed class StreamlabsFeatureTests : IAsyncLifetime
     public async Task Rest_steps_say_to_connect_the_app_first()
     {
         var ex = await Assert.ThrowsAsync<StreamlabsApiException>(() => _service.AlertCommandAsync("skip"));
+        Assert.Equal(StepMiss.NotConnected, ex.Miss());
         Assert.Contains("Connect Cuebot to your Streamlabs app", ex.Message);
         Assert.Empty(_http.Requests);
     }

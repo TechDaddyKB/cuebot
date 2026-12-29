@@ -55,6 +55,30 @@ public sealed class ChatPollsTests : IDisposable
     private static long[] Votes(PollState state) => state.Choices.Select(c => c.Votes).ToArray();
 
     [Fact]
+    public async Task An_open_prediction_holds_the_reset_until_bets_are_settled()
+    {
+        var (tracker, polls) = Create();
+        using (tracker)
+        using (polls)
+        {
+            _points.Set("Twitch", "ann-id", "Ann", 100);
+            _points.BackupBeforeReset = () => "before.zip";
+            _points.ScheduleReset(null, PointsResetEvery.Day);
+            polls.StartPrediction("Win?", ["Yes", "No"], 0);
+            Chat("Twitch", "Ann", "!bet 1 25");
+            _clock.Advance(TimeSpan.FromDays(1));
+            _points.Tick(_clock.Now);
+            await _points.ResetDone;
+            Assert.Equal(75, _points.Get("Twitch", "ann-id"));
+            polls.CancelPrediction();
+            Assert.Equal(100, _points.Get("Twitch", "ann-id"));
+            _points.Tick(_clock.Now);
+            await _points.ResetDone;
+            Assert.Equal(0, _points.Get("Twitch", "ann-id"));
+        }
+    }
+
+    [Fact]
     public void Viewers_on_every_platform_vote_once_by_number_or_title()
     {
         var (tracker, polls) = Create();
@@ -82,6 +106,21 @@ public sealed class ChatPollsTests : IDisposable
             var end = _events.Single(e => e.Type == PollEvents.PollEnded);
             Assert.Equal(("Racing", 3L, 4L), (end.Args["winningChoice"], end.Args["winningVotes"], end.Args["totalVotes"]));
             Assert.Null(polls.EndPoll());
+        }
+    }
+
+    [Fact]
+    public void The_vote_command_counts_in_a_reply_and_a_bare_number_does_not()
+    {
+        var (tracker, polls) = Create();
+        using (tracker)
+        using (polls)
+        {
+            polls.SetCommands("!vote", null, numbersVote: true);
+            polls.StartPoll("Snack?", ["Chips", "Fruit"], 30);
+            _bus.Publish(Commands.Chat.Reply("!vote 2", "Ann", "ann-id"));
+            _bus.Publish(Commands.Chat.Reply("1", "Bob", "bob-id"));   // answers the person, not the poll
+            Assert.Equal([0L, 1], Votes(tracker.Current.Single()));
         }
     }
 

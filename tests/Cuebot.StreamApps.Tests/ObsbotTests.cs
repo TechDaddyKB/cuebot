@@ -85,7 +85,8 @@ public sealed class ObsbotProtocolTests
         Assert.Equal((129, 59, 11), P.Limits(ObsbotSeries.TailAirDirect));
         Assert.Equal(P.Connected, P.Queries(ObsbotSeries.Tail2Direct).First().Address);
         Assert.DoesNotContain(P.Queries(ObsbotSeries.TailAirDirect), q => q.Address.StartsWith(P.Tiny, StringComparison.Ordinal));
-        Assert.Throws<ArgumentException>(() => ObsbotSubActions.DeviceIndex("5"));
+        Assert.Equal(4, ObsbotSubActions.DeviceIndex("5"));   // the sheet: "the number of devices is not limited"
+        Assert.Throws<ArgumentException>(() => ObsbotSubActions.DeviceIndex("0"));
     }
 
     [Fact]
@@ -239,6 +240,7 @@ public sealed class ObsbotServiceTests : IAsyncLifetime
         Assert.Equal([0, 0], (await Run("obsbot.recording", new() { ["target"] = "Camera recording (Tail)", ["state"] = "Stop", ["device"] = "1" }, P.Tail + "SetRecording")).Args);
         Assert.Equal([1], (await Run("obsbot.snapshot", [], P.General + "PCSnapshot")).Args);
         Assert.Equal([1], (await Run("obsbot.selectDevice", new() { ["device"] = "2" }, P.General + "SelectDevice")).Args);
+        Assert.Equal([4, 55], (await Run("obsbot.setZoom", new() { ["zoom"] = "55", ["device"] = "5" }, P.General + "SetZoom")).Args);
         Assert.Equal([2], (await Run("obsbot.triggerPreset", new() { ["preset"] = "3" }, P.Tiny + "TriggerPreset")).Args);
         Assert.Equal([0], (await Run("obsbot.triggerPreset", new() { ["preset"] = "1", ["series"] = "Tail" }, P.Tail + "TriggerPreset")).Args);
         Assert.Equal([1], (await Run("obsbot.aiLock", new() { ["state"] = "Toggle" }, P.Tiny + "ToggleAILock")).Args);   // was unlocked
@@ -278,6 +280,11 @@ public sealed class ObsbotServiceTests : IAsyncLifetime
         }
         await using (var fresh = new ActionRunner(ObsbotSubActions.Create(_obsbot)))
         {
+            Assert.False((await fresh.RunAsync(("obsbot.selectDevice", new() { ["device"] = "5" }))).Ok);
+            Assert.Contains("can only select camera 1 to 4", fresh.LastError);
+        }
+        await using (var fresh = new ActionRunner(ObsbotSubActions.Create(_obsbot)))
+        {
             // Only the Tail 2's own sheet has SetAiEnable; Center has none.
             Assert.False((await fresh.RunAsync(("obsbot.setAiEnable", new() { ["state"] = "Off" }))).Ok);
             Assert.Contains("Tail 2 reached directly", fresh.LastError);
@@ -287,6 +294,57 @@ public sealed class ObsbotServiceTests : IAsyncLifetime
         _center.Clear();
         Assert.True((await runner.RunAsync(("obsbot.moveGimbal", new() { ["direction"] = "Stop" }))).Ok);
         foreach (var d in new[] { "Up", "Down", "Left", "Right" }) Assert.Equal([0], (await _center.NextAsync(P.General + "SetGimbal" + d)).Args);
+    }
+
+    [Fact]
+    public async Task Toggle_never_uses_the_state_of_another_camera()
+    {
+        await StartAsync(ObsbotTransport.Udp);   // camera 1 is selected, awake and not locked
+        await _env.WaitForEventAsync(ObsbotService.ConnectedEvent);
+        await Wait.UntilAsync(() => _obsbot.Current.AiLocked == false, "state");
+        _center.AiLockedOf[1] = 1;
+        await using var runner = new ActionRunner(ObsbotSubActions.Create(_obsbot));
+        _center.Clear();
+
+        // Camera 2 is locked, so its toggle unlocks it, and the selected camera's state stays as it was.
+        var (ok, args) = await runner.RunAsync(("obsbot.aiLock", new() { ["state"] = "Toggle", ["device"] = "2" }));
+        Assert.True(ok, runner.LastError);
+        Assert.Equal([1, 0], (await _center.NextAsync(P.Tiny + "ToggleAILock")).Args);
+        Assert.Equal(false, args["obsbot.aiLocked"]);
+        Assert.False(_obsbot.Current.AiLocked);
+        Assert.Empty(_env.Events(ObsbotService.AiTrackingChangedEvent));
+
+        // Nothing tells whether camera 2 is awake: say so instead of guessing.
+        Assert.False((await runner.RunAsync(("obsbot.wakeSleep", new() { ["state"] = "Toggle", ["device"] = "2" }))).Ok);
+        Assert.Contains("camera 2 is not selected", runner.LastError);
+        Assert.Equal(P.General + "WakeSleep", (await RunWake("Wake")).Address);   // the refused toggle sent nothing before this
+
+        // Once camera 2 is selected its state is known, also before the next poll.
+        (_center.Selected, _center.Awake) = (1, 0);
+        Assert.Equal([1, 1], (await RunWake("Toggle")).Args);
+        (_center.Selected, _center.Awake) = (0, 1);
+        var (_, selected) = await runner.RunAsync(("obsbot.wakeSleep", new() { ["state"] = "Toggle" }));
+        Assert.Equal([0], (await _center.NextAsync(P.General + "WakeSleep")).Args);
+        Assert.Equal(false, selected["obsbot.awake"]);
+
+        async Task<OscMessage> RunWake(string state)
+        {
+            var (done, _) = await runner.RunAsync(("obsbot.wakeSleep", new() { ["state"] = state, ["device"] = "2" }));
+            Assert.True(done, runner.LastError);
+            var sent = await _center.NextAsync(P.General + "WakeSleep");
+            Assert.Equal(1, sent.Args[^1]);
+            return sent;
+        }
+    }
+
+    [Fact]
+    public async Task Ai_lock_toggle_of_a_camera_that_does_not_answer_is_refused()
+    {
+        await StartAsync(ObsbotTransport.Udp);
+        await _env.WaitForEventAsync(ObsbotService.ConnectedEvent);
+        await using var runner = new ActionRunner(ObsbotSubActions.Create(_obsbot));
+        Assert.False((await runner.RunAsync(("obsbot.aiLock", new() { ["state"] = "Toggle", ["device"] = "3" }))).Ok);
+        Assert.Contains("Choose Lock or Unlock", runner.LastError);
     }
 
     [Fact]

@@ -69,7 +69,7 @@ Adds a stream to your Twitch schedule.
 | **Length (minutes)** | How long it runs, in minutes (30 to 1380). Starts as: `180`. |
 | **Title** | The stream's title, up to 140 characters. |
 | **Category** | A category name or id. Leave empty for none. |
-| **Repeat every week** | Tick to repeat it every week. Starts as: `false`. |
+| **Repeat every week** | Tick to repeat it every week. Twitch lets only affiliates and partners add a stream that does not repeat. Starts as: `false`. |
 
 **Variables it adds**
 
@@ -103,7 +103,7 @@ Approves or denies an unban request. Approving lets the person chat again.
 
 | Variable | What it holds |
 | --- | --- |
-| `%unbanRequestStatus%` | approved or denied |
+| `%unbanRequestStatus%` | approved or denied. It is pending when you approved it but Twitch could not unban the person |
 
 <small>Type id: `twitch.resolveUnbanRequest`</small>
 
@@ -1166,7 +1166,7 @@ Changes your Guest Star settings, like the number of slots and the layout. Anyth
 | Setting | What to put in |
 | --- | --- |
 | **Slots (1 to 6, 0 = keep)** | How many guest slots, from 1 to 6. 0 keeps the current number. Starts as: `0`. |
-| **Layout** | How guests are arranged on screen. Keep leaves it as it is. Options: Keep as it is, Tiled, Screen share, Side by side, Stacked. Starts as: `Keep as it is`. |
+| **Layout** | How guests are arranged on screen. Tiled gives everyone the same size. Screen share does too, but shows a shared screen larger. Keep leaves it as it is. Twitch no longer has the Side by side and Stacked layouts: a step that still uses one fails, so choose another. Options: Keep as it is, Tiled, Screen share. Starts as: `Keep as it is`. |
 | **Moderators can send guests live** | Whether moderators may send guests live. Keep leaves it as it is. On or Off changes it. Options: Keep, On, Off. Starts as: `Keep`. |
 | **Browser source audio** | Whether the browser source plays guest audio. Keep leaves it as it is. On or Off changes it. Options: Keep, On, Off. Starts as: `Keep`. |
 | **Regenerate browser sources (invalidates the old ones)** | Tick to make new browser source links. The old links stop working, so update them in your streaming software. Starts as: `false`. |
@@ -1175,7 +1175,7 @@ Changes your Guest Star settings, like the number of slots and the layout. Anyth
 
 ## Guest Star: update slot settings
 
-Changes the sound, picture, live state or volume of one guest slot. Anything set to Keep stays as it is.
+Changes the sound, picture or live state of one guest slot. Set at least one of them to On or Off. Anything set to Keep stays as it is.
 
 | Setting | What to put in |
 | --- | --- |
@@ -1183,7 +1183,7 @@ Changes the sound, picture, live state or volume of one guest slot. Anything set
 | **Audio** | The guest's microphone. Keep leaves it as it is. On or Off changes it. Options: Keep, On, Off. Starts as: `Keep`. |
 | **Video** | The guest's camera. Keep leaves it as it is. On or Off changes it. Options: Keep, On, Off. Starts as: `Keep`. |
 | **Live** | Whether the guest is shown on your stream. Keep leaves it as it is. On or Off changes it. Options: Keep, On, Off. Starts as: `Keep`. |
-| **Volume (0 to 100, -1 = keep)** | The guest's volume from 0 to 100. -1 keeps the current volume. Starts as: `-1`. |
+| **Volume (no longer works, leave at -1)** | No longer works: Twitch does not let apps change a guest's volume. Leave it at -1. Any other number only writes a warning to the log. Starts as: `-1`. |
 | **Session id** | Leave empty to use the Guest Star session that is running now. Most people leave this alone. |
 
 <small>Type id: `twitch.updateGuestStarSlotSettings`</small>
@@ -1548,7 +1548,7 @@ Changes the description text viewers see on a channel points reward.
 | Setting | What to put in |
 | --- | --- |
 | **Reward** | The reward's name exactly as on Twitch, like "Hydrate", or its id. Leave empty to use the reward that was just redeemed. |
-| **Prompt** | The new description text. |
+| **Prompt** | The new description text. It cannot be empty: Twitch then keeps the old text, and the log says so. |
 
 <small>Type id: `twitch.setRewardPrompt`</small>
 
@@ -1624,6 +1624,16 @@ Searches Twitch for channels by name.
 
 <small>Type id: `twitch.searchChannels`</small>
 
+## Send and pin chat message
+
+Sends a message as the broadcaster and pins it for 20 minutes. If Twitch cannot pin it, nothing is sent. In Shared Chat, all channels see the message.
+
+| Setting | What to put in |
+| --- | --- |
+| **Message** | What to write in chat, up to 500 characters. Empty text is skipped. |
+
+<small>Type id: `twitch.sendPinnedMessage`</small>
+
 ## Send announcement
 
 Posts a highlighted announcement in your Twitch chat, which stands out from normal messages.
@@ -1643,6 +1653,7 @@ Sends a message in your Twitch chat. Handy for replies, thank-yous and reminders
 | --- | --- |
 | **Message** | What to write in chat. You can use %variables%, like Thanks %user%! If it is empty nothing is sent. |
 | **Send as** | Which account writes it. Default uses your bot account if it is signed in (see the Twitch page), otherwise your own account. Or pick Bot or Broadcaster. Options: Default, Bot, Broadcaster. Starts as: `Default`. |
+| **Save the message id in** | Optional. A variable name that receives the id of the message just sent, so that a later step such as Pin chat message can use it as %thatName%. It stays empty when nothing was sent. |
 
 <small>Type id: `twitch.sendMessage`</small>
 
@@ -1669,7 +1680,7 @@ Sends a private message (whisper) to one viewer. The account that sends it needs
 | Setting | What to put in |
 | --- | --- |
 | **To user** | Who gets the whisper: a Twitch login name like "coolviewer" (a leading @ is fine) or id:12345. Leave empty to use the person who triggered the action. |
-| **Message** | What to whisper. You can use %variables%. If it is empty nothing is sent. |
+| **Message** | What to whisper. You can use %variables%. If it is empty nothing is sent. Keep it under 500 characters: Twitch cuts off the rest without an error when the person never whispered you. Otherwise up to 10,000. |
 | **Send as** | Which account writes it. Default uses your bot account if it is signed in (see the Twitch page), otherwise your own account. Or pick Bot or Broadcaster. Options: Default, Bot, Broadcaster. Starts as: `Default`. |
 
 <small>Type id: `twitch.sendWhisper`</small>
@@ -1812,6 +1823,7 @@ Pushes your next automatic ad back a little. Twitch only allows a few snoozes.
 | --- | --- |
 | `%snoozeCount%` | How many snoozes you have left |
 | `%nextAdAt%` | When the next ad starts |
+| `%snoozeRefreshAt%` | When you get another snooze |
 | `%snooze.success%` | True when the ad was snoozed |
 
 <small>Type id: `twitch.snoozeAd`</small>

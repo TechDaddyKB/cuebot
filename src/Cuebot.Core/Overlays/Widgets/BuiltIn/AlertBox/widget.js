@@ -17,7 +17,8 @@
   var audioContext = null;
 
   var PLATFORM_NAMES = { twitch: "Twitch", kick: "Kick", rumble: "Rumble", youtube: "YouTube", streamelements: "StreamElements",
-    donations: "Donations", kofi: "Ko-fi", patreon: "Patreon", fourthwall: "Fourthwall", shopify: "Shopify" };
+    donations: "Donations", kofi: "Ko-fi", patreon: "Patreon", fourthwall: "Fourthwall", shopify: "Shopify",
+    buymeacoffee: "Buy Me a Coffee" };
   var SYSTEM_FONTS = ["", "inherit", "sans-serif", "serif", "monospace", "system-ui", "Arial", "Helvetica", "Verdana",
     "Georgia", "Times New Roman", "Courier New", "Trebuchet MS", "Impact", "Segoe UI"];
   var VIDEO = /\.(mp4|webm|mov|m4v|ogv)(\?|#|$)/i;

@@ -91,7 +91,7 @@ public sealed class RewardsGroupsSevenTvTests : IAsyncLifetime
                 : """{"data":[],"message":"OK"}"""),
         ("api.test", "POST", "/public/v1/moderation/bans") or ("api.test", "DELETE", "/public/v1/moderation/bans")
             or ("api.test", "PATCH", "/public/v1/channels") => new HttpResponseMessage(HttpStatusCode.NoContent),
-        ("api.test", "GET", "/public/v1/categories/7") => FakeHttpHandler.Json("""{"data":{"id":7,"name":"Just Chatting","thumbnail":"jc.png"}}"""),
+        ("api.test", "GET", "/public/v2/categories") when r.Query == "?id=7" => FakeHttpHandler.Json("""{"data":[{"id":7,"name":"Just Chatting","thumbnail":"jc.png"}]}"""),
         ("7tv.test", "GET", "/v3/users/kick/100") => FakeHttpHandler.Json(
             """{"id":"conn","platform":"KICK","username":"cuebotdev","emote_set":{"id":"SET1","name":"cuebot's set","emotes":[]},"user":{"id":"U7TV"}}"""),
         _ => new HttpResponseMessage(HttpStatusCode.NotFound),
@@ -136,6 +136,7 @@ public sealed class RewardsGroupsSevenTvTests : IAsyncLifetime
 
         // A reward made on kick.com: Kick refuses the change.
         var refused = await Assert.ThrowsAsync<KickApiException>(() => rewards.UpdateAsync(listed[0] with { Cost = 5 }));
+        Assert.Null(refused.Miss());
         Assert.Equal(403, refused.Status);
 
         _settings.Value.CreatedRewardIds.Add("01REWARDA");
@@ -160,7 +161,7 @@ public sealed class RewardsGroupsSevenTvTests : IAsyncLifetime
         Assert.True(rewards[1].IsUserInputRequired);
         Assert.Equal("01REWARDB", (await _service.FindRewardAsync("song REQUEST")).Id);
         Assert.Equal("Hydrate", (await _service.FindRewardAsync("01rewarda")).Title);
-        await Assert.ThrowsAsync<KickApiException>(() => _service.FindRewardAsync("nope"));
+        Assert.Equal(StepMiss.TargetNotFound, (await Assert.ThrowsAsync<KickApiException>(() => _service.FindRewardAsync("nope"))).Miss());
     }
 
     [Fact]

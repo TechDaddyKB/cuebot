@@ -61,7 +61,7 @@ internal static class VnyanSubActions
     /// <summary>The action names typed into "Send to VNyan" steps (without %variables%), for suggestions and the card.</summary>
     public static IReadOnlyList<string> ActionNames(IEnumerable<ActionDefinition> actions)
     {
-        var names = new SortedSet<string>(StringComparer.Ordinal);
+        var names = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
         void Walk(IEnumerable<SubActionDefinition> steps)
         {
             foreach (var step in steps)
@@ -82,7 +82,7 @@ internal static class VnyanSubActions
             [
                 new("action", "Action name")
                 {
-                    Help = "The name typed into an \"API Message\" node in VNyan's node graph (capital letters matter); may use %arguments%",
+                    Help = "The name typed into an \"API Message\" node in VNyan's node graph; may use %arguments%",
                     Suggestions = vnyan.UsedActionNames,
                 },
                 new("payload", "Values", ParameterKind.Multiline)

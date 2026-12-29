@@ -94,11 +94,7 @@ public sealed partial class StreamerBotMappingTable
             Custom(code, label, target, (s, c) => Step(target, s, parameters(s, c, label)));
         void Plain(string code, string label, string target) => Custom(code, label, target, (s, _) => Step(target, s));
         void Obs(string code, string label, string target, SbParams? parameters = null) =>
-            Custom(code, label, target, (s, c) =>
-            {
-                ObsConnection(s, c);
-                return Step(target, s, [("connection", ""), .. parameters?.Invoke(s, c, label) ?? []]);
-            });
+            Custom(code, label, target, (s, c) => Step(target, s, [("connection", ObsConnection(s, c)), .. parameters?.Invoke(s, c, label) ?? []]));
         void Slobs(string code, string label, string target, SbParams? parameters = null) =>
             Custom(code, label, target, (s, c) =>
             {
@@ -449,9 +445,9 @@ public sealed partial class StreamerBotMappingTable
         With("8001", "IFTTT Notification (Basic)", "ifttt.notificationBasic", (s, _, _) => [("eventName", Str(s, "eventName") ?? ""), ("text", Str(s, "text") ?? "")]);
         With("8002", "IFTTT Notification (Advanced)", "ifttt.notificationAdvanced", (s, _, _) =>
             [("eventName", Str(s, "eventName") ?? ""), ("arguments", Lines(Get(s, "args")))]);
-        With("12001", "VTube Studio Load Model", "vtubestudio.loadModel", (s, _, _) => [("model", NameOr(s, "modelName", "modelId"))]);
+        Custom("12001", "VTube Studio Load Model", "vtubestudio.loadModel", (s, _) => ById("vtubestudio.loadModel", s, "model", "modelId", "modelName"));
         With("12002", "VTube Studio Load Model by Name", "vtubestudio.loadModel", (s, _, _) => [("model", Str(s, "modelName") ?? "")]);
-        With("12003", "VTube Studio Trigger Hotkey", "vtubestudio.triggerHotkey", (s, _, _) => [("hotkey", NameOr(s, "hotkeyName", "hotkeyId"))]);
+        Custom("12003", "VTube Studio Trigger Hotkey", "vtubestudio.triggerHotkey", (s, _) => ById("vtubestudio.triggerHotkey", s, "hotkey", "hotkeyId", "hotkeyName"));
         With("12004", "VTube Studio Trigger Hotkey by Name", "vtubestudio.triggerHotkey", (s, _, _) => [("hotkey", Str(s, "hotkeyName") ?? "")]);
         With("12005", "VTube Studio Move Model", "vtubestudio.moveModel", (s, _, _) =>
             [("time", Str(s, "seconds") ?? "0.5"), ("relative", Flag(Bool(s, "relative") ?? false)), ("positionX", Str(s, "posX") ?? ""), ("positionY", Str(s, "posY") ?? ""),
@@ -677,6 +673,16 @@ public sealed partial class StreamerBotMappingTable
 
     private static (string, string) Reward(JsonObject s) => ("reward", Str(s, "rewardId") ?? "");
 
+    /// <summary>For things that often share a name: two models can both have a hotkey "Wave", and only the id says which one is meant. The name is kept to show.</summary>
+    private static SubActionDefinition ById(string type, JsonObject s, string key, string idField, string nameField)
+    {
+        var name = Str(s, nameField) ?? "";
+        if (Str(s, idField) is not { } id || !IsRealId(id)) return Step(type, s, (key, name));
+        var step = Step(type, s, (key, id));
+        if (name.Length > 0) step.Names = new() { [id] = name };
+        return step;
+    }
+
     /// <summary>The value of a name field, else of its id field.</summary>
     private static string NameOr(JsonObject s, string nameField, string idField) =>
         Str(s, nameField) is { Length: > 0 } name ? name : Str(s, idField) is { } id && IsRealId(id) ? id : "";
@@ -688,6 +694,7 @@ public sealed partial class StreamerBotMappingTable
     {
         var id = Str(s, field);
         if (!IsRealId(id)) return "";
+        if (Named(s) is { } name) return name;
         c.Warn($"'{c.ActionName}': a {label} step names {what} id {id}; Cuebot cannot match Streamer.bot ids. Choose it in Cuebot.");
         return id!.Trim();
     }
@@ -704,7 +711,7 @@ public sealed partial class StreamerBotMappingTable
     /// <summary>A connection chosen by id (Streamlabs Desktop, Meld Studio): Cuebot uses its one connection.</summary>
     private static void Connection(JsonObject s, ISbMapContext c, string label, string app)
     {
-        if (IsRealId(Str(s, "connectionId")))
+        if (IsRealId(Str(s, "connectionId")) && Named(s) is null)
             c.Warn($"'{c.ActionName}': a {label} step uses a specific {app} connection (id {Str(s, "connectionId")}); Cuebot uses its {app} connection.");
     }
 
@@ -763,9 +770,9 @@ public sealed partial class StreamerBotMappingTable
 
     private static (string, string)[] Midi(JsonObject s, ISbMapContext c, string label)
     {
-        if (IsRealId(Str(s, "device")))
+        if (IsRealId(Str(s, "device")) && Named(s) is null)
             c.Warn($"'{c.ActionName}': a {label} step sends to MIDI device id {Str(s, "device")}; Cuebot sends to the device named in the step. Choose it in Cuebot.");
-        return [("name", Str(s, "name") ?? ""), ("device", ""), ("channel", Str(s, "channel") ?? "")];
+        return [("name", Str(s, "name") ?? ""), ("device", Named(s) ?? ""), ("channel", Str(s, "channel") ?? "")];
     }
 
     /// <summary>Wave Link mixer: com.elgato.mix.local / .stream, else both.</summary>

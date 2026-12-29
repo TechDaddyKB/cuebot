@@ -96,7 +96,7 @@ internal static class Program
                 Console.WriteLine($"Cuebot is not running with {paths.Root}.");
                 return 0;
             }
-            var stopped = SingleInstance.ShutdownExistingAsync(paths.Root, TimeSpan.FromSeconds(10)).GetAwaiter().GetResult();
+            var stopped = SingleInstance.ShutdownExistingAsync(paths.Root, TimeSpan.FromSeconds(45)).GetAwaiter().GetResult();
             Console.WriteLine(stopped ? "Asked the running Cuebot to quit." : $"Cuebot is running with {paths.Root} but did not respond.");
             return stopped ? 0 : 1;
         }
@@ -245,7 +245,7 @@ internal static class Program
             if (profiles.Find(wanted) is { } chosen) profiles.SetActive(chosen.Id);
             else notes.Add((LogLevel.Warning, $"There is no profile '{wanted}' (--profile); opened {profiles.Active.Name}"));
         }
-        var profilePaths = new AppPaths(profiles.ActiveFolder, paths.Root);
+        var profilePaths = new AppPaths(profiles.ActiveFolder, paths.Root) { IsProfileSwitch = switching };
 
         var ctx = new ShellContext { Options = options, Paths = profilePaths, Settings = settings, Instance = instance, Profiles = profiles, OpenProfile = profiles.Active,
             PreviousProfile = switching ? profiles.Find(switchedFrom!) : null, Notes = notes };

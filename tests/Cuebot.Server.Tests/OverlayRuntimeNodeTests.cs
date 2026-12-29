@@ -143,6 +143,70 @@ public sealed class OverlayRuntimeNodeTests
     }
 
     [NodeFact]
+    public async Task Code_that_waits_for_approval_is_text_until_the_streamer_reads_and_approves_it()
+    {
+        var code = Code("""{"pic":{"type":"image-input","label":"Pic","value":"https://example.invalid/a.png"}}""");
+        (code["html"], code["js"], code["needsApproval"], code["hash"]) = ("<img src=x>", "go()", true, "h1");
+        const string page = """
+            globalThis.CALLS = [];
+            const pageFetch = globalThis.fetch;
+            globalThis.fetch = (url, options) => {
+              if (options && options.method === "POST") CALLS.push(url.replace(/\?.*/, "").replace("/edit/api/o/l", "") + (/approve/.test(url) ? " " + JSON.parse(options.body).hash : ""));
+              return pageFetch(url, options);
+            };
+            """;
+        var result = await WidgetNode.RunAsync(WidgetNode.Runtime("common.js") + WidgetNode.Runtime("editor.js"), """
+            const $ = (id) => document.getElementById(id);
+            const settle = async () => { for (let i = 0; i < 8; i++) await H.settle(); };
+            await settle();
+            const shown = H.created.filter((e) => e.tagName === "PRE").map((e) => e.textContent);
+            const before = { calls: CALLS.slice(), frame: typeof $("preview").src === "string" ? $("preview").src : "", approve: $("approve").disabled, hidden: $("review").hidden,
+              images: H.created.filter((e) => e.tagName === "IMG").length };
+            $("review-read").checked = true;
+            $("review-read").dispatch("change");
+            const ready = !$("approve").disabled;
+            $("approve").click();
+            await settle();
+            return { shown, before, ready, calls: CALLS, hidden: $("review").hidden };
+            """, EditorPage(code) + page);
+        Assert.Contains("<img src=x>", result["shown"]!.AsArray().Select(n => n!.GetValue<string>()));
+        Assert.Empty(result["before"]!["calls"]!.AsArray());   // no preview was asked for
+        Assert.Equal("", result["before"]!["frame"]!.GetValue<string>());
+        Assert.Equal(0, result["before"]!["images"]!.GetValue<int>());
+        Assert.Equal((true, false), (result["before"]!["approve"]!.GetValue<bool>(), result["before"]!["hidden"]!.GetValue<bool>()));
+        Assert.True(result["ready"]!.GetValue<bool>());
+        Assert.Equal(["/approve h1", "/preview"], result["calls"]!.AsArray().Select(n => n!.GetValue<string>()));
+        Assert.True(result["hidden"]!.GetValue<bool>());
+    }
+
+    [NodeFact]
+    public async Task The_overlay_page_opens_no_frame_for_code_that_waits_for_approval()
+    {
+        const string page = """
+            globalThis.location = { protocol: "http:", hostname: "h", host: "h:1", pathname: "/o/o" };
+            const layer = (id, more) => Object.assign({ id, name: id, type: "custom", visible: true }, more);
+            window.CUEBOT_OVERLAY = { id: "o", token: "t", width: 10, height: 10, widgetPort: 2,
+              layers: [layer("waits", { needsApproval: true }), layer("runs", {}), layer("late", {})] };
+            globalThis.WebSocket = function () {};
+            globalThis.ASKED = [];
+            globalThis.fetch = (url) => {
+              const id = /\/l\/([a-z]+)/.exec(url)[1];
+              ASKED.push(id);
+              return Promise.resolve({ ok: true, json: () => Promise.resolve(id === "late" ? { needsApproval: true } : { src: "/w/" + id }) });
+            };
+            document.addEventListener = (name, fn) => { globalThis.READY = fn; };
+            """;
+        var result = await WidgetNode.RunAsync(WidgetNode.Runtime("overlay.js"), """
+            READY();
+            for (let i = 0; i < 5; i++) await H.settle();
+            return { asked: ASKED, src: H.created.filter((e) => e.tagName === "IFRAME").map((e) => typeof e.src === "string" ? e.src : "") };
+            """, page);
+        Assert.Equal(["runs", "late"], result["asked"]!.AsArray().Select(n => n!.GetValue<string>()));
+        // One that was locked again after the page loaded keeps an empty frame.
+        Assert.Equal(["http://h:2/w/runs", ""], result["src"]!.AsArray().Select(n => n!.GetValue<string>()));
+    }
+
+    [NodeFact]
     public async Task Alert_designer_number_boxes_keep_typed_values_inside_their_limits()
     {
         var alertBox = Cuebot.Core.Overlays.Widgets.BuiltInWidgets.AlertBox();
@@ -182,6 +246,98 @@ public sealed class OverlayRuntimeNodeTests
         var goals = result.AsArray();
         Assert.Equal((7, 100), (goals[0]!["current"]!.GetValue<int>(), goals[0]!["target"]!.GetValue<int>()));   // the target from Cuebot's goal
         Assert.Equal((12.5, 50), (goals[1]!["current"]!.GetValue<double>(), goals[1]!["target"]!.GetValue<double>()));   // the widget's own target wins
+    }
+
+    [NodeFact]
+    public async Task Streamlabs_goals_add_the_starting_amount()
+    {
+        var result = await WidgetNode.RunAsync(WidgetNode.Runtime("sl-widget.js"), """
+            H.load({ widgetSlType: "goal", goalType: "follower", goalStart: 50, goalTarget: 100 }, { session: { data: { "follower-session": { count: 10 } } } });
+            return FIRED[0].detail;
+            """, StreamlabsPage);
+        Assert.Equal((60, 50, 60), (result["amount"]!["current"]!.GetValue<int>(), result["amount"]!["start"]!.GetValue<int>(), result["percent"]!.GetValue<int>()));
+    }
+
+    [NodeFact]
+    public async Task Streamlabs_super_chats_come_in_millionths_with_a_display_string()
+    {
+        var result = await WidgetNode.RunAsync(WidgetNode.Runtime("sl-widget.js"), """
+            H.load({ widgetSlType: "generic" });
+            H.event("superchat-latest", { name: "Ann", amount: 25, currency: "USD", service: "youtube" });
+            return FIRED[1].detail;
+            """, StreamlabsPage);
+        Assert.Equal(25000000, result["amount"]!.GetValue<int>());
+        Assert.Contains("25", result["displayString"]!.GetValue<string>());
+        Assert.Equal(result["displayString"]!.GetValue<string>(), result["formattedAmount"]!.GetValue<string>());
+        Assert.Equal(25000000, result["payload"]!["amount"]!.GetValue<int>());
+    }
+
+    [NodeFact]
+    public async Task Imported_widgets_get_merch_items_as_a_list_that_still_reads_as_text()
+    {
+        var result = await WidgetNode.RunAsync(WidgetNode.Runtime("se-widget.js"), """
+            const post = (data) => H.raw("message", { source: window.parent, data });
+            const bought = { name: "Ann", items: "2x Hoodie, Mug", itemList: [{ _id: "a", name: "Hoodie", quantity: 2 }, { name: "Mug", quantity: 1 }] };
+            post({ type: "load", detail: { fieldData: {}, session: { data: { "merch-latest": bought } } } });
+            H.advance(0);
+            post({ type: "event", listener: "merch-latest", event: bought });
+            post({ type: "event", listener: "merch-latest", event: { name: "Bob", items: "Test Hoodie" } });
+            const [load, first, second] = FIRED.map((e) => e.detail);
+            return { session: load.session.data["merch-latest"].items, first: first.event.items, text: "bought " + first.event.items,
+              second: second.event.items, wire: bought.items };
+            """, StreamElementsPage);
+        const string list = """[{"_id":"a","name":"Hoodie","quantity":2},{"name":"Mug","quantity":1}]""";
+        Assert.Equal((list, list), (result["session"]!.ToJsonString(), result["first"]!.ToJsonString()));
+        Assert.Equal("bought 2x Hoodie, Mug", result["text"]!.GetValue<string>());
+        Assert.Equal("""[{"name":"Test Hoodie","quantity":1}]""", result["second"]!.ToJsonString());
+        Assert.Equal("2x Hoodie, Mug", result["wire"]!.GetValue<string>());
+    }
+
+    [NodeFact]
+    public async Task Streamlabs_bit_goals_count_bits_not_cheers()
+    {
+        var result = await WidgetNode.RunAsync(WidgetNode.Runtime("sl-widget.js"), """
+            const data = { "cheer-session": { count: 2, amount: 600 } };
+            H.load({ widgetSlType: "goal", goalType: "bit", goalTarget: 1000 }, { session: { data } });
+            return FIRED.filter((e) => e.type === "goalLoad")[0].detail.amount;
+            """, StreamlabsPage);
+        Assert.Equal((600, 1000), (result["current"]!.GetValue<int>(), result["target"]!.GetValue<int>()));
+    }
+
+    /// <summary>The page around se-widget.js: messages come from the parent, events are kept in FIRED.</summary>
+    private const string StreamElementsPage = """
+        globalThis.FIRED = [];
+        window.parent = { postMessage() {} };
+        globalThis.CustomEvent = function (type, options) { this.type = type; this.detail = options && options.detail; };
+        window.dispatchEvent = (e) => FIRED.push({ type: e.type, detail: e.detail });
+        """;
+
+    [NodeFact]
+    public async Task Imported_widgets_get_every_documented_session_key()
+    {
+        var result = await WidgetNode.RunAsync(WidgetNode.Runtime("se-widget.js"), """
+            const post = (data) => H.raw("message", { source: window.parent, data });
+            const sent = { "follower-latest": { name: "Ann", service: "twitch" }, "follower-session": { count: 7, amount: 7 }, "tip-latest": { name: "" }, "tip-goal": { amount: 50 }, "kofi-goal": { target: 5 } };
+            const before = JSON.stringify(sent);
+            post({ type: "load", detail: { fieldData: {}, session: { data: sent, settings: { autoReset: true } } } });
+            H.advance(0);
+            post({ type: "session", session: {} });
+            const session = FIRED[0].detail.session;
+            return { data: session.data, settings: session.settings, update: FIRED[1].detail.session, untouched: JSON.stringify(sent) === before };
+            """, StreamElementsPage);
+        var data = result["data"]!;
+        Assert.Equal("""{"name":"Ann","service":"twitch"}""", data["follower-latest"]!.ToJsonString());   // what Cuebot sent stays
+        Assert.Equal(7, data["follower-session"]!["count"]!.GetValue<int>());
+        Assert.Equal(50, data["tip-goal"]!["amount"]!.GetValue<int>());
+        Assert.Equal(5, data["kofi-goal"]!["target"]!.GetValue<int>());
+        Assert.Equal("""{"name":"","amount":0,"message":""}""", data["tip-latest"]!.ToJsonString());
+        Assert.Equal("""{"count":0,"amount":0}""", data["cheer-month"]!.ToJsonString());
+        Assert.Equal("""{"name":"","amount":0}""", data["tip-alltime-top-donator"]!.ToJsonString());
+        Assert.Equal("[]", data["subscriber-recent"]!.ToJsonString());
+        Assert.False(data["hypetrain-latest"]!["active"]!.GetValue<bool>());
+        Assert.True(result["settings"]!["autoReset"]!.GetValue<bool>());
+        Assert.Equal("", result["update"]!["follower-latest"]!["name"]!.GetValue<string>());
+        Assert.True(result["untouched"]!.GetValue<bool>());
     }
 
     [NodeFact]

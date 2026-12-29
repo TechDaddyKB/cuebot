@@ -61,4 +61,13 @@ public interface IWebhookHandler
     string DisplayName { get; }
 
     Task<WebhookOutcome> HandleAsync(WebhookDelivery delivery, CancellationToken ct);
+
+    /// <summary><see cref="HandleAsync"/> with the reason for the outcome, as the delivery list shows it. Never a secret.</summary>
+    async Task<(WebhookOutcome Outcome, string Detail)> HandleWithDetailAsync(WebhookDelivery delivery, CancellationToken ct) =>
+        (await HandleAsync(delivery, ct).ConfigureAwait(false), "");
+
+    /// <summary>
+    /// The delivery's path for the delivery list and events. Empty for a service whose path holds its secret token.
+    /// </summary>
+    string PublicPath(WebhookDelivery delivery) => delivery.Path;
 }

@@ -30,7 +30,7 @@
             <Expander Header="Advanced: use my own Twitch application" HorizontalAlignment="Stretch" IsExpanded="{Binding ShowOwnApp, Mode=OneTime}">
               <StackPanel Spacing="8">
                 <TextBlock Classes="hint" TextWrapping="Wrap"
-                           Text="Most people can skip this. You only need it if this version of Cuebot comes without a Twitch app of its own. Create one at dev.twitch.tv/console (category: Chat Bot, client type: Public, redirect address: http://localhost) and paste its Client ID here. You do not need a client secret. Leave it empty to use Cuebot's app. Sign in again after changing it." />
+                           Text="Most people can skip this. You only need it if this version of Cuebot comes without a Twitch app of its own. Create one at dev.twitch.tv/console (Twitch wants two-factor authentication turned on in your Twitch account first; category: Chat Bot, client type: Public, redirect address: http://localhost) and paste its Client ID here. You do not need a client secret. Leave it empty to use Cuebot's app. Sign in again after changing it." />
                 <TextBox Text="{Binding ClientId}" PlaceholderText="Twitch application Client ID"
                          ToolTip.Tip="The Client ID (a long code) of your own Twitch app from dev.twitch.tv/console. Leave empty to use Cuebot's own app." />
               </StackPanel>

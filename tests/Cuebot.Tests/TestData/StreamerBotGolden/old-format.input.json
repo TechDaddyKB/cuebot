@@ -1,0 +1,20 @@
+{
+  "data": {
+    "actions": [
+      {
+        "id": "00000000-0000-4000-8000-000000000060",
+        "name": "Old globals",
+        "enabled": true,
+        "triggers": [],
+        "subActions": [
+          {"type":122,"variableName":"a","value":"user","source":0},
+          {"type":122,"variableName":"b","value":"%user%","source":0},
+          {"type":122,"variableName":"c","value":"5","source":1},
+          {"type":122,"variableName":"d","value":"2","source":2},
+          {"type":122,"variableName":"e","value":"","source":3}
+        ]
+      }
+    ]
+  },
+  "version": 10
+}

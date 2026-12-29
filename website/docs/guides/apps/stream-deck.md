@@ -34,13 +34,13 @@ keys: [StreamController](streamcontroller.md) with Cuebot's StreamController plu
 You need the Elgato Stream Deck app, version 7.1 or newer.
 
 !!! warning "Partly checked"
-    The plugin has connected to Cuebot in the real Stream Deck app on Windows. Not every key, dial and touch action has
-    been tried with real hardware yet. See [What's experimental](../help/experimental.md).
+    The plugin was tried in the real Stream Deck app 8.0 on Windows, without a device: connecting, every kind of key and
+    changing keys from Cuebot. Pressing a key, dials and the touch strip were not tried there yet. See [What's experimental](../help/experimental.md).
 
 On **Buttons > Stream Deck**, scroll past the **Direct USB** card and open the **Set up** card. It has four numbered
 parts, and you go through them in order.
 
-![The Set up card: 1. Turn on the REST API, 2. Install the plugin, 3. Pair with Host, Port and API token, 4. Use it](../../assets/shots/apps/card-stream-deck-set-up.png)
+![The Set up card: 1. Turn on the REST API, 2. Install the plugin, 3. Connect, 4. Use it](../../assets/shots/apps/card-stream-deck-set-up.png)
 
 ### Step 1: turn on the REST API
 
@@ -48,7 +48,7 @@ The plugin talks to Cuebot through Cuebot's **REST API** (a door that other prog
 
 1. Open the **Set up** card.
 2. Under **1. Turn on the REST API**, click **Turn on the REST API**. Cuebot also makes a **token** for you: a long
-   secret code, like a password, that the plugin uses to prove it is allowed in.
+   secret code, like a password. You only need it when the Stream Deck is on another computer.
 
 When it is on, the card says "The REST API is running on port 7475." (or the port you chose on the Servers page).
 
@@ -61,17 +61,33 @@ When it is on, the card says "The REST API is running on port 7475." (or the por
 If there is no **Show file** button, the card tells you to download the file from the
 [Cuebot release](https://github.com/TechDaddyKB/cuebot/releases) instead.
 
-### Step 3: pair the plugin with Cuebot
+### Step 3: connect the plugin to Cuebot
 
 1. In the Stream Deck app, find the **Cuebot** group in the list on the right and drag a Cuebot key onto a key.
-2. Click that key. At the top of its settings is a line with a dot. It says **Waiting for the plugin...** until it is
-   connected. Click that line to open the connection settings: **Host**, **Port** and **API token**.
-3. In Cuebot, under **3. Pair**, click **Copy** next to each one and paste it into the plugin.
+2. Click that key, then click **Connect** in its settings. The line next to the dot shows a number.
+3. Look at Cuebot. At the top of its window it asks if the Stream Deck plugin may connect. Is it the same number? Click
+   **Allow**.
 4. The dot turns green and the line says "Connected to Cuebot" and the version. You only do this once: every Cuebot
-   key shares these settings.
+   key shares the connection.
 
-If Cuebot runs on the same computer, you can leave **Host** and **Port** empty: the plugin then uses `127.0.0.1` and
-**7475**. That is Cuebot's **REST API** port, not the HTTP server's 7474.
+You have 2 minutes to click **Allow**. Click **Don't allow** if you did not ask for this. Only Cuebot's own window can
+answer: not your mods, not the phone app and not a web page.
+
+#### Take it back
+
+The **Set up** card lists what you allowed, under **3. Connect**. **Remove** cuts the connection at once. To use the
+plugin again, click **Connect** in it once more.
+
+#### Stream Deck on another computer
+
+**Connect** works only on the computer Cuebot runs on. On another computer, type in the connection yourself:
+
+1. In Cuebot, go to **Connect** › **Servers** and let other computers on your network in, on the **Network and
+   security** card and for the REST API.
+2. In the Stream Deck app, click a Cuebot key and open the connection settings: **Host**, **Port** and **API token**.
+3. In Cuebot, under **3. Connect**, click **Copy** next to each one and paste it into the plugin.
+
+Empty **Host** and **Port** mean `127.0.0.1` and **7475**. That is Cuebot's **REST API** port, not the HTTP server's 7474.
 
 Now open the **Connected Stream Deck apps** card in Cuebot. It lists every connected Stream Deck app, its Stream
 Decks (**Devices**) and the **Visible Cuebot keys** on its current pages. **Refresh** updates the list.
@@ -94,7 +110,8 @@ work on a Stream Deck + dial.
 | --- | --- | --- | --- |
 | **Host** | All (shared) | The computer Cuebot runs on. | `127.0.0.1` |
 | **Port** | All (shared) | Cuebot's REST API port. | `7475` |
-| **API token** | All (shared) | The secret token from the **Set up** card. The 👁 button shows or hides it. **Reconnect** tries again right away. | empty |
+| **Connect** | All (shared) | Asks Cuebot on this computer to let the plugin in. Hidden while it is connected. | |
+| **API token** | All (shared) | The secret token from the **Set up** card, for a Stream Deck on another computer. **Connect** fills it in for you. The 👁 button shows or hides it. **Reconnect** tries again right away. | empty |
 | **Button ID** | All | The key's name. Cuebot's Stream Deck sub-actions find the key by it, and the trigger tells you which key it was. Keys with the same Button ID change together. ⧉ copies it. | made up for you, like `run-3fa2c1` |
 | **Action** | Run, Toggle | The Cuebot action. The list fills once the plugin is connected; ↻ reloads it. | none |
 | **Run on** | Run | **Key down** (when you press) or **Key up** (when you let go). | Key down |
@@ -126,7 +143,7 @@ You need **Node.js 20 or newer** installed, because OpenDeck runs this plugin wi
     That is the folder of a normal OpenDeck install. A Flatpak OpenDeck keeps its plugins somewhere else.
 
 3. Start OpenDeck. The **Cuebot** keys are in the list on the right. Drag one onto a key, then click the key: its
-   settings show **Host**, **Port** and **API token** like in Step 3 above.
+   settings have **Connect** like in Step 3 above.
 
 In Cuebot, OpenDeck shows up as "Stream Deck 7.1.0 on Windows" in the **Connected Stream Deck apps** card, because that
 is what OpenDeck tells plugins.
@@ -239,7 +256,9 @@ Your actions can change Stream Deck keys while you stream. Each step has a **But
 | **Show Alert** | Shows a short warning sign on the key. |
 | **Show Ok** | Shows a short green tick on the key. |
 
-Each step also saves how many keys it reached in `%streamDeckButtons%`. Every setting is in the
+Each step also saves how many keys it reached in `%streamDeckButtons%`. It is 0 when no such key is on screen or the
+Stream Deck app is closed; the step still counts as done.
+A title Cuebot has set is gone after the Stream Deck app restarts: run the action again to set it. Every setting is in the
 [Stream Deck sub-actions](../../reference/sub-actions/stream-deck.md).
 
 ## Something wrong?
@@ -250,9 +269,11 @@ at the top of the page says what Cuebot sees, for example that the REST API is o
 | What you see | What to do |
 | --- | --- |
 | Waiting for the plugin... | The key's settings have not heard from the plugin yet. If it stays, restart the Stream Deck app. |
-| Paste the API token from Cuebot (Stream Deck page) into the plugin settings | The **API token** is still empty. Copy it from the **Set up** card. |
+| Click Connect. With Cuebot on another computer, paste its API token (Cuebot's Stream Deck page) | The plugin is not connected yet. See [Step 3](#step-3-connect-the-plugin-to-cuebot). |
+| Click Allow in Cuebot if it shows the number ... | Cuebot is waiting for you. Open its window and answer at the top. |
+| The plugin says you chose not to allow it, or that nobody answered in time | Click **Connect** again after 30 seconds. After several times you wait longer. |
 | Cuebot is not running or its REST API is off | Start Cuebot, and click **Turn on the REST API** on the **Set up** card. |
-| Cuebot refused the token (copy it again from Cuebot's Stream Deck page) | The token is wrong or was renewed. Copy it again. |
+| Cuebot refused the token (click Connect, or copy it again from Cuebot's Stream Deck page) | The plugin was removed in Cuebot, or the token is wrong or was renewed. Click **Connect**, or copy the token again. |
 | Cuebot refused the connection (origin not allowed) | Cuebot did not trust where the connection came from. Check that **Host** and **Port** point at Cuebot's REST API. |
 | Cuebot's REST API is off or too old | Turn the REST API on, or update Cuebot. |
 | Host not found | Check the **Host** in the plugin. |
@@ -261,7 +282,8 @@ at the top of the page says what Cuebot sees, for example that the REST API is o
 | A sub-action does nothing | Check the **Button ID**: it must be exactly the one on the key. The **Connected Stream Deck apps** card lists the Button IDs of the keys on the current pages. |
 
 If the token ever leaks (for example you showed it on stream), go to **Connect › Servers**, open the **Phone app and REST API** card
-and click **Regenerate**. Then paste the new token into the plugin.
+and click **Regenerate**. Then paste the new token wherever you had pasted the old one. A plugin you let in with
+**Connect** has its own token and stays connected: use **Remove** on the **Set up** card for that one.
 
 ![The Phone app and REST API card on Connect > Servers, with the Token and its Regenerate button](../../assets/shots/apps/card-servers-rest-api.png)
 

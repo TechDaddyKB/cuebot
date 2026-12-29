@@ -5,7 +5,7 @@
 
 ## Low Stock
 
-Runs once when an item's stock falls to the low stock number on the Webhooks page (5 by default) or below, for "only 3 left!". Needs the Inventory level update webhook.
+Runs once when an item's stock falls to the low stock number on the Webhooks page (5 by default) or below, for "only 3 left!". Needs the Inventory level update webhook. With more than one location, connect the Shopify API too, so Cuebot knows the stock everywhere.
 
 | Setting | What to put in |
 | --- | --- |
@@ -277,7 +277,7 @@ Runs once when a sold-out item is back in stock. Needs the Inventory level updat
 
 ## Sold Out
 
-Runs once when an item sells out (no stock left at any location Cuebot knows). Needs the Inventory level update webhook.
+Runs once when an item sells out at every location. Needs the Inventory level update webhook. Shopify's message names only the location that changed, so without the Shopify API this waits until Cuebot has seen the item's stock everywhere.
 
 | Setting | What to put in |
 | --- | --- |

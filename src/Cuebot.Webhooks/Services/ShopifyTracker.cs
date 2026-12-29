@@ -22,6 +22,9 @@ public sealed class ShopifyData
     /// <summary>Last known stock per "inventory item id:location id".</summary>
     public Dictionary<string, int> Stock { get; set; } = new(StringComparer.Ordinal);
 
+    /// <summary>Inventory item ids whose stock was read from the API, so <see cref="Stock"/> has all their locations.</summary>
+    public HashSet<string> StockRead { get; set; } = new(StringComparer.Ordinal);
+
     /// <summary>Product / variant names per inventory item id (from the API).</summary>
     public Dictionary<string, ShopifyItemName> ItemNames { get; set; } = new(StringComparer.Ordinal);
 
@@ -140,6 +143,8 @@ public sealed class ShopifyTracker : ISessionDataSource, IPeriodicService, IDisp
     private readonly DateTimeOffset _started;
     private int _busy;
     private bool _productsDirty;
+    private bool _namesWarned;
+    private readonly HashSet<string> _justRead = new(StringComparer.Ordinal);
     private DateTimeOffset _nextTry = DateTimeOffset.MinValue;
     private DateTimeOffset _nextCatchUp = DateTimeOffset.MinValue;
 
@@ -436,28 +441,74 @@ public sealed class ShopifyTracker : ISessionDataSource, IPeriodicService, IDisp
 
     // ---- stock ----
 
+    private static readonly TimeSpan StockTimeout = TimeSpan.FromSeconds(3);
+
     /// <summary>
-    /// Records an inventory level and says which event it makes: Sold Out when the item's stock (all known locations)
+    /// Asks the API (when connected) for an item's stock at every location, once per item: a delivery only names the
+    /// location that changed. Never throws; without an answer the item's total stays unknown.
+    /// </summary>
+    internal async Task ReadStockAsync(string itemId, CancellationToken ct)
+    {
+        if (itemId.Length == 0 || !HasCredentials || NeedsReconnect) return;
+        lock (_gate)
+        {
+            if (Data.StockRead.Contains(itemId)) return;
+        }
+        try
+        {
+            // Shopify waits only 5 seconds for the answer to a delivery, so a slow lookup is given up (and tried next time).
+            using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            limit.CancelAfter(StockTimeout);
+            if (await Api.StockAsync(itemId, limit.Token).ConfigureAwait(false) is not { Count: > 0 } levels) return;
+            lock (_gate)
+            {
+                var prefix = itemId + ":";
+                foreach (var old in Data.Stock.Keys.Where(k => k.StartsWith(prefix, StringComparison.Ordinal)).ToArray()) Data.Stock.Remove(old);
+                foreach (var (location, available) in levels) Data.Stock[prefix + location] = available;
+                Data.StockRead.Add(itemId);
+                _justRead.Add(itemId);
+                Save();
+            }
+        }
+        catch (Exception ex) when (IsApiError(ex))
+        {
+            Fail(ex);
+        }
+    }
+
+    /// <summary>
+    /// Records an inventory level and says which event it makes: Sold Out when the item's stock at all locations
     /// reaches 0, Restocked when it comes back above 0, Low Stock when it falls to the threshold or below; null when it
-    /// crossed nothing (or it is a test). Sets total, previous and threshold args.
+    /// crossed nothing (or it is a test). These are claims about the whole shop, so they need the total:
+    /// read from the API, else an earlier delivery for the item from every location Cuebot has seen any item at. Sets
+    /// total, previous and threshold args.
     /// </summary>
     internal string? Stock(string itemId, string locationId, int available, bool isTest, Dictionary<string, object?> a)
     {
         var threshold = Math.Max(0, Options.LowStockThreshold);
         int? before;
         int after;
+        bool totalKnown;
         lock (_gate)
         {
             var prefix = itemId + ":";
+            var key = prefix + locationId;
             var known = Data.Stock.Where(s => s.Key.StartsWith(prefix, StringComparison.Ordinal)).ToArray();
             before = known.Length == 0 ? null : known.Sum(s => s.Value);
-            var key = prefix + locationId;
+            if (!isTest && _justRead.Remove(itemId))
+            {
+                // The API's numbers are from after this change, so what the stock was before it is not known.
+                before = null;
+                available = Data.Stock.GetValueOrDefault(key, available);
+            }
             after = known.Where(s => s.Key != key).Sum(s => s.Value) + available;
             if (!isTest)
             {
                 Data.Stock[key] = available;
                 Save();
             }
+            totalKnown = Data.StockRead.Contains(itemId)
+                || (before is not null && Data.Stock.Keys.Select(k => k[(k.IndexOf(':') + 1)..]).Distinct().All(l => Data.Stock.ContainsKey(prefix + l)));
             if (Data.ItemNames.TryGetValue(itemId, out var name)) Name(a, name);
         }
         a["available"] = after;
@@ -465,9 +516,11 @@ public sealed class ShopifyTracker : ISessionDataSource, IPeriodicService, IDisp
         a["previousAvailable"] = before is { } b ? b : -1;
         a["threshold"] = threshold;
         if (isTest) return null;
-        if (after <= 0) return before is null or > 0 ? ShopifyEventTypes.SoldOut : null;
-        if (before is <= 0) return ShopifyEventTypes.Restocked;
-        if (threshold > 0 && after <= threshold && (before is null || before > threshold)) return ShopifyEventTypes.LowStock;
+        var type = after <= 0 ? before is null or > 0 ? ShopifyEventTypes.SoldOut : null
+            : before is <= 0 ? ShopifyEventTypes.Restocked
+            : threshold > 0 && after <= threshold && (before is null || before > threshold) ? ShopifyEventTypes.LowStock : null;
+        if (type is null || totalKnown) return type;
+        _log.Info("Shopify", $"{(type == ShopifyEventTypes.SoldOut ? "Sold Out" : type == ShopifyEventTypes.LowStock ? "Low Stock" : "Restocked")} did not run for inventory item {itemId}: Cuebot does not know its stock at every location yet. Connect the Shopify API so it can ask.");
         return null;
     }
 
@@ -580,9 +633,14 @@ public sealed class ShopifyTracker : ISessionDataSource, IPeriodicService, IDisp
 
     // ---- catch-up ----
 
+    /// <summary>What to do when Shopify leaves out the buyers' names ("" while it sends them).</summary>
+    public string NamesNote => Api.CustomerNamesHidden
+        ? "Shopify does not give this app the buyers' names, so orders Cuebot reads itself say \"Someone\". " + ShopifyApi.CustomerDataHint : "";
+
     /// <summary>
-    /// Asks Shopify for orders paid recently (newer than the first connection, at most 24 hours back) and runs Order Paid
-    /// for those no delivery brought (an order already handled is skipped by its id). Returns a line for the UI.
+    /// Asks Shopify for orders paid recently (since the first connection, at most 24 hours back) and runs Order Paid
+    /// for those no delivery brought (an order already handled is skipped by its id). An older order only counts when its
+    /// payment is known to be recent: it is also listed when it merely changed, like being shipped. Returns a line for the UI.
     /// </summary>
     public async Task<string> CatchUpAsync(CancellationToken ct = default)
     {
@@ -595,15 +653,18 @@ public sealed class ShopifyTracker : ISessionDataSource, IPeriodicService, IDisp
             Data.CatchUpSince ??= now;
             since = Data.CatchUpSince.Value > now - CatchUpWindow ? Data.CatchUpSince.Value : now - CatchUpWindow;
         }
-        var search = $"financial_status:paid created_at:>'{since.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture)}'";
-        var orders = await Api.OrdersAsync(search, 100, ct).ConfigureAwait(false);
+        var search = $"financial_status:paid updated_at:>'{since.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture)}'";
+        var orders = await Api.OrdersAsync(search, 250, ct, byUpdate: true).ConfigureAwait(false);
+        if (Api.CustomerNamesHidden && !_namesWarned) _log.Warn("Shopify", NamesNote);
+        _namesWarned = Api.CustomerNamesHidden;
         var replayed = 0;
-        foreach (var json in orders.Reverse())
+        foreach (var (json, paidAt) in orders.Reverse())
         {
             if (JsonReaders.TryParse(json) is not { } order || order.Bool("test") || order.Has("cancelled_at")) continue;
             var created = ShopifyApi.Time(order.Str("processed_at")) ?? ShopifyApi.Time(order.Str("created_at"));
-            if (created is { } at && at <= since) continue;
-            if (await Replay(json, created is { } c ? now - c : TimeSpan.Zero, ct).ConfigureAwait(false)) replayed++;
+            var paid = paidAt ?? created;
+            if (paid is { } at && at <= since) continue;
+            if (await Replay(json, paid is { } p ? now - p : TimeSpan.Zero, ct).ConfigureAwait(false)) replayed++;
         }
         lock (_gate)
         {
@@ -622,7 +683,7 @@ public sealed class ShopifyTracker : ISessionDataSource, IPeriodicService, IDisp
     {
         var search = $"financial_status:paid created_at:>'{since.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture)}'";
         var orders = (await Api.OrdersAsync(search, 250, ct).ConfigureAwait(false))
-            .Select(o => JsonReaders.TryParse(o)).OfType<JsonElement>().Where(o => !o.Bool("test") && !o.Has("cancelled_at")).ToArray();
+            .Select(o => JsonReaders.TryParse(o.Json)).OfType<JsonElement>().Where(o => !o.Bool("test") && !o.Has("cancelled_at")).ToArray();
         var currency = orders.Select(o => o.Str("currency")).FirstOrDefault(c => c.Length > 0) ?? Data.Currency;
         return new ShopifyTotals(Math.Round(orders.Sum(o => o.Number("total_price")), 2), orders.Length,
             orders.Sum(o => o.Items("line_items").Sum(i => Math.Max(1, (int)i.Number("quantity")))), currency, since);

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Cuebot.Core;
 using Cuebot.Core.Actions;
+using Cuebot.Core.Events;
 using Cuebot.Core.Scripting;
 using Cuebot.Speech.Tests.Fakes;
 using Microsoft.Extensions.DependencyInjection;
@@ -65,6 +66,44 @@ public class ActionTests
         catch (IOException) { }
     }
 
+    [Fact]
+    public async Task Speak_ignores_bad_numbers_and_clamps_variable_values_without_changing_the_alias()
+    {
+        await using var h = await SpeechHarness.StartAsync();
+        var alias = Assert.Single(h.Settings.Aliases);
+        (alias.Rate, alias.Pitch, alias.Volume) = (4, -3, 50);
+        await RunAsync(h, "speech.speak", new() { ["text"] = "usual", ["wait"] = "true" });
+        var usual = h.Player.LastOptions!.Volume;
+        await RunAsync(h, "speech.speak", new() { ["text"] = "bad", ["wait"] = "true", ["rate"] = "1,5", ["pitch"] = "bad", ["volume"] = "" });
+        Assert.Equal(usual, h.Player.LastOptions!.Volume);
+        await RunAsync(h, "speech.speak", new() { ["text"] = "variable", ["wait"] = "true", ["rate"] = "%number%", ["pitch"] = "-50", ["volume"] = "150" });
+        Assert.Equal([(4, -3), (4, -3), (10, -10)], h.Engine.History.Select(c => (c.Rate, c.Pitch)));
+        Assert.Equal(usual * 2, h.Player.LastOptions!.Volume);
+        Assert.Equal((4, -3, 50), (alias.Rate, alias.Pitch, alias.Volume));
+    }
+
+    [Fact]
+    public async Task New_speech_settings_do_not_add_empty_fields_to_ordinary_steps()
+    {
+        await using var h = await SpeechHarness.StartAsync();
+        var speak = new SpeakSubAction(h.Service);
+        foreach (var field in new[] { "rate", "pitch", "volume" })
+            Assert.True(speak.Parameters.Single(p => p.Key == field).OmitDefault);
+    }
+
+    [Fact]
+    public async Task Speak_can_change_speed_pitch_and_volume_for_one_line()
+    {
+        await using var h = await SpeechHarness.StartAsync();
+
+        await RunAsync(h, "speech.speak", new() { ["text"] = "own", ["wait"] = "true", ["rate"] = "", ["volume"] = "" });
+        var usual = h.Player.LastOptions!.Volume;
+        await RunAsync(h, "speech.speak", new() { ["text"] = "changed", ["wait"] = "true", ["rate"] = "5", ["pitch"] = "-20", ["volume"] = "30" });
+
+        Assert.Equal([(0, 0), (5, -10)], h.Engine.History.Select(c => (c.Rate, c.Pitch)));
+        Assert.Equal(usual * 0.3f, h.Player.LastOptions!.Volume, 3);
+    }
+
     /// <summary>Runs one speech sub-action in a real action engine and returns the action's final arguments.</summary>
     private static async Task<Dictionary<string, object?>> RunAsync(SpeechHarness h, string type, Dictionary<string, string> parameters)
     {
@@ -95,7 +134,7 @@ public class ActionTests
             ],
         };
         Assert.True(await provider.GetRequiredService<ActionEngine>().RunAsync(action,
-            new Dictionary<string, object?> { ["user"] = "Bob", ["userId"] = "b1", ["platform"] = "Twitch" }));
+            new Dictionary<string, object?> { ["user"] = "Bob", ["userId"] = "b1", ["platform"] = "Twitch", ["number"] = 80 }));
         return capture.Args!;
     }
 
@@ -197,6 +236,68 @@ public class ActionTests
         Assert.Equal("Main", h.Users.Find("Twitch", "b1", null)!.Alias);
         Assert.Equal(1, args["stoppedCount"]);
         Assert.Equal(0, h.Service.QueueLength);
+    }
+
+    [Fact]
+    public async Task Stop_user_finds_the_texts_of_the_speak_step()
+    {
+        await using var h = await SpeechHarness.StartAsync();
+        h.Service.Paused = true;
+        await RunAsync(h, "speech.speak", new() { ["text"] = "%user% says hi" });
+        Assert.Equal("Bob", Assert.Single(h.Service.Queue).User);
+
+        Assert.Equal(1, (await RunAsync(h, "speech.stopUser", new()))["stoppedCount"]);
+        Assert.Equal(0, h.Service.QueueLength);
+    }
+
+    [Fact]
+    public async Task Stop_user_finds_the_texts_of_a_script()
+    {
+        await using var h = await SpeechHarness.StartAsync();
+        h.Service.Paused = true;
+        var context = new ActionRunContext(new ActionDefinition(), new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
+            { ["user"] = "Bob", ["userId"] = "b1", ["platform"] = "Twitch" }, null!, null!, null!, 0);
+        var speak = new SpeechScriptFunctions(h.Service).GetFunctions().Single(f => f.Name == "speech.speak");
+
+        await speak.Invoke(context, JsonSerializer.SerializeToElement(new { text = "from a script" }), CancellationToken.None);
+
+        Assert.Equal(0, h.Service.StopUser("Twitch", "someone else", null));
+        Assert.Equal(1, h.Service.StopUser("Twitch", "b1", null));
+    }
+
+    [Theory]
+    [InlineData("twitch.userBanned")]
+    [InlineData("twitch.userTimedOut")]
+    [InlineData("twitch.messageDeleted")]
+    public async Task Moderation_stops_a_viewers_words_but_not_the_actions_own(string moderation)
+    {
+        await using var h = await SpeechHarness.StartAsync();
+        h.Service.Paused = true;
+        var args = new Dictionary<string, object?>
+        {
+            ["user"] = "Bob", ["userId"] = "b1", ["platform"] = "Twitch", ["rawInput"] = "rude words", ["messageId"] = "m1",
+        };
+        void Speak(string text, Dictionary<string, object?> from) =>
+            _ = h.Service.SpeakAsync(text, new SpeakOptions { Source = "action" }.For(from, text));
+        Speak("Bob says: Rude words", args);
+        Speak("Bob loses this round", args);
+        // The announcement of the ban itself, even with the viewer's words in it.
+        Speak("Gone: rude words", new(args) { ["eventType"] = moderation });
+
+        h.Bus.Publish(new BotEvent(moderation, new Dictionary<string, object?> { ["userId"] = "b1", ["messageId"] = "m1" }));
+
+        Assert.Equal(["Bob loses this round", "Gone: rude words"], h.Service.Queue.Select(q => q.Text));
+    }
+
+    [Fact]
+    public async Task An_actions_voice_is_not_remembered_as_the_viewers_last_voice()
+    {
+        await using var h = await SpeechHarness.StartAsync();
+        h.Users.Update("Twitch", "b1", "Bob", u => u.LastVoice = "Main|e|v");
+
+        await RunAsync(h, "speech.speak", new() { ["text"] = "Welcome %user%", ["wait"] = "true" });
+
+        Assert.Equal("Main|e|v", h.Users.Find("Twitch", "b1", null)!.LastVoice);
     }
 
     [Fact]

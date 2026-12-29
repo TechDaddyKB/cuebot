@@ -31,6 +31,8 @@ public static class ActionDefinitionHash
             writer.Write(action.RandomAction);
             writer.Write(action.ConcurrentSubActions);
             Write(writer, action.SubActions);
+            if (action.SourceText == true) writer.Write("sourceText");
+            if (action.ContinueAfterFailure) writer.Write("continueAfterFailure");
         }
         return Convert.ToHexStringLower(SHA256.HashData(buffer.GetBuffer().AsSpan(0, (int)buffer.Length)));
     }
@@ -61,6 +63,7 @@ public static class ActionDefinitionHash
                 writer.Write(name);
                 Write(writer, children);
             }
+            if (step.AfterMiss is { } after) writer.Write("afterMiss:" + after);
         }
     }
 }

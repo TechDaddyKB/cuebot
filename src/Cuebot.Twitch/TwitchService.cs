@@ -15,7 +15,7 @@ namespace Cuebot.Twitch;
 /// WebSocket for incoming events, Helix (<see cref="Api"/>) for everything Cuebot does on Twitch, and the periodic
 /// token validation Twitch requires.
 /// </summary>
-public sealed class TwitchService : IConnectable, IAsyncDisposable, Cuebot.Core.Chat.IStreamLiveStatus
+public sealed class TwitchService : IConnectable, IAsyncDisposable, Cuebot.Core.Chat.IStreamLiveStatus, Cuebot.Core.Users.WatchTime.IViewerListSource
 {
     private static readonly TimeSpan ValidationInterval = TimeSpan.FromHours(1);
     private static readonly TimeSpan SignOutGrace = TimeSpan.FromSeconds(5);
@@ -503,6 +503,16 @@ public sealed class TwitchService : IConnectable, IAsyncDisposable, Cuebot.Core.
     /// <summary>Live per Helix when the broadcaster connected, then per stream online/offline events; null until checked.</summary>
     public bool? IsLive => Volatile.Read(ref _streamLive) switch { 1 => true, 2 => false, _ => null };
 
+    string Cuebot.Core.Users.WatchTime.IViewerListSource.Platform => TwitchChatAdapter.PlatformName;
+
+    TimeSpan? Cuebot.Core.Users.WatchTime.IViewerListSource.Interval =>
+        IsAuthorized && Settings.PresentViewersIntervalSeconds > 0 && Settings.Scopes.Contains(TwitchScopes.ReadChatters)
+            ? TwitchPoller.IntervalOf(Settings.PresentViewersIntervalSeconds) : null;
+
+    int Cuebot.Core.Users.WatchTime.IViewerListSource.Limit => TwitchApi.MaxChatters;
+
+    IReadOnlyCollection<string> Cuebot.Core.Users.WatchTime.IViewerListSource.OwnUserIds => [Settings.UserId, Settings.Bot.UserId];
+
     private void SetStreamLive(bool live) => Volatile.Write(ref _streamLive, live ? 1 : 2);
 
     /// <summary>Publishes an event through the router, which adds Streamer.bot's argument names and memory-based values.</summary>
@@ -510,9 +520,22 @@ public sealed class TwitchService : IConnectable, IAsyncDisposable, Cuebot.Core.
     {
         if (e.Type == TwitchEventTypes.StreamOnline) SetStreamLive(true);
         else if (e.Type == TwitchEventTypes.StreamOffline) SetStreamLive(false);
-        var routedEvents = _router.Route(e);   // first, so a session that just ended forgets its channels before the lookup below
+        var defer = _bus.FiltersChat;
+        var routedEvents = _router.Route(e, deferChat: defer);   // first, so a session that just ended forgets its channels before the lookup below
         LookUpSharedChatUsers(e);
-        foreach (var routed in routedEvents) _bus.Publish(routed);
+        PublishRouted(_bus, routedEvents, defer ? _router : null);
+    }
+
+    /// <summary>What was made from a chat message (a pyramid) does not go out when auto-moderation kept the message back.</summary>
+    internal static void PublishRouted(EventBus bus, IReadOnlyList<BotEvent> events, TwitchEventRouter? deferred = null, DateTimeOffset? sentAt = null)
+    {
+        foreach (var e in events)
+        {
+            if (e.Type != TwitchEventTypes.ChatMessage) { bus.Publish(e); continue; }
+            var message = deferred is not null && sentAt.HasValue ? new BotEvent(e.Type, e.Args) { MessageSentAt = sentAt } : e;
+            if (!bus.TryPublish(message)) return;
+            deferred?.AcceptedChat(bus, message);
+        }
     }
 
     /// <summary>Fetches the name and picture of shared chat channels Cuebot has not seen, without holding up the event.</summary>
@@ -714,11 +737,14 @@ internal sealed class TwitchPoller(TwitchApi api, TwitchSettings settings, Actio
         LoopAsync(settings.PresentViewersIntervalSeconds, PollPresentAsync, "present viewers", ct),
         LoopAsync(settings.UpcomingAdWarnings ? AdScheduleIntervalSeconds : 0, PollAdScheduleAsync, "ad schedule", ct));
 
+    /// <summary>Asked for more often than this, it stays at 15 seconds.</summary>
+    internal static TimeSpan IntervalOf(int seconds) => TimeSpan.FromSeconds(Math.Max(15, seconds));
+
     private async Task LoopAsync(int seconds, Func<CancellationToken, Task> poll, string what, CancellationToken ct)
     {
         if (seconds <= 0) return;
         var warned = false;
-        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(Math.Max(15, seconds)), time);
+        using var timer = new PeriodicTimer(IntervalOf(seconds), time);
         try
         {
             while (await timer.WaitForNextTickAsync(ct).ConfigureAwait(false))
@@ -785,7 +811,7 @@ internal sealed class TwitchPoller(TwitchApi api, TwitchSettings settings, Actio
 
     private async Task PollAdScheduleAsync(CancellationToken ct)
     {
-        if (!settings.Scopes.Contains(TwitchScopes.ReadAds) && !settings.Scopes.Contains(TwitchScopes.ManageAds)) return;
+        if (!settings.Scopes.Contains(TwitchScopes.ReadAds)) return;
         if (await api.GetStreamAsync(null, ct).ConfigureAwait(false) is null) return;
         var schedule = await api.GetAdScheduleAsync(ct).ConfigureAwait(false);
         if (_ads.Check(schedule, time.GetUtcNow()) is { } warning) publish(warning);

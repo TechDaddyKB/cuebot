@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Text.Json;
+using Cuebot.Core.Actions;
 using Cuebot.Core;
 using Cuebot.Core.Events;
 using Cuebot.Core.Logging;
@@ -41,6 +42,8 @@ public sealed class VeadotubeService : StreamAppConnection
     /// <summary>
     /// Boolean nodes whose first value is still expected (until the time given). veadotube mini 2.2 does not answer a
     /// boolean "get" while it has no value, so a value arriving after this is a change from "off", not the first read.
+    /// veadotube answers in order, so the node list Cuebot asks for right after the "get" also ends the wait: without it,
+    /// a press within the first second would be taken for the first read. The time is only the fallback.
     /// </summary>
     private readonly ConcurrentDictionary<string, DateTimeOffset> _firstRead = new();
     private static readonly TimeSpan FirstReadWindow = TimeSpan.FromSeconds(1);
@@ -51,6 +54,7 @@ public sealed class VeadotubeService : StreamAppConnection
     private volatile IReadOnlyList<VeadotubeNode> _nodes = [];
     private volatile VeadotubeInstance? _instance;
     private (string Name, string Id, string Version)? _info;
+    private string? _warnedSameName;
 
     /// <summary>A state picture is only asked for when its hash changed; this many states per node at most.</summary>
     private const int MaxThumbnails = 64;
@@ -182,6 +186,8 @@ public sealed class VeadotubeService : StreamAppConnection
         {
             var known = _nodes;
             _nodes = message.Entries;
+            _firstRead.Clear();
+            var firstReads = false;
             foreach (var node in message.Entries)
             {
                 var isNew = !known.Contains(node);
@@ -197,12 +203,14 @@ public sealed class VeadotubeService : StreamAppConnection
                 {
                     _firstRead[Key(node)] = DateTimeOffset.UtcNow + FirstReadWindow;
                     await SendAsync(VeadotubeProtocol.BooleanGet(node), ct).ConfigureAwait(false);
+                    firstReads = true;
                 }
                 else if (isNew && node.Type == VeadotubeProtocol.NumberType)
                 {
                     await SendAsync(VeadotubeProtocol.NumberGet(node), ct).ConfigureAwait(false);
                 }
             }
+            if (firstReads) await SendAsync(VeadotubeProtocol.ListNodes(), ct).ConfigureAwait(false);
             UpdateStatus();
             return;
         }
@@ -298,6 +306,7 @@ public sealed class VeadotubeService : StreamAppConnection
             ["state"] = StateName(key, stateId),
             ["stateId"] = stateId,
             ["previousState"] = StateName(key, before ?? ""),
+            ["previousStateId"] = before ?? "",
             ["nodeName"] = NodeName(from),
             ["nodeId"] = from.Id,
         });
@@ -377,7 +386,7 @@ public sealed class VeadotubeService : StreamAppConnection
         EnsureConnected();
         return FindNode(type, nameOrId) ?? throw new StreamAppRequestException(nameOrId.Trim().Length == 0
             ? $"This veadotube has no {what}."
-            : $"veadotube has no {what} called '{nameOrId.Trim()}'.");
+            : $"veadotube has no {what} called '{nameOrId.Trim()}'.").AsMiss(StepMiss.TargetNotFound);
     }
 
     // ---- Targets ----
@@ -389,13 +398,27 @@ public sealed class VeadotubeService : StreamAppConnection
     internal IVeadotubeTarget Target(string instance)
     {
         var wanted = instance.Trim();
-        if (wanted.Length == 0 || IsConnectedOne(wanted)) return new LiveTarget(this);
-        if (VeadotubeInstances.IsAddress(wanted)) return new VeadotubeRemoteTarget(_http, wanted, wanted);
+        if (wanted.Length == 0) return new LiveTarget(this);
+        if (VeadotubeInstances.IsAddress(wanted)) return IsConnectedOne(wanted) ? new LiveTarget(this) : new VeadotubeRemoteTarget(_http, wanted, wanted);
         var instances = _discover();
+        WarnAboutSameName(instances, wanted);
+        if (IsConnectedOne(wanted)) return new LiveTarget(this);
         var picked = VeadotubeInstances.Pick(instances, wanted) ?? throw new StreamAppRequestException(instances.Count == 0
             ? "No veadotube is open."
-            : $"No open veadotube matches '{wanted}' (open: {string.Join(", ", instances.Select(i => i.Name))}).");
+            : $"No open veadotube matches '{wanted}' (open: {string.Join(", ", instances.Select(i => i.Name))}).")
+            .AsMiss(instances.Count == 0 ? StepMiss.NotConnected : StepMiss.TargetNotFound);
         return _instance?.Id == picked.Id ? new LiveTarget(this) : new VeadotubeRemoteTarget(_http, picked.Server, picked.Name);
+    }
+
+    // Once for each set of open veadotubes, not for every step.
+    private void WarnAboutSameName(IReadOnlyList<VeadotubeInstance> instances, string wanted)
+    {
+        var same = instances.Where(i => string.Equals(i.Name, wanted, StringComparison.OrdinalIgnoreCase)
+                                             || string.Equals(i.Type, wanted, StringComparison.OrdinalIgnoreCase)).ToArray();
+        if (same.Length < 2) return;
+        var servers = string.Join(", ", same.Select(i => i.Server));
+        if (Interlocked.Exchange(ref _warnedSameName, servers) == servers) return;
+        Log.Warn(Name, $"{same.Length} open veadotubes are called '{wanted}', so a step may change the wrong one. Type the address in the step instead ({servers}).");
     }
 
     private bool IsConnectedOne(string wanted)
@@ -435,7 +458,7 @@ public sealed class VeadotubeService : StreamAppConnection
 
     /// <summary>
     /// Changes the avatar state: "set" (show only this state), "push" (show it on top), "pop" (take it off), "toggle"
-    /// (push or pop), "clear" (back to the bottom state; no state needed) or "random" (set a random state: from the
+    /// (push, or pop when it is anywhere on the stack), "clear" (forget the states below; no state needed) or "random" (set a random state: from the
     /// comma-separated <paramref name="state"/> list, or any). Returns the state id sent.
     /// </summary>
     public Task<string?> ChangeStateAsync(string mode, string state, string node = "", CancellationToken ct = default) =>
@@ -467,7 +490,7 @@ public sealed class VeadotubeService : StreamAppConnection
         {
             var pool = state.Trim().Length == 0 ? states.Select(st => st.Id).ToArray()
                 : state.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Select(w => Resolve(states, w)).ToArray();
-            if (pool.Length == 0) throw new StreamAppRequestException($"{target.Label} has no avatar states to pick from.");
+            if (pool.Length == 0) throw new StreamAppRequestException($"{target.Label} has no avatar states to pick from.").AsMiss(StepMiss.TargetNotFound);
             var others = pool.Where(p => p != before).ToArray();
             id = (others.Length > 0 ? others : pool)[Random.Shared.Next(others.Length > 0 ? others.Length : pool.Length)];
             @event = "set";
@@ -501,7 +524,7 @@ public sealed class VeadotubeService : StreamAppConnection
             var known = list.FirstOrDefault(s => string.Equals(s.Name, wanted, StringComparison.OrdinalIgnoreCase))
                         ?? list.FirstOrDefault(s => string.Equals(s.Id, wanted, StringComparison.OrdinalIgnoreCase));
             if (known is null && list.Count > 0)
-                throw new StreamAppRequestException($"{target.Label} has no avatar state '{wanted}' (it has: {string.Join(", ", list.Select(s => s.Name))}).");
+                throw new StreamAppRequestException($"{target.Label} has no avatar state '{wanted}' (it has: {string.Join(", ", list.Select(s => s.Name))}).").AsMiss(StepMiss.TargetNotFound);
             return known?.Id ?? wanted;
         }
     }

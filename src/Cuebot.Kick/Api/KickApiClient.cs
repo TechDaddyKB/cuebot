@@ -14,6 +14,8 @@ namespace Cuebot.Kick.Api;
 internal sealed class KickApiClient(HttpClient http, KickEndpoints endpoints, IKickTokenSource tokens)
 {
     public const int MaxChatLength = 500;
+    public const int MaxTags = 10;
+    public const int MaxLivestreamPageSize = 1000;
 
     // ---- users & channels ----
 
@@ -153,8 +155,8 @@ internal sealed class KickApiClient(HttpClient http, KickEndpoints endpoints, IK
 
     public async Task<KickCategory?> GetCategoryAsync(long id, CancellationToken ct)
     {
-        using var doc = await ReadPublicAsync("public/v1/categories/" + id.ToString(CultureInfo.InvariantCulture), ct).ConfigureAwait(false);
-        return doc.RootElement.Prop("data") is { } data ? ParseCategory(data) : null;
+        using var doc = await ReadPublicAsync("public/v2/categories?id=" + id.ToString(CultureInfo.InvariantCulture), ct).ConfigureAwait(false);
+        return doc.RootElement.Items("data").Select(ParseCategory).FirstOrDefault(c => c.Id == id);
     }
 
     // ---- live streams ----
@@ -168,11 +170,24 @@ internal sealed class KickApiClient(HttpClient http, KickEndpoints endpoints, IK
         return doc.RootElement.Items("data").Select(ParseLivestream).ToArray();
     }
 
+    /// <summary>
+    /// GET /public/v1/livestreams?sort=viewer_count (deprecated, but the only list Kick sorts by viewers): the user ids of
+    /// the most watched streams, up to 100.
+    /// </summary>
+    public async Task<IReadOnlyList<long>> GetMostWatchedUserIdsAsync(long? categoryId, string? language, int limit, CancellationToken ct)
+    {
+        var query = "sort=viewer_count&limit=" + Math.Clamp(limit, 1, 100).ToString(CultureInfo.InvariantCulture);
+        if (categoryId is > 0) query += "&category_id=" + categoryId.Value.ToString(CultureInfo.InvariantCulture);
+        if (!string.IsNullOrWhiteSpace(language)) query += "&language=" + Uri.EscapeDataString(language.Trim().ToLowerInvariant());
+        using var doc = await ReadPublicAsync("public/v1/livestreams?" + query, ct).ConfigureAwait(false);
+        return doc.RootElement.Items("data").Select(l => l.Long("broadcaster_user_id")).Where(id => id > 0).ToArray();
+    }
+
     /// <summary>GET /public/v2/livestreams: live streams, optionally in one category or language (one page, oldest first).</summary>
     public async Task<(IReadOnlyList<KickLivestream> Items, string NextCursor)> GetLivestreamsAsync(long? categoryId, string? languageCode, int limit,
         string? cursor, CancellationToken ct)
     {
-        var query = new List<string> { "limit=" + Math.Clamp(limit, 1, 100).ToString(CultureInfo.InvariantCulture) };
+        var query = new List<string> { "limit=" + Math.Clamp(limit, 1, MaxLivestreamPageSize).ToString(CultureInfo.InvariantCulture) };
         if (categoryId is > 0) query.Add("category_id=" + categoryId.Value.ToString(CultureInfo.InvariantCulture));
         if (!string.IsNullOrWhiteSpace(languageCode)) query.Add("language_code=" + Uri.EscapeDataString(languageCode.Trim().ToLowerInvariant()));
         if (!string.IsNullOrWhiteSpace(cursor)) query.Add("cursor=" + Uri.EscapeDataString(cursor));
@@ -524,12 +539,28 @@ internal sealed class KickApiClient(HttpClient http, KickEndpoints endpoints, IK
         return (response.StatusCode, await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false));
     }
 
+    /// <summary>The reasons Kick gives in <c>data</c> when it refuses an ad break or the enrolment in ads.</summary>
+    private static readonly Dictionary<string, string> AdProblems = new(StringComparer.Ordinal)
+    {
+        ["CHANNEL_IS_NOT_LIVE"] = "Kick only runs ads while you are live.",
+        ["CHANNEL_NOT_OPTED_IN"] = "Your channel does not take part in Kick's ads yet. Enrol in ads first.",
+        ["ADS_BLOCKED"] = "Kick has blocked ads on your channel.",
+        ["ADS_RESTRICTED"] = "Kick has restricted ads on your channel.",
+        ["AD_BREAK_ACTIVE"] = "An ad break is already running.",
+        ["MAX_AD_BREAKS_REACHED"] = "You have used all the ad breaks Kick allows for now. Try again later.",
+        ["AUTO_ADS_ACTIVE"] = "Kick runs ads by itself on your channel, so you cannot start one.",
+        ["CHANNEL_NOT_FOUND"] = "Kick could not find your channel.",
+        ["CHANNEL_IS_LIVE"] = "Kick does not allow this while you are live. End your stream first.",
+        ["CHANNEL_NEVER_STREAMED"] = "Stream on Kick at least once first.",
+    };
+
     private static string Describe(HttpStatusCode status, string body, KickAccount account)
     {
         var message = "";
         try
         {
             using var doc = JsonDocument.Parse(body);
+            if (AdProblems.TryGetValue(doc.RootElement.Str("data"), out var problem)) return problem;
             message = doc.RootElement.Str("message");
         }
         catch (JsonException)

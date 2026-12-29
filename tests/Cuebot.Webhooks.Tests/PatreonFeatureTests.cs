@@ -181,6 +181,26 @@ public sealed class PatreonFeatureTests : IDisposable
     }
 
     [Fact]
+    public void Patreons_own_test_sends_are_tests_and_change_no_totals()
+    {
+        var root = JsonNode.Parse(Pledge)!;
+        root["data"]!["relationships"]!["campaign"]!["data"]!["id"] = PatreonWebhookHandler.TestCampaignId;
+        root["data"]!["attributes"]!["pledge_relationship_start"] = "2025-03-02T13:37:00.000+00:00";
+        root["data"]!["attributes"]!["last_charge_date"] = "2025-03-02T13:37:00.000+00:00";
+        var body = root.ToJsonString();
+        for (var click = 0; click < 2; click++) Assert.Equal(WebhookOutcome.Handled, Send("members:pledge:create", body));
+        Assert.Equal(2, _h.Events(PatreonEventTypes.PledgeCreated).Count());
+        var e = Last(PatreonEventTypes.PledgeCreated);
+        Assert.Equal((true, false), (e.Args["isTest"], e.Args["isStale"]));
+        Assert.Equal(WebhookOutcome.Handled, Send("members:pledge:update", body));
+        Assert.Equal("upgrade", Last(PatreonEventTypes.PledgeUpdated).Args["direction"]);
+        Assert.Equal(0, _patreon.Tracker.Totals().PaidCount);
+
+        Assert.Equal(WebhookOutcome.Handled, Send("members:pledge:create", Pledge));
+        Assert.Equal((false, 1), (Last(PatreonEventTypes.PledgeCreated).Args["isTest"], _patreon.Tracker.Totals().PaidCount));
+    }
+
+    [Fact]
     public void Tier_filter_matches_titles_with_commas_lists_and_picks_by_id()
     {
         var gold = Pledge.Replace("\"title\": \"Supporter\"", "\"title\": \"Gold, Silver & Bronze\"", StringComparison.Ordinal);
@@ -188,6 +208,7 @@ public sealed class PatreonFeatureTests : IDisposable
         var e = Last(PatreonEventTypes.PledgeCreated);
         var trigger = Trigger(PatreonEventTypes.PledgeCreated);
         Assert.Equal(["Gold, Silver & Bronze"], (List<string>)e.Args["tiers"]!);
+        Assert.Equal("Gold, Silver & Bronze 7654321", Cuebot.Core.Actions.VariableResolver.Format(e.Args["tiers"]) + " " + Cuebot.Core.Actions.VariableResolver.Format(e.Args["tierIds"]));
         Assert.True(Matches(trigger, e, new() { ["tier"] = "gold, silver & bronze" }));
         // In a list, a title with commas is named by its pick ("Title #id") instead.
         Assert.False(Matches(trigger, e, new() { ["tier"] = "Fan, Gold" }));
@@ -397,6 +418,32 @@ public sealed class PatreonFeatureTests : IDisposable
     }
 
     [Fact]
+    public async Task The_previous_pledge_is_monthly_and_in_the_campaigns_currency()
+    {
+        _patreon.Options.AccessToken = "creator-access";
+        await _patreon.Tracker.ConnectAsync();
+
+        // The history has a yearly pledge's whole payment: 36 a year was 3 a month.
+        _api.PreviousCents = 3600;
+        Send("members:pledge:update", Edit(Pledge, member: m =>
+        {
+            m["pledge_cadence"] = 12;
+            m["currently_entitled_amount_cents"] = 12000;
+        }));
+        var yearly = Last(PatreonEventTypes.PledgeUpdated);
+        Assert.Equal(("upgrade", 3m, 10m), (yearly.Args["direction"], yearly.Args["previousAmount"], yearly.Args["amount"]));
+
+        // A patron who pays in euros: that number is not dollars, so the member list's amount stays.
+        _api.PreviousCurrency = "EUR";
+        Send("members:pledge:update", Edit(Pledge, member: m =>
+        {
+            m["pledge_cadence"] = 12;
+            m["currently_entitled_amount_cents"] = 24000;
+        }));
+        Assert.Equal((10m, 20m), (Last(PatreonEventTypes.PledgeUpdated).Args["previousAmount"], Last(PatreonEventTypes.PledgeUpdated).Args["amount"]));
+    }
+
+    [Fact]
     public async Task Posts_say_whether_they_are_for_paying_patrons()
     {
         _patreon.Options.AccessToken = "creator-access";
@@ -433,6 +480,32 @@ public sealed class PatreonFeatureTests : IDisposable
         Assert.True(_api.Requests.Count - before <= 2);
         _patreon.Tracker.Tick(_clock.GetUtcNow().AddHours(7));
         Assert.True(_api.Requests.Count - before <= 2);
+    }
+
+    [Fact]
+    public async Task Too_many_requests_waits_as_long_as_patreon_asks_and_tries_once_more()
+    {
+        _patreon.Options.AccessToken = "creator-access";
+        var waits = new List<TimeSpan>();
+        _patreon.Tracker.Api.Delay = (by, _) =>
+        {
+            waits.Add(by);
+            return Task.CompletedTask;
+        };
+        _api.TooManyRequests = 1;
+        _api.RetryAfterSeconds = 9;
+        Assert.Equal("123456", await _patreon.Tracker.Api.CampaignIdAsync(default));
+        Assert.Equal([TimeSpan.FromSeconds(9)], waits);
+
+        _api.TooManyRequests = 5;   // once more only
+        var ex = await Assert.ThrowsAsync<HttpRequestException>(() => _patreon.Tracker.Api.CampaignIdAsync(default));
+        Assert.Contains("asked too often", ex.Message, StringComparison.Ordinal);
+        Assert.Equal(3, _api.TooManyRequests);
+
+        _api.RetryAfterSeconds = 1800;   // half an hour is not waited for
+        ex = await Assert.ThrowsAsync<HttpRequestException>(() => _patreon.Tracker.Api.CampaignIdAsync(default));
+        Assert.Contains("30 minute(s)", ex.Message, StringComparison.Ordinal);
+        Assert.Equal((2, 2), (_api.TooManyRequests, waits.Count));
     }
 
     [Fact]
@@ -522,6 +595,10 @@ public sealed class PatreonFeatureTests : IDisposable
         public string ValidToken { get; set; } = "creator-access";
         public bool RefreshRefused { get; set; }
         public bool Paused { get; set; }
+        public int TooManyRequests { get; set; }
+        public int RetryAfterSeconds { get; set; }
+        public int PreviousCents { get; set; } = 300;
+        public string PreviousCurrency { get; set; } = "USD";
         private bool _created;
 
         public Member[] Members { get; set; } =
@@ -544,6 +621,11 @@ public sealed class PatreonFeatureTests : IDisposable
                 return Json(HttpStatusCode.OK, $$"""{"access_token":"{{ValidToken}}","refresh_token":"refresh-2","expires_in":2678400,"token_type":"Bearer"}""");
             }
             if (request.Headers.Authorization?.Parameter != ValidToken) return Json(HttpStatusCode.Unauthorized, """{"errors":[{"status":"401"}]}""");
+            if (TooManyRequests > 0)
+            {
+                TooManyRequests--;
+                return Json((HttpStatusCode)429, $$"""{"errors":[{"code_name":"RequestThrottled","status":"429","title":"You have made too many attempts. Please try again later.","retry_after_seconds":{{RetryAfterSeconds}}}]}""");
+            }
             return (request.Method.Method, path) switch
             {
                 ("GET", "/api/oauth2/v2/identity") => Json(HttpStatusCode.OK,
@@ -559,7 +641,7 @@ public sealed class PatreonFeatureTests : IDisposable
                     {"data":{"id":"x","type":"member"},"included":[
                       {"id":"e1","type":"pledge-event","attributes":{"type":"pledge_start","amount_cents":300,"currency_code":"USD","tier_title":"Fan","date":"2026-01-01T00:00:00.000+00:00"}},
                       {"id":"e2","type":"pledge-event","attributes":{"type":"pledge_upgrade","amount_cents":1000,"currency_code":"USD","tier_title":"Gold","date":"2026-10-27T12:59:00.000+00:00"}}]}
-                    """),
+                    """.Replace("\"amount_cents\":300,\"currency_code\":\"USD\"", $"\"amount_cents\":{PreviousCents},\"currency_code\":\"{PreviousCurrency}\"", StringComparison.Ordinal)),
                 ("GET", "/api/oauth2/v2/posts/77") => Json(HttpStatusCode.OK,
                     """{"data":{"id":"77","type":"post","attributes":{"title":"Behind the scenes","url":"/posts/bts-77","is_paid":true,"is_public":false,"tiers":["2222222"]}}}"""),
                 ("GET", "/api/oauth2/v2/webhooks") => Json(HttpStatusCode.OK, _created ? "{\"data\":[" + Hook() + "]}" : """{"data":[]}"""),

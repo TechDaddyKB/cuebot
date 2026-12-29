@@ -6,6 +6,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using Cuebot.Core.Actions;
 
 namespace Cuebot.Discord;
 
@@ -50,10 +51,10 @@ public sealed partial class DiscordRestClient
     /// <param name="needs">What the bot needs for this call, used in the message for 403 answers (e.g. "Send Messages").</param>
     /// <returns>The JSON answer, or null for 204 No Content.</returns>
     public async Task<JsonElement?> SendAsync(HttpMethod method, string path, JsonNode? body, string? needs, CancellationToken ct,
-        bool authorize = true, string? auditReason = null)
+        bool authorize = true, string? auditReason = null, Func<HttpContent>? content = null)
     {
         var token = _token().Trim();
-        if (authorize && token.Length == 0) throw new InvalidOperationException("No Discord bot token saved. Paste it on the Discord bot page first.");
+        if (authorize && token.Length == 0) throw new InvalidOperationException("No Discord bot token saved. Paste it on the Discord bot page first.").AsMiss(StepMiss.NotConnected);
         var route = RouteKey(method, path);
         var state = _routes.GetOrAdd(route, _ => new RouteState());
         for (var attempt = 1; ; attempt++)
@@ -68,7 +69,8 @@ public sealed partial class DiscordRestClient
                 if (authorize) request.Headers.Authorization = new AuthenticationHeaderValue("Bot", token);
                 if (!string.IsNullOrWhiteSpace(auditReason))
                     request.Headers.TryAddWithoutValidation("X-Audit-Log-Reason", Uri.EscapeDataString(auditReason.Trim()));
-                if (body is not null) request.Content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json");
+                if (content is not null) request.Content = content();   // built again for every attempt
+                else if (body is not null) request.Content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json");
                 response = await _http.SendAsync(request, ct).ConfigureAwait(false);
                 Remember(state, response);
             }
@@ -147,6 +149,8 @@ public sealed partial class DiscordRestClient
     private static string? Header(HttpResponseMessage response, string name) =>
         response.Headers.TryGetValues(name, out var values) ? values.FirstOrDefault() : null;
 
+    private const int UnknownChannel = 10003;
+
     /// <summary>A plain message for a failed call (docs: JSON Error Codes).</summary>
     internal static DiscordApiException Explain(HttpStatusCode status, string body, string? needs)
     {
@@ -167,7 +171,7 @@ public sealed partial class DiscordRestClient
             50013 => $"The bot is missing a permission{(needs is null ? "" : $": it needs {needs}")}. Give the bot's role that " +
                      "permission in Server Settings → Roles (or in the channel's Permissions).",
             50001 => $"The bot cannot see that channel. Give the bot's role \"View Channel\"{(needs is null ? "" : $" and {needs}")} there.",
-            10003 => "Discord does not know that channel. It may have been deleted, or the bot is not in that server.",
+            UnknownChannel => "Discord does not know that channel. It may have been deleted, or the bot is not in that server.",
             10008 => "Discord does not know that message. It may have been deleted already.",
             10007 => "That person is not a member of the server.",
             10011 => "Discord does not know that role. It may have been deleted.",
@@ -175,6 +179,7 @@ public sealed partial class DiscordRestClient
             10004 => "The bot is not in that server. Invite it with the button on the Discord bot page.",
             10062 => "That slash command use is too old to answer (Discord allows 15 minutes).",
             50007 => "Discord does not let the bot message that person (they may block direct messages from server members).",
+            40005 => "Discord says the file is too big for that server.",
             50006 => "Discord does not allow an empty message. Type some text or fill in the embed.",
             50035 => $"Discord did not accept what was sent: {message}{Details(body)}",
             _ => status switch
@@ -185,7 +190,8 @@ public sealed partial class DiscordRestClient
                 _ => $"Discord answered {(int)status}{(message.Length > 0 ? ": " + message : "")}",
             },
         };
-        return new DiscordApiException(text, status, code);
+        var error = new DiscordApiException(text, status, code);
+        return code == UnknownChannel ? error.AsMiss(StepMiss.TargetNotFound) : error;
     }
 
     /// <summary>The first field error of a 50035 answer ("content: Must be 2000 or fewer in length.").</summary>

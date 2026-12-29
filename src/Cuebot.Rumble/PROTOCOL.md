@@ -8,7 +8,7 @@ notice. Cuebot re-implements the protocols; no code was copied.
 Sources:
 
 - Rumble FAQ, "Rumble's Live Stream API":
-  <https://rumblefaq.groovehq.com/help/how-to-use-rumble-s-live-stream-api> (official, includes a sample response)
+  <https://rumble.support/help/how-to-use-rumble-s-live-stream-api> (official, includes a sample response)
 - cocorum source: `src/cocorum/__init__.py` (Live Stream API), `chatapi.py` (SSE chat, sending),
   `servicephp.py` + `utils.py` (login and password hashing), `static.py` (URLs, timings), and
   `tests/test_chatapi_sse.py` (SSE event shapes): <https://github.com/thelabcat/cocorum>
@@ -19,7 +19,8 @@ Sources:
 `GET <url from rumble.com → Account → Live Stream API>`; the URL carries a private key in its query string
 (e.g. `https://rumble.com/-livestream-api/get-data?key=...`). Cuebot never logs it (`LiveStreamApiUrl.Redact`).
 
-- **Polling:** Rumble asks for at most one request every 5 s; Cuebot defaults to 10 s and backs off on HTTP 429.
+- **Polling:** the official page gives no limit. cocorum says Rumble asks for at most one request every 5 s, so
+  Cuebot never asks more often. Cuebot defaults to 10 s and backs off on HTTP 429.
 - **Top level:** `now` (unix seconds, server clock), `type` (`user`/`channel`), `user_id`, `username`,
   `channel_id`, `channel_name`, `max_num_results` (50).
 - `followers`: `num_followers`, `num_followers_total`, `latest_follower`, `recent_followers[]` of
@@ -37,6 +38,10 @@ Sources:
 
 Every response repeats the *recent* windows, so Cuebot diffs successive responses (`ActivityTracker`,
 `NewItemFilter`): the first response after connecting is history and publishes nothing.
+
+While the chat stream (section 2) is not connected, chat and rants come from here. The page does not say whether a rant
+is also in `recent_messages`, so messages and rants are matched between the two sources separately (`ChatEchoFilter`: name,
+text, time, and for rants the amount). A rant is announced once when the chat stream drops or comes back.
 
 ## 2. Live chat stream (unofficial)
 

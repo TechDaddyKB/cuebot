@@ -29,15 +29,15 @@ public sealed class IntegrationStatusTests : IAsyncDisposable
     // Cuebot's own parts: nothing outside Cuebot to try them with, or (Steam games) never listed on the page.
     private static readonly string[] OwnTypes =
     [
-        "audio", "chat", "code", "command", "commands", "core", "credits", "cuebot", "custom", "decks", "desktop", "giveaways", "goals",
-        "groups", "hotkeys", "input", "media", "overlays", "points", "polls", "pronouns", "quotes", "requests", "speech", "spending",
-        "steam", "store", "streamTotals", "subathon", "timers", "users", "variables", "websocket",
+        "audio", "automod", "chat", "chatGame", "code", "command", "commands", "core", "credits", "cuebot", "custom", "decks", "desktop", "giveaways", "goals",
+        "groups", "hotkeys", "input", "media", "overlays", "wheel", "points", "polls", "pronouns", "quotes", "requests", "speech", "spending",
+        "steam", "store", "streamTotals", "subathon", "timers", "users", "variables", "viewerQueue", "websocket",
     ];
 
     private static readonly string[] OwnPages =
     [
-        "Dashboard", "Chat", "Actions", "Chat Commands", "History", "Queues", "Timers", "Users & Groups", "Variables", "Watchers",
-        "Game categories", "Quotes", "Credits", "Top Spenders", "Totals & Corrections", "Subathon & Goals", "Points", "Games & Commands",
+        "Dashboard", "Chat", "Actions", "Chat Commands", "History", "Queues", "Timers", "Users & Groups", "Auto-moderation", "Variables", "Watchers",
+        "Game categories", "Quotes", "Credits", "Top Spenders", "Totals & Corrections", "Subathon & Goals", "Points", "Games & Commands", "Chat games", "Viewer queue",
         "Giveaways & Store", "Phone & Web Decks", "Hotkeys", "Media Requests", "Scripting", "Settings",
     ];
 
@@ -200,9 +200,9 @@ public sealed class IntegrationStatusTests : IAsyncDisposable
         Assert.False(new MaturityBadge().IsVisible);
         Assert.False(new MaturityBadge { Platform = "linux", Status = "cuebot-mac" }.IsVisible);
         Assert.True(new MaturityBadge { Platform = "macos", Status = "cuebot-mac" }.IsVisible);
-        // Now playing: tried on Linux, not on Windows.
+        // Now playing: tried on both.
         Assert.False(new MaturityBadge { Platform = "linux", Status = "now-playing" }.IsVisible);
-        Assert.Equal("Untested", new MaturityBadge { Platform = "windows", Status = "now-playing" }.Content);
+        Assert.False(new MaturityBadge { Platform = "windows", Status = "now-playing" }.IsVisible);
         // Rows of pickers stay calm: only what nobody tried.
         Assert.False(new MaturityTag { Status = "streamloots" }.IsVisible);
         Assert.True(new MaturityTag { Status = "vrchat" }.IsVisible);
@@ -259,8 +259,8 @@ public sealed class IntegrationStatusTests : IAsyncDisposable
 
         vm.SelectedPage = vm.Pages.OfType<DonationsViewModel>().Single();
         Pump();
-        Assert.Equal(["pally", "tipeeestream", "treatstream"], window.GetVisualDescendants().OfType<MaturityTag>()
-            .Where(t => t.IsEffectivelyVisible).Select(t => t.Status!).Order());
+        // Every donation service was tried at least in part, so none is marked in the list.
+        Assert.Empty(window.GetVisualDescendants().OfType<MaturityTag>().Where(t => t.IsEffectivelyVisible).Select(t => t.Status!));
         Speech.UiPump.Save(window, "maturity-donations");
         window.Close();
     }

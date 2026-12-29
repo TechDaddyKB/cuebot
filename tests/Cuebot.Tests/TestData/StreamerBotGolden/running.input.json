@@ -1,0 +1,163 @@
+{
+  "data": {
+    "actions": [
+      {
+        "id": "00000000-0000-4000-8000-000000000080",
+        "name": "Order",
+        "enabled": true,
+        "triggers": [{"type":18001,"eventName":"order"}],
+        "subActions": [
+          {"type":123,"variableName":"who","value":"alice"},
+          {"type":1020,"message":"1"},
+          {"type":99900,"name":"G","subActions":[{"type":1020,"message":"2"},{"type":1020,"message":"off","enabled":false},{"type":1020,"message":"3"}]},
+          {
+            "type": 120,
+            "input": "%who%",
+            "operation": 0,
+            "value": "alice",
+            "subActions": [{"type":99901,"subActions":[{"type":1020,"message":"4 yes"}]},{"type":99902,"subActions":[{"type":1020,"message":"no"}]}]
+          },
+          {"type":99900,"name":"Off","enabled":false,"subActions":[{"type":1020,"message":"inside a disabled group"}]},
+          {"type":424242,"note":"unknown"},
+          {"type":1020,"message":"5"}
+        ]
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000081",
+        "name": "Exit",
+        "enabled": true,
+        "triggers": [],
+        "subActions": [
+          {"type":1020,"message":"before"},
+          {
+            "type": 99900,
+            "name": "G",
+            "subActions": [
+              {
+                "type": 120,
+                "input": "a",
+                "operation": 0,
+                "value": "a",
+                "subActions": [{"type":99901,"subActions":[{"type":124},{"type":1020,"message":"after break"}]},{"type":99902,"subActions":[]}]
+              },
+              {"type":1020,"message":"after if"}
+            ]
+          },
+          {"type":1020,"message":"after group"}
+        ]
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000082",
+        "name": "Parent of exit",
+        "enabled": true,
+        "triggers": [],
+        "subActions": [{"type":1020,"message":"p1"},{"type":4,"actionId":"00000000-0000-4000-8000-000000000081","runImmedately":true},{"type":1020,"message":"p2"}]
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000083",
+        "name": "Fails",
+        "enabled": true,
+        "triggers": [],
+        "subActions": [
+          {"type":1020,"message":"f1"},
+          {"type":99900,"name":"G","subActions":[{"type":4,"actionId":"No such action"},{"type":1020,"message":"after failure"}]},
+          {"type":1020,"message":"after group"}
+        ]
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000084",
+        "name": "Parent of failure",
+        "enabled": true,
+        "triggers": [],
+        "subActions": [{"type":1020,"message":"p1"},{"type":4,"actionId":"00000000-0000-4000-8000-000000000083","runImmedately":true},{"type":1020,"message":"p2"}]
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000085",
+        "name": "Grandparent of failure",
+        "enabled": true,
+        "triggers": [],
+        "subActions": [{"type":1020,"message":"g1"},{"type":4,"actionId":"00000000-0000-4000-8000-000000000084","runImmedately":true},{"type":1020,"message":"g2"}]
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000086",
+        "name": "Does not wait",
+        "enabled": true,
+        "triggers": [],
+        "subActions": [{"type":1020,"message":"p1"},{"type":4,"actionId":"00000000-0000-4000-8000-000000000083","runImmedately":false},{"type":1020,"message":"p2"}]
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000087",
+        "name": "Disabled",
+        "enabled": false,
+        "triggers": [{"type":18001,"eventName":"disabled"}],
+        "subActions": [{"type":1020,"message":"runs anyway"}]
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000088",
+        "name": "Calls disabled",
+        "enabled": true,
+        "triggers": [],
+        "subActions": [{"type":4,"actionId":"00000000-0000-4000-8000-000000000087","runImmedately":true},{"type":1020,"message":"back"}]
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000089",
+        "name": "Disabled trigger",
+        "enabled": true,
+        "triggers": [{"type":18001,"eventName":"trigger off","enabled":false}],
+        "subActions": [{"type":1020,"message":"not by the event"}]
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000090",
+        "name": "Random",
+        "enabled": true,
+        "triggers": [],
+        "subActions": [{"type":1020,"message":"one","weight":1},{"type":1020,"message":"never","enabled":false,"weight":100},{"type":1020,"message":"two","weight":3}],
+        "randomAction": true
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000091",
+        "name": "Random group",
+        "enabled": true,
+        "triggers": [],
+        "subActions": [
+          {"type":99900,"name":"R","random":true,"subActions":[{"type":1020,"message":"a","weight":1},{"type":1020,"message":"b","weight":1}]},
+          {"type":1020,"message":"after"}
+        ]
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000092",
+        "name": "Switch and while",
+        "enabled": true,
+        "triggers": [],
+        "subActions": [
+          {"type":123,"variableName":"n","value":"0"},
+          {
+            "type": 128,
+            "input": "%n%",
+            "operation": 3,
+            "value": "3",
+            "subActions": [{"type":123,"variableName":"n","value":"$math(%n% + 1)$"},{"type":1020,"message":"round %n%"}]
+          },
+          {
+            "type": 127,
+            "input": "%n%",
+            "subActions": [{"type":99903,"values":["3"],"subActions":[{"type":1020,"message":"three"}]},{"type":99904,"subActions":[{"type":1020,"message":"other"}]}]
+          },
+          {
+            "type": 120,
+            "input": "%nobody%",
+            "operation": 6,
+            "subActions": [{"type":99901,"subActions":[{"type":1020,"message":"nobody is not set"}]},{"type":99902,"subActions":[{"type":1020,"message":"set"}]}]
+          },
+          {
+            "type": 120,
+            "input": "%n%",
+            "operation": 6,
+            "subActions": [{"type":99901,"subActions":[{"type":1020,"message":"n is not set"}]},{"type":99902,"subActions":[{"type":1020,"message":"n is set"}]}]
+          }
+        ]
+      }
+    ]
+  },
+  "version": 23
+}

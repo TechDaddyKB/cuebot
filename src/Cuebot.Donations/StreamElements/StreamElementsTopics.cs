@@ -100,17 +100,19 @@ internal static class StreamElementsTopicMapper
     private static DonationEvent? Contest(JsonElement data)
     {
         var payload = data.Child("payload") ?? default;
+        // "Use data.contestId for every event"; only start events repeat it inside payload.
+        var contestId = data.Str("contestId") is { Length: > 0 } id ? id : payload.Str("contestId");
         return data.Str("event") switch
         {
             "update" => Event(StreamElementsEventTypes.ContestBet, new()
             {
-                ["optionId"] = payload.Str("optionId"), ["amount"] = payload.Number("amount"), ["userId"] = payload.Str("userId"),
+                ["contestId"] = contestId, ["optionId"] = payload.Str("optionId"), ["amount"] = payload.Number("amount"), ["userId"] = payload.Str("userId"),
             }),
             "state" => Event(StreamElementsEventTypes.ContestState, new()
             {
-                ["state"] = payload.Str("state"), ["contestId"] = payload.Str("contestId"),
+                ["state"] = payload.Str("state"), ["contestId"] = contestId,
             }),
-            "winner" => Event(StreamElementsEventTypes.ContestWinner, new() { ["winnerId"] = payload.Str("winnerId") }),
+            "winner" => Event(StreamElementsEventTypes.ContestWinner, new() { ["contestId"] = contestId, ["winnerId"] = payload.Str("winnerId") }),
             _ => null,
         };
     }
@@ -131,7 +133,10 @@ internal static class StreamElementsTopicMapper
             if (u is not { ValueKind: JsonValueKind.Object } user) return;
             args["user"] = user.Str("username");
             args["userName"] = user.Str("username");
-            args["userId"] = user.Str("providerId");
+            // "<platform>:<user id>", like "twitch:12345".
+            var id = user.Str("providerId").Split(':', 2);
+            args["userId"] = id[^1];
+            if (id.Length == 2) args["platform"] = StreamElementsEventMapper.Platform(id[0]);
             args["tickets"] = (long)user.Number("tickets");
             args["isSubscriber"] = user.Child("subscriber") is { ValueKind: JsonValueKind.True };
             args["isNew"] = user.Child("new") is { ValueKind: JsonValueKind.True };

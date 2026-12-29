@@ -312,6 +312,8 @@ public sealed class VoiceLibraryTests : IDisposable
         var (backend, why) = VoiceLibraryEngine.ChooseBackend(voice, engine, piperProgram);
         Assert.Equal(expected, backend);
         if (backend == VoiceBackend.None) Assert.False(string.IsNullOrEmpty(why));
+        if (backend == VoiceBackend.None && VoiceEngine.CanInstall)
+            Assert.Contains("happening now", VoiceLibraryEngine.ChooseBackend(voice, engine, piperProgram, engineInstalling: true).Why);
         var broken = voice with { Format = VoiceFormat.Unknown, Problem = "broken" };
         Assert.Equal((VoiceBackend.None, "broken"), VoiceLibraryEngine.ChooseBackend(broken, true, true));
     }

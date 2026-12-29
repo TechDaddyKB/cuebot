@@ -5,6 +5,7 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Cuebot.Core;
+using Cuebot.Core.Actions;
 using Cuebot.Core.Logging;
 using Cuebot.Core.Storage;
 using Cuebot.StreamApps.Common;
@@ -285,10 +286,11 @@ public sealed partial class RahituberService(JsonFile<StreamAppsSettings> settin
         catch (HttpRequestException ex)
         {
             Fail($"{BaseUrl.Authority} not reachable ({ex.Message})");
-            throw new StreamAppRequestException(
+            var error = new StreamAppRequestException(
                 $"RahiTuber is not reachable at {BaseUrl.Authority}. Is it open, with \"Control States via HTTP\" on and the same port? " +
                 $"If it is, another program may have port {Port} (RahiTuber does not say so): pick another port in both apps. " +
                 $"{RahituberFiles.LogFile} in RahiTuber's folder lists every request it gets. ({ex.Message})");
+            throw StreamAppErrors.NobodyAnswers(ex) ? error.AsMiss(StepMiss.NotConnected) : error;
         }
         catch (StreamAppRequestException ex)
         {

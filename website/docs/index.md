@@ -15,20 +15,17 @@ It works with **Twitch, YouTube, Kick and Rumble**, and runs on **Windows, Linux
 
 ![Building an action in Cuebot: the Big entrance action, with three lanes that run at the same time](assets/shots/start/automation-actions.png)
 
-!!! tip "Cuebot 1.1.1 is here: say “Hey Cuebot!”"
-    Call Cuebot by its name and ask, and give it a voice of your own. See [What's new](guides/start/whats-new.md). If
-    something doesn't work the way these pages say, please
-    [tell us about it](https://github.com/TechDaddyKB/cuebot/issues/new/choose).
-
-    **Coming next:** a menu that is easier to find your way in, and phone apps made for every phone and tablet. See
-    [Next version](guides/start/whats-new.md#next-version).
+!!! tip "Cuebot 1.2.0 is here: bring your whole setup"
+    Move from another bot with your commands, points and viewers. The menu is easier to find your way in, and the phone
+    apps fit every phone and tablet. See [What's new](guides/start/whats-new.md). If something doesn't work the way these
+    pages say, please [tell us about it](https://github.com/TechDaddyKB/cuebot/issues/new/choose).
 
 ## Who it is for
 
 - **Streamers** who want chat commands, alerts and thank-you messages without writing code.
 - **Streamers on more than one platform**, who want one app for every chat.
-- **Streamer.bot users** who want the same way of working, also on Linux and Mac. Cuebot can bring your Streamer.bot actions
-  across. See [how the two compare](https://techdaddydigital.com/cuebot/vs-streamer-bot/).
+- **Streamer.bot users** who want the same way of working, also on Linux and Mac. Cuebot can bring your whole Streamer.bot
+  setup across. See [how the two compare](https://techdaddydigital.com/cuebot/vs-streamer-bot/).
 
 In short, on one page: [Cuebot on Linux](https://techdaddydigital.com/cuebot/linux/), [Cuebot on a Mac](https://techdaddydigital.com/cuebot/mac/) and
 [text-to-speech for Kick chat](https://techdaddydigital.com/cuebot/kick-text-to-speech/).

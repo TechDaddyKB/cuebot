@@ -109,12 +109,13 @@ public sealed partial class SubActionItemViewModel : EditorItemViewModel
     public SubActionItemViewModel(SubActionDefinition definition, ActionItemViewModel owner, StepListViewModel parent)
     {
         Definition = definition;
+        _importedRule = definition.AfterMiss;
         _owner = owner;
         Parent = parent;
         Handler = owner.Registry.GetSubAction(definition.Type);
         Help = Handler is null ? null : ActionHelp.SubAction(Handler.TypeId);
         Parameters = Handler is null ? [] : ActionHelp.WithHelp(Help, Handler.Parameters)
-            .Select(d => ParameterViewModel.Create(d, definition.Parameters, OnParameterChanged, definition.Type)).ToArray();
+            .Select(Editor).ToArray();
         Branches = new ObservableCollection<BranchViewModel>(
             CurrentBranchNames().Select(name => new BranchViewModel(this, name, new StepListViewModel(definition.Branch(name), owner, this))));
     }
@@ -153,7 +154,14 @@ public sealed partial class SubActionItemViewModel : EditorItemViewModel
         get
         {
             if (IsParallel) return $"{Branches.Count} lanes at once, then the next step";
-            if (!IsGroup) return Summaries.Describe(Handler?.Parameters, Definition.Parameters);
+            if (Handler is Core.Overlays.OverlayStep)
+            {
+                var p = Definition.Parameters;
+                return Handler is Core.Overlays.LayerStep ? $"{p.GetValueOrDefault("mode", "Show")} · {p.GetValueOrDefault("layer")?.Split('/', 3).Last()}"
+                    : Handler is Core.Overlays.ShowOnceStep ? $"{p.GetValueOrDefault("kind", "Text")} · {p.GetValueOrDefault("overlap", "Together")}"
+                    : p.GetValueOrDefault("which", "One");
+            }
+            if (!IsGroup) return Summaries.Describe(Handler?.Parameters, Definition.Parameters, names: Definition.Names);
             var count = Branches.Sum(b => b.Steps.Items.Count);
             return IsRandomGroup ? $"Runs one of {count} sub-action(s), picked by weight" : $"{count} sub-action(s), run in order";
         }
@@ -166,6 +174,24 @@ public sealed partial class SubActionItemViewModel : EditorItemViewModel
         {
             if (Definition.Enabled == value) return;
             Definition.Enabled = value;
+            OnPropertyChanged();
+            _owner.MarkChanged();
+        }
+    }
+
+    private readonly AfterMiss? _importedRule;
+    public bool HasMissRule => _importedRule is not null;
+    public string MissRuleText => _importedRule == AfterMiss.EndList
+        ? "If something is missing, skip the rest of this list and carry on outside it."
+        : "Carry on if a program, file or person is missing.";
+
+    public bool CarryOn
+    {
+        get => Definition.AfterMiss is not null;
+        set
+        {
+            if (!HasMissRule || CarryOn == value) return;
+            Definition.AfterMiss = value ? _importedRule : null;
             OnPropertyChanged();
             _owner.MarkChanged();
         }
@@ -343,13 +369,14 @@ public sealed class StepListViewModel
 
 internal static class Summaries
 {
-    public static string Describe(IReadOnlyList<ParameterDescriptor>? descriptors, Dictionary<string, string> values, bool withLabels = false)
+    public static string Describe(IReadOnlyList<ParameterDescriptor>? descriptors, Dictionary<string, string> values, bool withLabels = false, IReadOnlyDictionary<string, string>? names = null)
     {
         if (descriptors is null) return "";
         var parts = descriptors
             .Where(d => d.Kind != ParameterKind.Code)
             .Select(d => (d, value: values.TryGetValue(d.Key, out var v) ? v : d.DefaultValue))
             .Where(x => !string.IsNullOrWhiteSpace(x.value))
+            .Select(x => x with { value = NameOf(x.d, x.value, names) ?? x.value })
             .Select(x => x.d.Kind == ParameterKind.Boolean ? (x.value == "true" ? x.d.Label : null) : withLabels ? $"{x.d.Label}: {x.value}" : x.value)
             .OfType<string>()
             .Select(v => v.ReplaceLineEndings(" "))
@@ -357,4 +384,8 @@ internal static class Summaries
         var text = string.Join(" · ", parts);
         return text.Length > 80 ? text[..77] + "..." : text;
     }
+
+    /// <summary>What an id stands for: its name now, else the one an import found with it. Null for a value that is not an id, so a name never hides anything else.</summary>
+    public static string? NameOf(ParameterDescriptor descriptor, string value, IReadOnlyDictionary<string, string>? names) =>
+        descriptor.NameOf is not { } now ? null : now(value) ?? (Guid.TryParse(value, out _) ? names?.GetValueOrDefault(value) : null);
 }

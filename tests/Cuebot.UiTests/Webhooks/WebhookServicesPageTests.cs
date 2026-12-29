@@ -51,7 +51,7 @@ public sealed class WebhookServicesPageTests : IAsyncDisposable
             window.OpenCards();
             UiPump.Pump();
             Assert.True(vm.HasNoEvents);
-            Assert.Equal(["Ko-fi", "Patreon", "Fourthwall", "Shopify", "Throne"], vm.Services.Select(s => s.Name));
+            Assert.Equal(["Ko-fi", "Patreon", "Fourthwall", "Shopify", "Throne", "Buy Me a Coffee"], vm.Services.Select(s => s.Name));
 
             var kofi = vm.Services[0];
             kofi.Secret = "  " + KofiToken + " ";
@@ -62,7 +62,7 @@ public sealed class WebhookServicesPageTests : IAsyncDisposable
             kofi.Enabled = true;
             UiPump.Pump();
             var secrets = window.GetVisualDescendants().OfType<TextBox>().Where(t => t.Name == "Secret").ToArray();
-            Assert.Equal(5, secrets.Length);
+            Assert.Equal(6, secrets.Length);
             Assert.All(secrets, b => Assert.Equal('•', b.PasswordChar));
             Assert.DoesNotContain(window.GetVisualDescendants().OfType<TextBlock>(), t => (t.Text ?? "").Contains(KofiToken, StringComparison.Ordinal));
 
@@ -139,6 +139,19 @@ public sealed class WebhookServicesPageTests : IAsyncDisposable
             Assert.All(fwBoxes, b => Assert.Equal('•', b.PasswordChar));
             Assert.DoesNotContain(window.GetVisualDescendants().OfType<TextBlock>(), t => (t.Text ?? "").Contains("fw-password", StringComparison.Ordinal));
             Assert.Contains("port 443", vm.Services.Single(c => c.Route == "fourthwall").Help, StringComparison.Ordinal);
+
+            // Taking the shop's gifting slot is always asked first.
+            var take = window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "FourthwallTakeGifting");
+            Assert.Contains(window.GetVisualDescendants().OfType<Button>(), b => b.Name == "FourthwallAskGifting" && b.IsEffectivelyVisible);
+            Assert.False(take.IsEffectivelyVisible);
+            fourthwall.GiftingQuestion = "StreamElements runs this shop's gift draws now.";
+            UiPump.Pump();
+            Assert.True(take.IsEffectivelyVisible);
+            fourthwall.CancelGiftingCommand.Execute(null);
+            UiPump.Pump();
+            Assert.False(take.IsEffectivelyVisible);
+            Assert.Equal("Nothing was changed.", fourthwall.Info);
+
             fourthwall.DisconnectCommand.Execute(null);
             Assert.Equal("", services.Fourthwall.Options.ApiPassword);
             Assert.StartsWith("Not connected", fourthwall.Status, StringComparison.Ordinal);

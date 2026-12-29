@@ -119,8 +119,10 @@ internal sealed partial class TwitchChatModerator : IModerationQueues
                 return ModerationOutcome.Done();
             case ModerationAction.ApproveUnbanRequest or ModerationAction.DenyUnbanRequest:
                 if (r.ItemId.Length == 0) return ModerationOutcome.Failed("No unban request given.");
-                await twitch.ResolveUnbanRequestAsync(r.ItemId, r.Action == ModerationAction.ApproveUnbanRequest, r.Reason, ct).ConfigureAwait(false);
+                var answered = await twitch.ResolveUnbanRequestAsync(r.ItemId, r.Action == ModerationAction.ApproveUnbanRequest, r.Reason, ct).ConfigureAwait(false);
                 Raise(ModerationQueueKind.UnbanRequests, r.ItemId);
+                if (r.Action == ModerationAction.ApproveUnbanRequest && answered?.Status == "pending")
+                    return ModerationOutcome.Failed("Twitch could not unban this person, so the request is still open. Try again, or unban them on Twitch.");
                 return ModerationOutcome.Done();
             case ModerationAction.AddBlockedTerm:
                 if (r.Term.Trim().Length < 2) return ModerationOutcome.Failed("A blocked term needs at least 2 characters.");

@@ -41,7 +41,7 @@ public sealed class HandlerTests : IDisposable
         Assert.Equal(2, _h.Published.Count);
 
         var fw = new FourthwallWebhookHandler(_h.Settings, _h.Bus, _h.Log) { Settings = { Secret = "f" } };
-        var fwBody = Harness.Data("fourthwall-donation.json");
+        var fwBody = Harness.Data("fourthwall-donation.json").Replace("\"testMode\": true", "\"testMode\": false", StringComparison.Ordinal);
         var sig = new Dictionary<string, string> { ["X-Fourthwall-Hmac-SHA256"] = WebhookVerification.HmacSha256Base64("f", Encoding.UTF8.GetBytes(fwBody)) };
         Assert.Equal(WebhookOutcome.Handled, fw.Handle(Harness.Delivery("fourthwall", fwBody, sig)));
         Assert.Equal(WebhookOutcome.Ignored, fw.Handle(Harness.Delivery("fourthwall", fwBody, sig)));
@@ -65,6 +65,16 @@ public sealed class HandlerTests : IDisposable
         var gift = Harness.Data("throne-gift-purchased.json");
         Assert.Equal(WebhookOutcome.Handled, throne.Handle(signer.Delivery(gift)));
         Assert.Equal(WebhookOutcome.Ignored, throne.Handle(signer.Delivery(gift)));
+    }
+
+    [Fact]
+    public async Task The_reason_comes_with_the_outcome_and_the_throne_token_is_not_in_the_path()
+    {
+        IWebhookHandler throne = new ThroneWebhookHandler(_h.Settings, _h.Bus, _h.Log, new ThroneSigner().PublicKey);
+        var delivery = new ThroneSigner().Delivery(Harness.Data("throne-gift-purchased.json"), path: "secret-token");
+        Assert.Equal((WebhookOutcome.Rejected, "The Throne signature (or the Cuebot URL token) did not match; the delivery was dropped."),
+            await throne.HandleWithDetailAsync(delivery, default));
+        Assert.Equal("", throne.PublicPath(delivery));
     }
 
     [Fact]
@@ -208,11 +218,31 @@ public sealed class HandlerTests : IDisposable
         custom.Hooks.Add(new CustomWebhookSettings { Name = "door", Token = "tok", Enabled = false });
 
         Assert.Equal(WebhookOutcome.NotConfigured, custom.Handle(Harness.Delivery("custom", "{}", path: "dor", query: "token=tok", id: "a")));
-        Assert.Equal("No hook named 'dor'; check the name after /custom/.", custom.LastDelivery!.Detail);
+        Assert.Equal("No hook has the name in this address; check the name after /custom/.", custom.LastDelivery!.Detail);
 
         Assert.Equal(WebhookOutcome.Ignored, custom.Handle(Harness.Delivery("custom", "{}", path: "door", query: "token=tok", id: "b")));
         Assert.Equal("Hook 'door' is switched off.", custom.LastDelivery!.Detail);
         Assert.Empty(_h.Published);
+    }
+
+    [Fact]
+    public void A_custom_hooks_token_in_the_address_is_not_shown_or_passed_on()
+    {
+        var custom = new CustomWebhookHandler(_h.Settings, _h.Bus, _h.Log);
+        custom.Hooks.Add(new CustomWebhookSettings { Name = "door", Token = "tok+1" });
+        foreach (var path in new[] { "door/tok+1", "door/tok%2B1" })
+        {
+            var delivery = Harness.Delivery("custom", "{}", path: path, query: "token=tok%2B1");
+            Assert.Equal("door/***", custom.PublicPath(delivery));
+            Assert.Equal(WebhookOutcome.Handled, custom.Handle(delivery));
+        }
+        Assert.All(_h.Published, e => Assert.DoesNotContain(e.Args.Values, v => v?.ToString()?.Contains("tok+1", StringComparison.Ordinal) == true));
+
+        // Token first: no hook has that name, so nothing of the address is shown.
+        var wrong = Harness.Delivery("custom", "{}", path: "tok+1/door");
+        Assert.Equal(WebhookOutcome.NotConfigured, custom.Handle(wrong));
+        Assert.Equal("", custom.PublicPath(wrong));
+        Assert.DoesNotContain("tok", custom.LastDelivery!.Detail, StringComparison.Ordinal);
     }
 
     [Fact]

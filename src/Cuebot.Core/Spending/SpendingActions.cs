@@ -26,6 +26,7 @@ public static class SpendingFeatures
         });
         // Ticked by the timer service (rate retries); resolving TimerService at start-up creates the ledger.
         services.AddSingleton<IPeriodicService>(sp => sp.GetRequiredService<SpendingLedger>());
+        services.AddSingleton<Users.IViewerDataStore>(sp => sp.GetRequiredService<SpendingLedger>());
         services.AddSingleton<ISessionDataSource>(sp => new SpendingSessionData(sp.GetRequiredService<SpendingLedger>()));
         services.AddSingleton<ISubActionHandler, GetTopSpendersSubAction>();
         services.AddSingleton<ISubActionHandler, NewSpendingStreamSubAction>();

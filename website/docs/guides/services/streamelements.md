@@ -50,8 +50,8 @@ document which events the Overlay Token may read.
 
 - YouTube events only arrive when **your** YouTube account and the **viewer's** are public, and YouTube can take a few
   hours to report some of them.
-- SE.Pay card tips only work while you are live. (PayPal tips are not limited this way.) SE.Pay Legacy ends on
-  31 December 2026; StreamElements moves card tips to Stripe.
+- StreamElements has ended SE.Pay. Card tips now go through Stripe, which you set up on StreamElements; PayPal tips stay
+  as they are. Money still in SE.Pay can be withdrawn until 31 December 2026.
 - Click **Replay last tip**: StreamElements sends your newest real tip again (not only Cuebot's local **Send test
   event**).
 - Leave **Use the legacy realtime socket** off.
@@ -103,7 +103,7 @@ limit)**, **Currencies** and **Include test events**. **Store redemption** has *
 | **Overlay broadcast** | An overlay event like `!kappagen` fires. | **Event name**, like `emotesplosion-kappagen` |
 | **Chatbot counter changed** | A chatbot counter changes. | **Counter**, like `deaths` |
 | **Chatbot modded or banned** | The StreamElements bot was modded or banned. | |
-| **Contest bet placed** / **Contest winner picked** | Contest events. | |
+| **Contest bet placed** / **Contest winner picked** | Contest events. Both set `%contestId%`. | |
 | **Contest state changed** | A contest changes state. | **State**: `created`, `running`, `closed`, `completed`, `refunded` |
 | **Giveaway entry** / **Giveaway winner** | Giveaway events. | |
 | **Giveaway state changed** | A giveaway changes state. | **Event**: `start`, `complete`, `close`, `refund`, `refund-entry` |
@@ -177,9 +177,13 @@ All of them are under **StreamElements** in the step list and need the JWT. See 
   leaderboards for all time, this month, this week or this stream, and **Add a tip to StreamElements** for a
   donation that came in elsewhere (so goals and leaderboards count it; no money moves).
 - **Loyalty store:** get an item, turn it on or off, change its cost or stock, complete or refund a redemption
-  (`%redemptionId%` from the **Store redemption** trigger), list pending redemptions.
+  (`%redemptionId%` from the **Store redemption** trigger), list pending redemptions. StreamElements may leave the id
+  out of the trigger; then list the pending redemptions first and use `%seRedemption0Id%`.
 - **Contests and giveaways:** create a contest, start, close, pick the winner or refund it; start, close, draw,
-  complete, reopen or refund a giveaway.
+  complete, reopen or refund a giveaway. Without an id these steps only touch the **active** contest or giveaway. When
+  none is active, picking a winner or refunding also works for one you already closed, if it is the only closed one.
+  Otherwise they do nothing and say so: fill in the id (`%contestId%` from the contest triggers, `%giveawayId%`
+  from **Giveaway state changed**).
 - **Song requests:** play or pause, what is playing or next, the queue, add or remove a song.
 
 Script functions: [streamelements.*](../../reference/script-functions/streamelements.md).
@@ -209,7 +213,7 @@ Loyalty (points and the store) is not available on YouTube channels.
 | "StreamElements rejected the JWT token…" | Copy it again from StreamElements (it changes when you reset it), and click **Connect**. |
 | The **Channel:** line shows the wrong platform | Copy the token again while switched to the right account on StreamElements. |
 | No YouTube events | Your YouTube account and the viewer's must be public. YouTube can also be hours late. |
-| Card tips do not arrive while you are offline | SE.Pay tips only work while you are live. |
+| Card tips do not arrive | StreamElements has ended SE.Pay. Set up Stripe for your tips on StreamElements. |
 | Points, store or bot steps fail | They need the JWT; the Overlay Token is not enough. |
 | A tip runs late or with `%tipApproved%` = unknown | StreamElements did not say within 5 seconds whether the tip was allowed. |
 | Follows or subs run twice | Untick **Also publish relayed platform activities**. |

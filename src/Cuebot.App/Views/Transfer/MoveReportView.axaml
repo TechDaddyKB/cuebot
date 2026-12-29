@@ -1,0 +1,185 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Cuebot.App.ViewModels.Transfer"
+             xmlns:tv="using:Cuebot.App.Views.Transfer"
+             x:Class="Cuebot.App.Views.Transfer.MoveReportView"
+             x:DataType="vm:MoveReportViewModel"
+             DragDrop.AllowDrop="True">
+  <UserControl.Styles>
+    <Style Selector="ListBox#ReportRows ListBoxItem" x:DataType="vm:MoveRow">
+      <Setter Property="Padding" Value="6,3" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="AutomationProperties.Name" Value="{Binding Spoken}" />
+    </Style>
+    <Style Selector="ListBox#ReportRows ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter,
+                     ListBox#ReportRows ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+  </UserControl.Styles>
+  <Panel Margin="0,8,0,0" Background="Transparent">
+
+    <!-- Before: what this is, and what to choose. -->
+    <ScrollViewer x:Name="StartPanel" IsVisible="{Binding IsStart}">
+      <StackPanel Spacing="12" MaxWidth="760" HorizontalAlignment="Left" Margin="0,0,12,0">
+        <Border x:Name="EarlierImport" Classes="card" DataContext="{Binding After}" IsVisible="{Binding HasImport, FallbackValue=False}">
+          <StackPanel Spacing="8">
+            <TextBlock Classes="h2" Text="Your last import" Margin="0" />
+            <TextBlock Text="{Binding Summary}" TextWrapping="Wrap" />
+            <TextBlock Classes="warning" Text="{Binding Notice}" TextWrapping="Wrap" IsVisible="{Binding HasNotice, FallbackValue=False}" />
+            <Button x:Name="ShowEarlier" Content="Show it" Command="{Binding $parent[tv:MoveReportView].((vm:MoveReportViewModel)DataContext).ShowAfterCommand}" ToolTip.Tip="Opens your to-do list and the viewers who wait. There you can also undo or finish the import." />
+          </StackPanel>
+        </Border>
+        <TextBlock Classes="h2" Text="See what you can bring from another bot" Margin="0" />
+        <TextBlock TextWrapping="Wrap" Text="First you see what works in Cuebot, what you’ll need to do and what’s missing. Cuebot only reads your backup for that. Nothing changes before you press Import, and nothing is sent anywhere." />
+        <TextBlock Classes="hint" Text="Make a backup in the other bot, then choose the .miubackup file or drop it here. To use a folder instead, close the other bot first and choose the folder with its .miu3 and .db3 files." />
+        <WrapPanel ItemSpacing="8" LineSpacing="8">
+          <Button x:Name="ChooseFile" Content="Choose a backup file…" Classes="accent" Click="OnChooseFile" ToolTip.Tip="Opens a backup of the other bot (.miubackup) or its settings file (.miu3). The file is only read." />
+          <Button x:Name="ChooseFolder" Content="Choose a folder…" Click="OnChooseFolder" ToolTip.Tip="Looks for the other bot's files in a folder. They are only read." />
+        </WrapPanel>
+        <StackPanel x:Name="ErrorPanel" Spacing="4" IsVisible="{Binding HasError}">
+          <TextBlock Classes="error" Text="{Binding Error}" AutomationProperties.LiveSetting="Assertive" />
+          <TextBlock Text="{Binding Advice}" TextWrapping="Wrap" />
+        </StackPanel>
+        <TextBlock Classes="h2" Text="Which profile do you want to check?" IsVisible="{Binding HasChoices}" Margin="0,6,0,0" />
+        <ItemsControl x:Name="ProfileChoices" ItemsSource="{Binding Choices}" IsVisible="{Binding HasChoices}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:MoveProfileChoice">
+              <Button Command="{Binding CheckCommand}" AutomationProperties.Name="{Binding Spoken}" Margin="0,0,0,6" ToolTip.Tip="Checks this profile. Use the profile name and date to choose.">
+                <StackPanel>
+                  <TextBlock Text="{Binding Label}" TextWrapping="Wrap" />
+                  <TextBlock Classes="muted" Text="{Binding Title}" TextWrapping="Wrap" />
+                </StackPanel>
+              </Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock Text="{Binding Status}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+      </StackPanel>
+    </ScrollViewer>
+
+    <!-- While reading. -->
+    <StackPanel x:Name="BusyPanel" Spacing="12" MaxWidth="560" HorizontalAlignment="Left" IsVisible="{Binding IsBusy}">
+      <TextBlock Classes="h2" Text="Looking at your backup" Margin="0" />
+      <TextBlock Text="{Binding ProgressText}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+      <ProgressBar Minimum="0" Maximum="100" Value="{Binding Progress, Mode=OneWay}" IsIndeterminate="{Binding !ProgressIsKnown}" Height="8" MinWidth="300" AutomationProperties.Name="{Binding ProgressText}" />
+      <TextBlock Classes="hint" Text="Leaving this tab stops the check." />
+      <Button x:Name="CancelRead" Content="Cancel" Command="{Binding CancelCommand}" HorizontalAlignment="Left" ToolTip.Tip="Stops reading. Nothing in your Cuebot has been changed." />
+    </StackPanel>
+
+    <!-- The report: one long list, so that it stays quick however much is in the backup. -->
+    <Grid x:Name="ResultPanel" RowDefinitions="Auto,Auto,*" IsVisible="{Binding IsResult}">
+      <WrapPanel ItemSpacing="8" LineSpacing="6" Margin="0,0,0,6">
+        <TextBox x:Name="SearchBox" Text="{Binding Search}" Width="220" PlaceholderText="Search the report" AutomationProperties.Name="Search the report" ToolTip.Tip="Type a name, a step or a word like $username to show only what fits." />
+        <ComboBox x:Name="FilterBox" ItemsSource="{Binding Filters}" SelectedItem="{Binding Filter}" MinWidth="190" AutomationProperties.Name="Show" ToolTip.Tip="Shows only things with this answer, from all sections." />
+        <Button x:Name="ShowAll" Content="Show all" Command="{Binding ShowAllCommand}" IsVisible="{Binding IsFiltered}" ToolTip.Tip="Clears the search and shows the whole report again." />
+        <Button x:Name="NextStep" Content="Next: import…" Classes="accent" Command="{Binding NextCommand}" IsVisible="{Binding Import, Converter={x:Static ObjectConverters.IsNotNull}}" ToolTip.Tip="Shows exactly what would come in and asks what it needs to know. Nothing is imported yet." />
+        <Button x:Name="SaveReport" Content="Save report…" Click="OnSave" ToolTip.Tip="Saves the whole report as a web page or a text file for yourself. It has the names of your commands in it, so do not share it." />
+        <Button x:Name="ShowAnonymous" Content="Copy anonymous summary…" Command="{Binding ShowAnonymousCommand}" ToolTip.Tip="Shows a summary with only counts and Cuebot's version, no names or texts. You read it first, then copy it. Nothing is sent." />
+        <Button x:Name="CloseReport" Content="Close report" Command="{Binding CloseCommand}" ToolTip.Tip="Closes the report, so you can check another backup. Nothing in your Cuebot has been changed." />
+      </WrapPanel>
+      <TextBlock Grid.Row="1" x:Name="ResultStatus" Text="{Binding Status}" TextWrapping="Wrap" Margin="0,0,0,6" AutomationProperties.LiveSetting="Polite" IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+      <Grid Grid.Row="2" x:Name="AnonymousPanel" RowDefinitions="Auto,*,Auto" IsVisible="{Binding ShowsAnonymous}">
+        <TextBlock TextWrapping="Wrap" Margin="0,0,0,8" Text="This is all of it: counts and Cuebot's version, no names, texts, IDs or file paths. It is not sent anywhere. Copy it only if you want to share it, for example with your report of a problem." />
+        <TextBox Grid.Row="1" x:Name="AnonymousText" Text="{Binding AnonymousSummary, Mode=OneWay}" IsReadOnly="True" AcceptsReturn="True" FontFamily="monospace" AutomationProperties.Name="Anonymous summary" />
+        <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="8" Margin="0,8,0,0">
+          <Button x:Name="CopyAnonymous" Content="Copy" Classes="accent" Command="{Binding CopyAnonymousCommand}" ToolTip.Tip="Copies the text above. Nothing is sent." />
+          <Button Content="Back to the report" Command="{Binding CloseAnonymousCommand}" ToolTip.Tip="Goes back to the report." />
+        </StackPanel>
+      </Grid>
+      <ListBox Grid.Row="2" x:Name="ReportRows" Classes="plain" ItemsSource="{Binding Rows}" Background="Transparent" IsVisible="{Binding !ShowsAnonymous}"
+               AutomationProperties.Name="Report" ScrollViewer.HorizontalScrollBarVisibility="Disabled" KeyboardNavigation.TabNavigation="Continue"
+               Tapped="OnRowTapped">
+        <ListBox.DataTemplates>
+          <DataTemplate x:DataType="vm:MoveTopRow">
+            <StackPanel Spacing="8" Margin="0,0,0,4">
+              <TextBlock x:Name="ReportHeadline" Text="{Binding Headline}" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap" />
+              <TextBlock Text="{Binding NotYet}" TextWrapping="Wrap" />
+              <TextBlock Classes="muted" Text="{Binding Source}" TextWrapping="Wrap" />
+              <TextBlock Classes="h2" Text="{Binding NumbersTitle}" Margin="0,4,0,0" TextWrapping="Wrap" />
+              <ItemsControl ItemsSource="{Binding Numbers}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <WrapPanel ItemSpacing="8" LineSpacing="8" />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:MoveNumberViewModel">
+                    <Button Command="{Binding ShowCommand}" Width="148" MinHeight="78" HorizontalContentAlignment="Left" VerticalContentAlignment="Top" AutomationProperties.Name="{Binding Spoken}" ToolTip.Tip="{Binding Tip}">
+                      <StackPanel>
+                        <TextBlock Text="{Binding Count}" FontSize="24" FontWeight="SemiBold" />
+                        <TextBlock Text="{Binding Title}" TextWrapping="Wrap" />
+                      </StackPanel>
+                    </Button>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <TextBlock Classes="muted" Text="{Binding Privacy}" TextWrapping="Wrap" />
+            </StackPanel>
+          </DataTemplate>
+          <DataTemplate x:DataType="vm:MoveHeadingRow">
+            <TextBlock Classes="h2" Text="{Binding Text}" TextWrapping="Wrap" Margin="0,12,0,2" />
+          </DataTemplate>
+          <DataTemplate x:DataType="vm:MoveTextRow">
+            <TextBlock Text="{Binding Text}" TextWrapping="Wrap" Classes.warning="{Binding IsWarning}" />
+          </DataTemplate>
+          <DataTemplate x:DataType="vm:MoveTaskRow">
+            <Grid ColumnDefinitions="20,*" RowDefinitions="Auto,Auto">
+              <TextBlock Grid.ColumnSpan="2" Text="{Binding Kind}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,4,0,2" IsVisible="{Binding StartsKind}" />
+              <TextBlock Grid.Row="1" Text="{Binding Arrow}" IsVisible="{Binding CanOpen}" />
+              <StackPanel Grid.Row="1" Grid.Column="1">
+                <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
+                <TextBlock Classes="muted" Text="{Binding For}" TextWrapping="Wrap" IsVisible="{Binding ShowsFor}" />
+                <TextBlock Classes="muted" Text="{Binding Items}" TextWrapping="Wrap" IsVisible="{Binding IsOpen}" />
+              </StackPanel>
+            </Grid>
+          </DataTemplate>
+          <DataTemplate x:DataType="vm:MoveVoiceRow">
+            <Grid ColumnDefinitions="*,Auto" Margin="20,0,0,0">
+              <StackPanel>
+                <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
+                <TextBlock Classes="muted" Text="{Binding Notes}" TextWrapping="Wrap" IsVisible="{Binding HasNotes}" />
+              </StackPanel>
+              <Button Grid.Column="1" Content="Listen" Command="{Binding ListenCommand}" IsVisible="{Binding CanListen}" Margin="12,0,0,0" VerticalAlignment="Top"
+                      AutomationProperties.Name="{Binding ListenSpoken}" ToolTip.Tip="Plays a sample on this computer. Your stream may pick up the sound." />
+            </Grid>
+          </DataTemplate>
+          <DataTemplate x:DataType="vm:MoveGroupRow">
+            <Border Background="{DynamicResource CuebotRaised}" CornerRadius="6" Padding="8,6">
+              <Grid ColumnDefinitions="20,*,Auto">
+                <TextBlock Text="{Binding Arrow}" />
+                <StackPanel Grid.Column="1">
+                  <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                  <TextBlock Classes="muted" Text="{Binding Detail}" TextWrapping="Wrap" />
+                </StackPanel>
+                <TextBlock Grid.Column="2" Text="{Binding Count}" FontWeight="SemiBold" Margin="12,0,0,0" />
+              </Grid>
+            </Border>
+          </DataTemplate>
+          <DataTemplate x:DataType="vm:MoveItemRow">
+            <Grid ColumnDefinitions="20,*,Auto" Margin="12,0,0,0">
+              <TextBlock Text="{Binding Arrow}" IsVisible="{Binding CanOpen}" />
+              <StackPanel Grid.Column="1">
+                <TextBlock Text="{Binding Name}" TextWrapping="Wrap" />
+                <TextBlock Classes="muted" Text="{Binding About}" TextWrapping="Wrap" />
+                <ItemsControl ItemsSource="{Binding Reasons}" IsVisible="{Binding IsOpen}" Margin="0,4">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="x:String">
+                      <TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="0,0,0,3" />
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+              <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" Margin="12,0,0,0" VerticalAlignment="Top">
+                <Ellipse Classes="status" Classes.good="{Binding IsGood}" Classes.warn="{Binding IsWaiting}" Classes.bad="{Binding IsBad}" />
+                <TextBlock Text="{Binding StateText}" />
+              </StackPanel>
+            </Grid>
+          </DataTemplate>
+        </ListBox.DataTemplates>
+      </ListBox>
+    </Grid>
+
+    <tv:MoveImportView x:Name="ImportPanel" DataContext="{Binding Import}" IsVisible="{Binding $parent[tv:MoveReportView].((vm:MoveReportViewModel)DataContext).IsImport, FallbackValue=False}" />
+    <tv:MoveAfterView x:Name="AfterPanel" DataContext="{Binding After}" IsVisible="{Binding $parent[tv:MoveReportView].((vm:MoveReportViewModel)DataContext).IsAfter, FallbackValue=False}" />
+  </Panel>
+</UserControl>

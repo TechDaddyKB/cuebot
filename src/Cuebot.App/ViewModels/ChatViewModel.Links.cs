@@ -326,7 +326,8 @@ public sealed partial class ChatViewModel
     }
 
     private ModLogLineViewModel LogLine(ModLogEntry entry) =>
-        new(entry, _moderation is null ? null : UndoIncidentFromLogAsync, _moderation is null ? null : UndoMemberFromLogAsync, () => DateTimeOffset.UtcNow);
+        new(entry, _moderation is null ? null : UndoIncidentFromLogAsync, _moderation is null ? null : UndoMemberFromLogAsync, () => DateTimeOffset.UtcNow,
+            _moderation is null ? null : _moderation.CanLift);
 
     // ---------------------------------------------------------------- later arrivals
 

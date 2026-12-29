@@ -1,0 +1,31 @@
+{
+  "bundle":{
+    "actions":[
+      {
+        "alwaysRun":false, "concurrent":false, "concurrentSubActions":false, "enabled":true, "excludeFromHistory":false, "group":"",
+        "id":"00000000-0000-4000-8000-000000000070", "layout":null, "name":"Copied action", "queue":"", "randomAction":false,
+        "subActions":[{"branches":{},"enabled":true,"id":"<id-1>","layout":null,"parameters":{"level":"Info","message":"copied"},"type":"core.log","weight":1}],
+        "triggers":[{"alwaysRun":false,"enabled":true,"id":"<id-2>","layout":null,"settings":{},"type":"twitch.follow"}]
+      }
+    ],
+    "commands":[],
+    "format":"cuebot.bundle",
+    "globals":[],
+    "header":{"author":"","bundleVersion":"","createdAt":"1970-01-01T00:00:00+00:00","description":"","generator":"Streamer.bot import","name":""},
+    "isEmpty":false,
+    "queues":[],
+    "timers":[],
+    "version":1
+  },
+  "items":[
+    {
+      "conflict":"None", "conflictTargetId":null, "conflictTargetName":"", "containsCode":false,
+      "details":["Trigger: twitch.follow","Step: core.log"],
+      "enable":false, "group":"", "hasConflict":false, "include":true, "kind":"Action", "mode":"AddAsNew", "name":"Copied action", "needsReview":false,
+      "placeholderCount":0, "reviewReason":"", "sourceId":"00000000-0000-4000-8000-000000000070", "startsOff":true,
+      "warnings":[]
+    }
+  ],
+  "report":{"mapped":["Sub-action LogMessage → core.log","Trigger Follow → twitch.follow"],"placeholders":[],"warnings":[]},
+  "source":"StreamerBot"
+}

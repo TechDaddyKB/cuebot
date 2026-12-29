@@ -80,8 +80,9 @@ Leave the boxes empty to use Cuebot's own app.
 
 ## Signing out
 
-Click **Sign out** on the platform page (**Sign out bot** for the bot account). On Twitch, YouTube and Kick, Cuebot
-also asks the platform to cancel its access. Rumble has no way to do that: Cuebot forgets the sign-in on your computer.
+Click **Sign out** on the platform page (**Sign out bot** for the bot account). On Twitch and Kick, Cuebot
+also asks the platform to cancel its access. On YouTube it does so only for your last Google sign-in, because Google would
+end the others too (see [YouTube](youtube.md#signing-in)). Rumble has no way to do that: Cuebot forgets the sign-in on your computer.
 To cut off reading too, delete the key on [rumble.com/account/livestream-api](https://rumble.com/account/livestream-api).
 
 ## Something wrong?

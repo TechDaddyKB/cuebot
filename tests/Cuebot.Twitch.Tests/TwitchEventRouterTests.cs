@@ -164,6 +164,42 @@ public sealed class TwitchEventRouterTests
     }
 
     [Fact]
+    public void A_pyramid_does_not_go_out_when_its_last_message_was_blocked()
+    {
+        using var log = new AppLog();
+        var bus = new EventBus(log);
+        var seen = new List<string>();
+        using var subscription = bus.Subscribe(e => seen.Add(e.Type));
+        string[] build = ["Kappa", "Kappa Kappa", "Kappa Kappa Kappa", "Kappa Kappa", "Kappa"];
+        var last = build.SelectMany((text, i) => i < 4 ? Route("channel.chat.message", Chat("5", "p" + i, text)).Take(0) : Route("channel.chat.message", Chat("5", "p" + i, text))).ToArray();
+
+        TwitchService.PublishRouted(bus, last);
+        Assert.Equal([TwitchEventTypes.ChatMessage, TwitchEventTypes.Pyramid], seen);
+
+        seen.Clear();
+        bus.Allows = e => e.Type != TwitchEventTypes.ChatMessage;
+        TwitchService.PublishRouted(bus, last);
+        Assert.Empty(seen);
+    }
+
+    [Fact]
+    public void Blocked_chat_cannot_reappear_in_a_later_pyramid_or_deletion()
+    {
+        using var log = new AppLog();
+        var bus = new EventBus(log) { Allows = e => e.Args.GetValueOrDefault("messageId") as string != "hidden" };
+        var seen = new List<BotEvent>();
+        using var subscription = bus.Subscribe(seen.Add);
+        var listener = new TwitchEventSubListener(new HelixClient(new HttpClient(), new Uri("https://api.test/helix/"), new TwitchEventSubListenerTests.StaticTokens()),
+            new EventSubAccount("Twitch", () => "1337", () => "streamer", () => [], []), _router, bus, log, (_, _) => { });
+        string[] build = ["Kappa", "Kappa Kappa", "Kappa Kappa Kappa", "Kappa Kappa", "Kappa"];
+        for (var i = 0; i < build.Length; i++)
+            listener.OnNotification(new($"n{i}", "channel.chat.message", JsonSerializer.Deserialize<JsonElement>(Chat("5", i == 2 ? "hidden" : $"m{i}", build[i]))));
+        Assert.DoesNotContain(seen, e => e.Type == TwitchEventTypes.Pyramid);
+        var deleted = Route("channel.chat.message_delete", """{"broadcaster_user_id":"1337","target_user_id":"5","message_id":"hidden"}""");
+        Assert.DoesNotContain(deleted, e => e.Args.GetValueOrDefault("message") as string == build[2]);
+    }
+
+    [Fact]
     public void Small_pyramids_do_not_count()
     {
         string[] build = ["a", "a a", "a"];
@@ -259,6 +295,40 @@ public sealed class TwitchEventSubListenerTests
         var deleted = http.Requests.Where(r => r.Method == HttpMethod.Delete).Select(r => r.Query).ToList();
         Assert.Equal(["id=old-1", "id=dead-1"], deleted);   // not another Cuebot's live one, not this session's own
         Assert.Contains(log.Recent(), e => e.Message.Contains("removed 2 subscriptions left over"));
+    }
+
+    /// <summary>A network error, a timeout or a Twitch problem for one event type neither stops the others nor gives that one up.</summary>
+    [Theory]
+    [InlineData("network")]
+    [InlineData("timeout")]
+    [InlineData("server")]
+    public async Task A_subscription_that_could_not_be_sent_is_retried_and_does_not_stop_the_others(string problem)
+    {
+        var failed = 0;
+        var http = new FakeHttpHandler(r =>
+        {
+            if (r.Method == HttpMethod.Get) return problem == "network" ? throw new HttpRequestException("no network") : FakeHttpHandler.Json(System.Net.HttpStatusCode.OK, "{}");
+            var type = JsonSerializer.Deserialize<JsonElement>(r.Body).GetProperty("type").GetString();
+            if (type != "channel.follow" || ++failed > 2) return FakeHttpHandler.Json(System.Net.HttpStatusCode.Accepted, "{}");
+            return problem switch
+            {
+                "network" => throw new HttpRequestException("no network"),
+                "timeout" => throw new TaskCanceledException("The request timed out"),
+                _ => FakeHttpHandler.Json(System.Net.HttpStatusCode.BadGateway, ""),
+            };
+        });
+        var log = new AppLog();
+        var states = new List<(ConnectionState State, string Message)>();
+        var listener = Listener(http, log, states);
+
+        await listener.OnSessionStartedAsync("s1", default);
+        Assert.Equal(["channel.follow"], listener.Unavailable);   // the other two are subscribed
+        Assert.Equal(ConnectionState.Connecting, states[^1].State);
+        await listener.Retrying.WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.Equal(3, failed);
+        Assert.Empty(listener.Unavailable);
+        Assert.Equal(ConnectionState.Connected, states[^1].State);
     }
 
     [Fact]
@@ -386,7 +456,7 @@ public sealed class TwitchEventSubListenerTests
         Assert.Equal(TwitchScopes.All.Count, TwitchScopes.All.Distinct().Count());
     }
 
-    private sealed class StaticTokens : Cuebot.Twitch.Auth.ITwitchTokenSource
+    internal sealed class StaticTokens : Cuebot.Twitch.Auth.ITwitchTokenSource
     {
         public string ClientId => "client";
         public string AccessToken => "token";

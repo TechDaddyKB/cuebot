@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using System.Text.Json;
 using Cuebot.Core.Events;
 using Cuebot.Core.Variables;
@@ -186,6 +187,7 @@ internal static class EventSubMapper
         var text = Text(e);
         args["message"] = text;
         args["rawInput"] = text;
+        args["isAction"] = IsAction(e);
         args["messageId"] = e.Str("message_id");
         args["messageKind"] = "Message";
         Roles(args, e, "badges");
@@ -265,14 +267,14 @@ internal static class EventSubMapper
                 args["tier"] = Tier(detail.Str("sub_tier"));
                 args["durationMonths"] = detail.Int("duration_months");
                 args["cumulativeTotal"] = detail.Int("cumulative_total");
-                args["totalSubsGiftedShared"] = detail.Child("cumulative_total") is { ValueKind: JsonValueKind.Number };
+                args["totalSubsGiftedShared"] = detail.Int("cumulative_total") > 0;   // 0: not shared, or not known
                 args["communityGiftId"] = detail.Str("community_gift_id");
                 return new BotEvent(shared ? TwitchEventTypes.SharedChatSubGift : TwitchEventTypes.SubGift, args);
             case "community_sub_gift":
                 args["total"] = detail.Int("total");
                 args["tier"] = Tier(detail.Str("sub_tier"));
                 args["cumulativeTotal"] = detail.Int("cumulative_total");
-                args["totalGiftsShared"] = detail.Child("cumulative_total") is { ValueKind: JsonValueKind.Number };
+                args["totalGiftsShared"] = detail.Int("cumulative_total") > 0;
                 args["communityGiftId"] = detail.Str("id");
                 return new BotEvent(shared ? TwitchEventTypes.SharedChatGiftBomb : TwitchEventTypes.GiftBomb, args);
             case "gift_paid_upgrade":
@@ -388,27 +390,50 @@ internal static class EventSubMapper
     /// </summary>
     internal static void Emotes(Dictionary<string, object?> args, JsonElement e)
     {
-        var ranges = new Dictionary<string, List<string>>(StringComparer.Ordinal);
-        var names = new List<string>();
+        var emotes = new List<(string Id, string Name, int Start)>();
         var position = 0;
-        var count = 0;
         foreach (var fragment in (e.Child("message") ?? default).Items("fragments"))
         {
             var text = fragment.Str("text");
-            var length = text.EnumerateRunes().Count();
-            if (fragment.Str("type") == "emote" && fragment.Child("emote") is { } emote && length > 0)
-            {
-                var id = emote.Str("id");
-                if (!ranges.TryGetValue(id, out var list)) ranges[id] = list = [];
-                list.Add($"{position}-{position + length - 1}");
-                if (!names.Contains(text, StringComparer.Ordinal)) names.Add(text);
-                count++;
-            }
-            position += length;
+            if (fragment.Str("type") == "emote" && fragment.Child("emote") is { } emote && text.Length > 0)
+                emotes.Add((emote.Str("id"), text, position));
+            position += text.EnumerateRunes().Count();
+        }
+        WriteEmotes(args, emotes);
+    }
+
+    /// <summary>
+    /// channel.subscription.message has no fragments but lists its emotes with the first and last byte they take in the
+    /// UTF-8 text. Positions outside the text are skipped.
+    /// </summary>
+    private static List<(string Id, string Name, int Start)> ResubEmotes(JsonElement e)
+    {
+        var message = e.Child("message") ?? default;
+        var bytes = Encoding.UTF8.GetBytes(message.Str("text"));
+        var emotes = new List<(string Id, string Name, int Start)>();
+        foreach (var emote in message.Items("emotes").OrderBy(m => m.Int("begin")))
+        {
+            var (begin, end) = (emote.Int("begin"), emote.Int("end"));
+            if (begin < 0 || end < begin || end >= bytes.Length) continue;
+            emotes.Add((emote.Str("id"), Encoding.UTF8.GetString(bytes, begin, end - begin + 1),
+                Encoding.UTF8.GetString(bytes, 0, begin).EnumerateRunes().Count()));
+        }
+        return emotes;
+    }
+
+    private static void WriteEmotes(Dictionary<string, object?> args, List<(string Id, string Name, int Start)> emotes)
+    {
+        var ranges = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+        var names = new List<string>();
+        foreach (var (id, name, start) in emotes)
+        {
+            if (!ranges.TryGetValue(id, out var list)) ranges[id] = list = [];
+            list.Add($"{start}-{start + name.EnumerateRunes().Count() - 1}");
+            if (!names.Contains(name, StringComparer.Ordinal)) names.Add(name);
         }
         args["emotes"] = string.Join("/", ranges.Select(r => $"{r.Key}:{string.Join(",", r.Value)}"));
         args["emoteNames"] = string.Join(",", names);
-        args["emoteCount"] = count;
+        args["emoteCount"] = emotes.Count;
     }
 
     /// <summary>Shared chat: where the message really comes from, and whether that is another channel.</summary>
@@ -530,7 +555,7 @@ internal static class EventSubMapper
         args["streakMonths"] = e.Int("streak_months");
         args["streakShared"] = e.Child("streak_months") is { ValueKind: JsonValueKind.Number };
         args["durationMonths"] = e.Int("duration_months");
-        Emotes(args, e);
+        WriteEmotes(args, ResubEmotes(e));
         return new BotEvent(TwitchEventTypes.Resub, args);
     }
 
@@ -578,6 +603,7 @@ internal static class EventSubMapper
     {
         var powerUp = e.Child("custom_power_up") ?? default;
         var args = User(e, "user");
+        args["isBroadcaster"] = e.Str("user_id").Length > 0 && e.Str("user_id") == e.Str("broadcaster_user_id");   // pays no Bits
         args["rewardId"] = powerUp.Str("id");
         args["rewardTitle"] = powerUp.Str("title");
         args["rewardPrompt"] = powerUp.Str("prompt");
@@ -1107,7 +1133,6 @@ internal static class EventSubMapper
         return new BotEvent(type, args);
     }
 
-    /// <summary>The text of a <c>message</c> field that is either an object with <c>text</c> or a plain string.</summary>
     private static readonly (string Field, string Arg)[] AutomodCategories =
     [
         ("disability", "disability"), ("aggression", "aggression"), ("sexuality_sex_or_gender", "sexualitySexOrGender"),
@@ -1130,7 +1155,16 @@ internal static class EventSubMapper
         a["isBlockedTerm"] = terms.Length > 0;
     }
 
-    private static string Text(JsonElement e) => e.Child("message") switch
+    private const string ActionStart = "\u0001ACTION ";
+
+    /// <summary>A message sent with /me: Twitch puts its text between "\u0001ACTION " and "\u0001" (but not the fragments').</summary>
+    private static bool IsAction(JsonElement e) => RawText(e).StartsWith(ActionStart, StringComparison.Ordinal);
+
+    /// <summary>What was written in the <c>message</c> field, without the /me wrapper.</summary>
+    private static string Text(JsonElement e) => IsAction(e) ? RawText(e)[ActionStart.Length..].TrimEnd('\u0001') : RawText(e);
+
+    /// <summary>The text of a <c>message</c> field that is either an object with <c>text</c> or a plain string.</summary>
+    private static string RawText(JsonElement e) => e.Child("message") switch
     {
         { ValueKind: JsonValueKind.Object } message => message.Str("text"),
         { ValueKind: JsonValueKind.String } text => text.GetString() ?? "",

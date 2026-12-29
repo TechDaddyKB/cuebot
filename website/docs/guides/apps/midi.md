@@ -150,7 +150,7 @@ Variables the trigger gives your action:
 | `%channel%` | The MIDI channel, 1 to 16. |
 | `%noteNumber%`, `%noteName%` | For keys: the key number and its name, like `C4`. |
 | `%velocity%`, `%velocityNormal%` | For keys: how hard, 0 to 127, and the same from 0 to 1. |
-| `%controllerNumber%`, `%controllerName%` | For knobs: the knob number and its standard MIDI name, like `Volume`. This is a MIDI knob name, not a game controller. |
+| `%controllerNumber%`, `%controllerName%` | For knobs: the knob number and its standard MIDI name, like `MainVolume`. This is a MIDI knob name, not a game controller. |
 | `%value%`, `%valueNormal%` | The key velocity or knob position, and the same from 0 to 1. |
 | `%rawMessage%`, `%rawBytes%` | The exact message the device sent. |
 | `%timestamp%` | When it arrived. |

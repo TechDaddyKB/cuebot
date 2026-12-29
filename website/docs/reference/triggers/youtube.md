@@ -164,7 +164,7 @@ Runs when a viewer sends Jewels (YouTube's gifts for vertical live streams).
 | Variable | What it holds |
 | --- | --- |
 | `%user%` | Name of the sender |
-| `%jewels%` | How many Jewels |
+| `%jewels%` | How many Jewels. When a gift is sent again in a combo, only the new Jewels |
 | `%giftName%` | Name of the gift |
 | `%comboCount%` | How many times in a row (a combo) |
 | `%message%` | The text that came with it |
@@ -246,7 +246,7 @@ Runs when a message is deleted from your YouTube live chat.
 | `%messageId%` | ID of the deleted message |
 | `%targetUser%` | Name of the person who wrote it, if Cuebot saw it |
 | `%targetMessage%` | What it said, if Cuebot saw it |
-| `%moderator%` | Who deleted it |
+| `%moderator%` | Always empty: YouTube does not say who deleted it |
 
 <small>Type id: `youtube.messageDeleted`</small>
 

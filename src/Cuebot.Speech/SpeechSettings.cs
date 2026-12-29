@@ -90,6 +90,14 @@ public sealed class VoiceAlias
     /// <summary>Output device id from <see cref="IAudioPlayer.GetOutputDevices"/>; empty uses the global device.</summary>
     public string DeviceId { get; set; } = "";
 
+    /// <summary>A voice on this computer that speaks while none of the alias's voices can, such as before a key is entered.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public AliasVoice? StandIn { get; set; }
+
+    /// <summary>Made by an import. It never becomes the default voice by its place in the list.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Guid? ImportId { get; set; }
+
     /// <summary>The voices this alias speaks with, folding the single-voice form into a list.</summary>
     public IReadOnlyList<AliasVoice> EffectiveVoices() =>
         Voices.Count > 0

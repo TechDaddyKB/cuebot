@@ -392,7 +392,7 @@ class Cuebot:
     def fourthwall_shop(self) -> Any:
         """Reads the Fourthwall shop Cuebot knows (the API connection is on the Webhooks page).
 
-        Gives back: name, address (for gift links), connected, giftingPlatform (who runs stream gift draws), lastCatchUp and lastError.
+        Gives back: name, address (the shop's web address), connected, giftingPlatform (who runs stream gift draws), lastCatchUp and lastError.
         Same as cb.call(\"fourthwall.shop\", ...).
         """
     def fourthwall_tiers(self) -> Any:
@@ -1373,7 +1373,7 @@ class Cuebot:
         pan: Optional. Left/right in degrees, -129 to 129 (a Tail 2 reached directly: -159 to 159). Default 0 (straight ahead).
         pitch: Optional. Up/down in degrees, -59 to 59 (a Tail 2 reached directly: -62 to 62). Default 0.
         speed: Optional. How fast it turns, 0 to 90. Default 50.
-        device: Optional. Which camera in OBSBOT Center, 1 to 4. Leave it out for the selected one.
+        device: Optional. Which camera in OBSBOT Center: 1 is the first one in its list. Leave it out for the selected one.
         Gives back: true when sent.
         Same as cb.call(\"obsbot.setGimbal\", ...).
         """
@@ -1381,7 +1381,7 @@ class Cuebot:
         """Zooms your OBSBOT camera in or out.
 
         zoom: How far to zoom, 0 (all the way out) to 100 (all the way in).
-        device: Optional. Which camera in OBSBOT Center, 1 to 4. Leave it out for the selected one.
+        device: Optional. Which camera in OBSBOT Center: 1 is the first one in its list. Leave it out for the selected one.
         Gives back: true when sent.
         Same as cb.call(\"obsbot.setZoom\", ...).
         """
@@ -1389,7 +1389,7 @@ class Cuebot:
         """Moves your OBSBOT camera to one of its saved positions (presets).
 
         preset: Optional. Which preset, 1 to 3. Default 1.
-        device: Optional. Which camera in OBSBOT Center, 1 to 4. Leave it out for the selected one.
+        device: Optional. Which camera in OBSBOT Center: 1 is the first one in its list. Leave it out for the selected one.
         Gives back: true when sent.
         Same as cb.call(\"obsbot.triggerPreset\", ...).
         """
@@ -2286,7 +2286,7 @@ class Cuebot:
         """Gets your latest Streamlabs donations, newest first. Needs your Streamlabs app connected.
 
         count: Optional. How many (default 5).
-        currency: Optional. Only this currency.
+        currency: Optional. Amounts are converted to this currency; without it each keeps its own.
         Gives back: A list of {id, user, amount, currency, formattedAmount, message, createdAt}.
         Same as cb.call(\"streamlabs.getDonations\", ...).
         """
@@ -2531,7 +2531,7 @@ class Cuebot:
         duration: Optional. How long it runs, in minutes (30 to 1380).
         title: Optional. The stream's title, up to 140 characters.
         category: Optional. A category name or id. Leave empty for none.
-        recurring: Optional. Tick to repeat it every week.
+        recurring: Optional. true repeats it every week. Twitch lets only affiliates and partners add a stream that does not repeat.
         Gives back: An object with scheduleSegmentId.
         Same as cb.call(\"twitch.addScheduleSegment\", ...).
         """
@@ -3206,7 +3206,7 @@ class Cuebot:
         request_id: Optional. The request to answer. The Unban request created trigger and Get unban requests give you this id.
         decision: Optional. Approve lets them back in; deny keeps the ban.
         message: Optional. An optional note the person sees, up to 500 characters.
-        Gives back: An object with unbanRequestStatus.
+        Gives back: An object with unbanRequestStatus: approved, denied, or pending when Twitch could not unban the person.
         Same as cb.call(\"twitch.resolveUnbanRequest\", ...).
         """
     def twitch_run_ad(self, *, length: Any = None) -> Any:
@@ -3249,13 +3249,21 @@ class Cuebot:
         Gives back: Nothing.
         Same as cb.call(\"twitch.sendGuestStarInvite\", ...).
         """
-    def twitch_send_message(self, message: Any, *, send_as: Any = None) -> Any:
+    def twitch_send_message(self, message: Any, *, send_as: Any = None, message_id_variable: Any = None) -> Any:
         """Sends a message in your Twitch chat. Empty text is skipped. Fails when Twitch is not connected.
 
         message: What to say, like \"Thanks for the follow!\"
         send_as: Optional. Who sends it: \"Default\" (your bot account when it is signed in, otherwise you), \"Bot\" or \"Broadcaster\".
-        Gives back: Nothing.
+        message_id_variable: Optional. A variable name, without percent signs. The id of the sent message is saved in it.
+        Gives back: An object with the variable and its new value if it changed. Otherwise nothing.
         Same as cb.call(\"twitch.sendMessage\", ...).
+        """
+    def twitch_send_pinned_message(self, message: Any) -> Any:
+        """Sends a message as the broadcaster and pins it for 20 minutes. If Twitch cannot pin it, nothing is sent. In Shared Chat, all channels see the message.
+
+        message: What to write in chat, up to 500 characters. Empty text is skipped.
+        Gives back: Nothing.
+        Same as cb.call(\"twitch.sendPinnedMessage\", ...).
         """
     def twitch_send_shoutout(self, *, user: Any = None) -> Any:
         """Sends an official Twitch shoutout to another channel, so your viewers can follow them with one click. Fails when Twitch is not connected.
@@ -3267,7 +3275,7 @@ class Cuebot:
     def twitch_send_whisper(self, message: Any, *, user: Any = None, send_as: Any = None) -> Any:
         """Sends a private whisper to a Twitch viewer. The sending account needs a verified phone number on Twitch. Fails when Twitch is not connected.
 
-        message: What to whisper, like \"Your code is 1234\".
+        message: What to whisper, like \"Your code is 1234\". Twitch cuts off everything after 500 characters, without an error, when the person never whispered you.
         user: Optional. A Twitch login name (a leading @ is fine) or \"id:12345\". Leave it out for the user who triggered the action.
         send_as: Optional. Who sends it: \"Default\" (your bot account when it is signed in, otherwise you), \"Bot\" or \"Broadcaster\".
         Gives back: Nothing.
@@ -3380,7 +3388,7 @@ class Cuebot:
     def twitch_set_reward_prompt(self, prompt: Any, *, reward: Any = None) -> Any:
         """Changes the text viewers see under a channel point reward. Twitch only lets Cuebot change rewards that Cuebot made. Fails when Twitch is not connected.
 
-        prompt: The new text, like \"Make me drink some water\".
+        prompt: The new text, like \"Make me drink some water\". An empty text changes nothing: Twitch keeps the old one.
         reward: Optional. The reward's title or id, like \"Hydrate\". Leave it out for the reward that was just redeemed.
         Gives back: Nothing.
         Same as cb.call(\"twitch.setRewardPrompt\", ...).
@@ -3442,7 +3450,7 @@ class Cuebot:
     def twitch_snooze_ad(self) -> Any:
         """Pushes your next scheduled Twitch ad back, if you have snoozes left. Fails when Twitch is not connected.
 
-        Gives back: An object with snooze.success, nextAdAt, lastAdAt, adDuration, prerollFreeTime, snoozeCount, snoozeRefreshAt, prerollFree and prerollFreeSeconds.
+        Gives back: An object with snooze.success, nextAdAt, snoozeCount and snoozeRefreshAt.
         Same as cb.call(\"twitch.snoozeAd\", ...).
         """
     def twitch_start_raid(self, *, user: Any = None) -> Any:
@@ -3509,7 +3517,7 @@ class Cuebot:
         """Changes your Twitch Guest Star settings. Anything left at its default stays as it is. Fails when Twitch is not connected.
 
         slot_count: Optional. How many guest slots, 1 to 6. Leave it out (or 0) to keep it.
-        layout: Optional. \"TILED_LAYOUT\", \"SCREENSHARE_LAYOUT\", \"HORIZONTAL_LAYOUT\", \"VERTICAL_LAYOUT\" or \"Keep\" (the default).
+        layout: Optional. \"TILED_LAYOUT\", \"SCREENSHARE_LAYOUT\" or \"Keep\" (the default).
         moderator_send_live: Optional. Whether moderators can send guests live: \"On\", \"Off\" or \"Keep\" (the default).
         browser_source_audio: Optional. Whether the browser sources play audio: \"On\", \"Off\" or \"Keep\" (the default).
         regenerate_browser_sources: Optional. true makes new browser source links; the old ones stop working. Leave it out for false.
@@ -3526,13 +3534,13 @@ class Cuebot:
         Same as cb.call(\"twitch.updateGuestStarSlot\", ...).
         """
     def twitch_update_guest_star_slot_settings(self, *, slot: Any = None, audio: Any = None, video: Any = None, live: Any = None, volume: Any = None, session_id: Any = None) -> Any:
-        """Changes audio, video, live state or volume of one Twitch Guest Star slot. Fails when Twitch is not connected.
+        """Changes audio, video or live state of one Twitch Guest Star slot. Set at least one of them. Fails when Twitch is not connected.
 
         slot: Optional. The slot number, from 1 up to the number of slots, like \"2\". Leave it out for 1.
         audio: Optional. The guest's audio: \"On\", \"Off\" or \"Keep\" (the default, leaves it as it is).
         video: Optional. The guest's video: \"On\", \"Off\" or \"Keep\" (the default, leaves it as it is).
         live: Optional. Whether the guest is live on stream: \"On\", \"Off\" or \"Keep\" (the default, leaves it as it is).
-        volume: Optional. Volume from 0 to 100. Leave it out (or -1) to keep it.
+        volume: Optional. No longer works: Twitch does not let apps change a guest's volume. Leave it out.
         session_id: Optional. The Guest Star session id. Leave it out for the session running now.
         Gives back: Nothing.
         Same as cb.call(\"twitch.updateGuestStarSlotSettings\", ...).
@@ -3709,7 +3717,7 @@ class Cuebot:
     def vnyan_send(self, action: Any, *, payload: Any = None) -> Any:
         """Starts every \"API Message\" node in VNyan with this action name.
 
-        action: The name typed into the API Message node. Capital letters matter.
+        action: The name typed into the API Message node.
         payload: Optional. An object of values for the node; numbers stay numbers and text stays text. name=value lines also work.
         Gives back: Nothing.
         Same as cb.call(\"vnyan.send\", ...).
@@ -4067,7 +4075,7 @@ class Cuebot:
         Same as cb.call(\"warudo.sendMessage\", ...).
         """
     def warudo_send_web_socket(self, message: Any) -> Any:
-        """Sends text to Warudo's own WebSocket port (19190), which starts every \"On WebSocket Message Received\" node. Needs no Stream Deck node.
+        """Sends text to Warudo's own WebSocket port (19190), which starts every \"On WebSocket Raw Message\" node. Needs no Stream Deck node.
 
         message: The text to send, for example a viewer's name or some JSON.
         Gives back: Nothing.
@@ -4280,7 +4288,7 @@ class Cuebot:
     def webhooks_send_test_event(self, service: Any, *, kind: Any = None) -> Any:
         """Pretends a webhook service sent an event, like a Ko-fi donation, so you can test your triggers and alerts. Nothing is sent to the service.
 
-        service: The service: \"kofi\", \"patreon\", \"fourthwall\", \"shopify\", \"throne\" or \"custom\".
+        service: The service: \"kofi\", \"patreon\", \"fourthwall\", \"shopify\", \"throne\", \"buymeacoffee\" or \"custom\".
         kind: Optional. Which test event, like \"donation\" for Ko-fi. webhooks.status lists them as testKinds. Leave it out for the first one.
         Gives back: true when a test event was sent, false when the service or kind is unknown.
         Same as cb.call(\"webhooks.sendTestEvent\", ...).
@@ -4419,7 +4427,7 @@ class Cuebot:
         Same as cb.call(\"youtube.clearTags\", ...).
         """
     def youtube_create_poll(self, question: Any, options: Any, *, broadcast_id: Any = None) -> Any:
-        """Starts a poll in your live YouTube chat. It needs a question and 2 to 4 options.
+        """Starts a poll in your live YouTube chat. It needs a question (up to 100 characters) and 2 to 4 options (up to 35 characters each).
 
         question: The question, like \"Which game next?\"
         options: The answers, as a list like [\"Minecraft\", \"Fortnite\"] or as text with commas.
@@ -4565,13 +4573,13 @@ class Cuebot:
         """Times out a viewer in your live YouTube chat for some seconds. Fails when YouTube is not connected or you are not live.
 
         user: The viewer: their channel id (starts with UC), their @handle, or the name of someone who chatted recently.
-        duration: Optional. How long, in seconds, like 300. Leave it out for 300 (5 minutes).
+        duration: Optional. How long, in seconds, like 300. Leave it out for 300 (5 minutes). YouTube allows up to 86400 (24 hours); a longer time becomes 24 hours.
         broadcast_id: Optional. The id of a monitored broadcast. Leave it out for your latest live broadcast.
         Gives back: Nothing.
         Same as cb.call(\"youtube.timeoutUser\", ...).
         """
     def youtube_unban_user(self, user: Any) -> Any:
-        """Lifts a ban or timeout. YouTube only lets Cuebot undo bans it placed itself since it started; use YouTube Studio for older ones.
+        """Lifts a ban. YouTube only lets Cuebot undo bans it placed itself since it started; use YouTube Studio for older ones. YouTube cannot end a timeout early.
 
         user: The viewer: their channel id (starts with UC), their @handle, or the name of someone who chatted recently.
         Gives back: Nothing. Fails when Cuebot did not ban this viewer in this session.

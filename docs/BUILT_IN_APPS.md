@@ -57,15 +57,15 @@ One Google Cloud project for both:
    policy). Until it is verified, users see an "unverified app" warning and at most 100 users can sign in in total.
 
 **Quota.** All users of the built-in app share the project's YouTube quota: 10,000 units a day by default. With
-default settings Cuebot streams chat (`liveChatMessages.streamList`), so one live stream uses roughly 280 units an
-hour, mostly broadcast checks; a user who turns streaming off, or whose stream falls back to polling, uses about 2,500
-(see `src/Cuebot.YouTube/YOUTUBE.md`). Even so the default quota covers only a few dozen streaming hours a day across
+default settings Cuebot streams chat (`liveChatMessages.streamList`), so one live stream uses roughly 1,100 units
+an hour, mostly reopening the chat stream; a user who turns streaming off, or whose stream falls back to polling, uses
+about 2,350 (see `src/Cuebot.YouTube/YOUTUBE.md`). Even so the default quota covers only about nine streaming hours a day across
 all users: request a higher quota (the YouTube API Services audit) before relying on it, and point heavy users to
 the YouTube page's **Your own Google Cloud project** card, which gives them their own quota.
 
 ### Kick
 
-kick.com → Settings → Developer → Create app: redirect URL `http://localhost:47582/callback` exactly (the built-in app
+kick.com → Settings → Developer (Kick shows it only after two-factor sign-in is on) → Create app: redirect URL `http://localhost:47582/callback` exactly (the built-in app
 always uses port 47582; users with their own app may pick another), scopes as listed in
 `src/Cuebot.Kick/Auth/KickScopes.cs`. Copy the Client ID and Client Secret.
 

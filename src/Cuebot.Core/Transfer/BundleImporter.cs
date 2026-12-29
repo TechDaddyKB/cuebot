@@ -1,6 +1,7 @@
 using Cuebot.Core.Actions;
 using Cuebot.Core.Commands;
 using Cuebot.Core.Storage;
+using Cuebot.Core.Transfer.Profile.Import;
 
 namespace Cuebot.Core.Transfer;
 
@@ -12,10 +13,13 @@ public sealed record TransferTarget(
     IReadOnlyList<TimerDefinition> Timers,
     IReadOnlyCollection<string> GlobalNames)
 {
+    public IReadOnlyList<ChatGames.ChatGame> ChatGames { get; init; } = [];
+    public IReadOnlyList<TimerGroupDefinition> TimerGroups { get; init; } = [];
+
     public static TransferTarget Empty { get; } = new([], [], [], [], []);
 
     public static TransferTarget From(ProfileSnapshot profile, IReadOnlyList<CommandDefinition> commands, IEnumerable<string> globals) =>
-        new(profile.Actions, profile.Queues, commands, profile.Timers, globals.ToArray());
+        new(profile.Actions, profile.Queues, commands, profile.Timers, globals.ToArray()) { TimerGroups = profile.TimerGroups, ChatGames = profile.ChatGames };
 }
 
 /// <summary>
@@ -34,14 +38,14 @@ public static class BundleImporter
         foreach (var queue in bundle.Queues)
             plan.Items.Add(Item(TransferKind.Queue, queue.Id, queue.Name, "", target.Queues.Select(q => (q.Id, q.Name))));
 
-        var review = ImportReview.Reasons(bundle.Actions);
+        var review = ImportReview.Reasons(bundle.Actions, source);
         foreach (var action in bundle.Actions)
         {
             var steps = TransferReferences.Walk(action.SubActions).ToList();
             var reason = review.GetValueOrDefault(action, "");
             var item = Item(TransferKind.Action, action.Id, action.Name, action.Group, target.Actions.Select(a => (a.Id, a.Name)),
                 containsCode: steps.Any(s => s.Type.StartsWith("code.", StringComparison.OrdinalIgnoreCase)),
-                placeholders: steps.Count(IsPlaceholder), startsOff: action.Triggers.Count > 0 || reason.Length > 0, reviewReason: reason);
+                placeholders: steps.Count(IsPlaceholder), startsOff: action.Review is { FromProfile: true } || action.Triggers.Count > 0 || reason.Length > 0, reviewReason: reason);
             foreach (var trigger in action.Triggers)
                 item.Details.Add($"Trigger: {trigger.Type}{Describe(trigger.Settings)}{(trigger.Enabled ? "" : " (disabled)")}");
             foreach (var step in steps)
@@ -66,6 +70,26 @@ public static class BundleImporter
         {
             var item = Item(TransferKind.Timer, timer.Id, timer.Name, "", target.Timers.Select(t => (t.Id, t.Name)), startsOff: true);
             item.Details.Add(timer.Cron is { Length: > 0 } cron ? "Cron: " + cron : $"Every {timer.IntervalSeconds} s");
+            plan.Items.Add(item);
+        }
+
+        foreach (var group in bundle.TimerGroups ?? [])
+        {
+            var item = Item(TransferKind.TimerGroup, group.Id, group.Name, "", target.TimerGroups.Select(g => (g.Id, g.Name)), startsOff: true);
+            item.Details.Add($"Every {group.IntervalSeconds} s · {group.Members.Count} item(s)");
+            foreach (var id in group.Members.Select(m => m.ActionId).OfType<Guid>().Distinct())
+                if (!Resolves(TransferKind.Action, id.ToString(), bundle, target))
+                    item.Warnings.Add($"Uses action '{id}', which is neither in the import nor in your profile.");
+            plan.Items.Add(item);
+        }
+
+        foreach (var game in bundle.ChatGames ?? [])
+        {
+            var item = Item(TransferKind.ChatGame, game.Id, game.Name, "", target.ChatGames.Select(g => (g.Id, g.Name)), startsOff: true);
+            item.Details.Add($"{game.Kind} · {game.Command} · {game.Currency}");
+            item.Warnings.Add("Starts off. Check the currency, command and replies on Chat games before switching it on.");
+            foreach (var id in game.Replies().Select(r => r.ActionId).OfType<Guid>().Distinct())
+                if (!Resolves(TransferKind.Action, id.ToString(), bundle, target)) item.Warnings.Add($"Missing result action '{id}'.");
             plan.Items.Add(item);
         }
 
@@ -97,6 +121,8 @@ public static class BundleImporter
             [TransferKind.Queue] = target.Queues.Select(q => q.Name).ToHashSet(Names),
             [TransferKind.Command] = target.Commands.Select(c => c.Name).ToHashSet(Names),
             [TransferKind.Timer] = target.Timers.Select(t => t.Name).ToHashSet(Names),
+            [TransferKind.ChatGame] = target.ChatGames.Select(g => g.Name).ToHashSet(Names),
+            [TransferKind.TimerGroup] = target.TimerGroups.Select(g => g.Name).ToHashSet(Names),
         };
 
         (Guid Id, string Name)? Decide(ImportItem item, Guid sourceId, string name)
@@ -109,6 +135,7 @@ public static class BundleImporter
                 {
                     map[(item.Kind, sourceId.ToString())] = existing.ToString();
                     map[(item.Kind, name)] = item.ConflictTargetName;
+                    changes.Ids[sourceId] = existing;
                 }
                 return null;
             }
@@ -134,6 +161,7 @@ public static class BundleImporter
             taken[item.Kind].Add(finalName);
             map[(item.Kind, sourceId.ToString())] = id.ToString();
             map[(item.Kind, name)] = finalName;
+            changes.Ids[sourceId] = id;
             return (id, finalName);
         }
 
@@ -174,6 +202,26 @@ public static class BundleImporter
                 changes.Timers.Add(copy);
             }
 
+        foreach (var group in bundle.TimerGroups ?? [])
+        {
+            var item = ItemFor(TransferKind.TimerGroup, group.Id);
+            if (Decide(item, group.Id, group.Name) is not { } d) continue;
+            var copy = Json.Clone(group);
+            (copy.Id, copy.Name) = d;
+            copy.Enabled = IsOn(item, copy.Id, copy.Name, copy.Enabled);
+            changes.TimerGroups.Add(copy);
+        }
+
+        foreach (var game in bundle.ChatGames ?? [])
+        {
+            var item = ItemFor(TransferKind.ChatGame, game.Id);
+            if (Decide(item, game.Id, game.Name) is not { } d) continue;
+            var copy = Json.Clone(game);
+            (copy.Id, copy.Name) = d;
+            copy.Enabled = copy.AllowSteal = false;
+            changes.ChatGames.Add(copy);
+        }
+
         // Names of every action first, so references between imported actions resolve whatever the order.
         var pending = new List<(ActionDefinition Action, List<DependencyUse> Uses)>();
         foreach (var action in bundle.Actions)
@@ -182,6 +230,14 @@ public static class BundleImporter
             if (Decide(item, action.Id, action.Name) is not { } d) continue;
             var copy = Json.Clone(action);
             copy.Name = d.Name;
+            copy.Review = ActionReview.Unapproved(copy.Review);   // a file cannot approve itself
+            if (copy.Review is null && TransferReferences.Walk(copy.SubActions).Any(step => ImportReview.ChangesModeration(step.Type)))
+                copy.Review = new ActionReview();
+            foreach (var step in TransferReferences.Walk(copy.SubActions).Where(s => s.AfterMiss is not null))
+            {
+                if (!CarryOnSteps.Types.Contains(step.Type) || !Enum.IsDefined(step.AfterMiss!.Value)) step.AfterMiss = null;
+                else if (plan.Source != PayloadKind.StreamerBot) copy.Review ??= new ActionReview();   // from there it is Cuebot's own importer that sets it
+            }
             if (item.HasConflict && item.Mode == ImportMode.AddAsNew) TransferReferences.RenewIds(copy, d.Id);
             else copy.Id = d.Id;
             copy.Enabled = IsOn(item, copy.Id, copy.Name, copy.Enabled);
@@ -198,6 +254,14 @@ public static class BundleImporter
             }
             changes.Actions.Add(copy);
         }
+
+        foreach (var reply in changes.ChatGames.SelectMany(g => g.Replies()))
+            if (reply.ActionId is { } id && Guid.TryParse(map.GetValueOrDefault((TransferKind.Action, id.ToString())), out var mapped))
+                reply.ActionId = mapped;
+
+        foreach (var member in changes.TimerGroups.SelectMany(group => group.Members))
+            if (member.ActionId is { } id && Guid.TryParse(map.GetValueOrDefault((TransferKind.Action, id.ToString())), out var mapped))
+                member.ActionId = mapped;
 
         foreach (var global in bundle.Globals)
         {
@@ -263,6 +327,8 @@ public static class BundleImporter
                                   || bundle.Queues.Any(q => Match(q.Id, q.Name)) || target.Queues.Any(q => Match(q.Id, q.Name)),
             TransferKind.Command => bundle.Commands.Any(c => Match(c.Id, c.Name)) || target.Commands.Any(c => Match(c.Id, c.Name)),
             TransferKind.Timer => bundle.Timers.Any(t => Match(t.Id, t.Name)) || target.Timers.Any(t => Match(t.Id, t.Name)),
+            TransferKind.ChatGame => (bundle.ChatGames ?? []).Any(g => Match(g.Id, g.Name)) || target.ChatGames.Any(g => Match(g.Id, g.Name)),
+            TransferKind.TimerGroup => (bundle.TimerGroups?.Any(g => Match(g.Id, g.Name)) ?? false) || target.TimerGroups.Any(g => Match(g.Id, g.Name)),
             _ => true,
         };
     }

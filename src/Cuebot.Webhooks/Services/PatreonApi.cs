@@ -54,6 +54,12 @@ public sealed class PatreonApi(HttpClient http, Func<PatreonOptions> options, Ac
 
     private readonly string _base = (baseUrl ?? DefaultBaseUrl).TrimEnd('/');
 
+    /// <summary>The longest Cuebot waits for a "too many requests" answer; Patreon can ask for up to half an hour.</summary>
+    private static readonly TimeSpan LongestWait = TimeSpan.FromMinutes(2);
+
+    /// <summary>Waits before the one retry (tests replace it).</summary>
+    internal Func<TimeSpan, CancellationToken, Task> Delay { get; set; } = Task.Delay;
+
     internal string UserAgent { get; init; } = "Cuebot (+https://github.com/TechDaddyKB/cuebot)";
 
     // ---- campaign ----
@@ -256,15 +262,17 @@ public sealed class PatreonApi(HttpClient http, Func<PatreonOptions> options, Ac
         var token = options().AccessToken.Trim();
         if (token.Length == 0) throw new PatreonAuthException("No Patreon access token. Paste your creator's access token and connect.");
         var url = _base + path + (query.Count == 0 ? "" : "?" + string.Join("&", query.Select(q => $"{Uri.EscapeDataString(q.Key)}={Uri.EscapeDataString(q.Value)}")));
-        for (var attempt = 0; ; attempt++)
+        bool refreshed = false, waited = false;
+        while (true)
         {
             using var request = new HttpRequestMessage(method, url);
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
             request.Headers.UserAgent.ParseAdd(UserAgent);
             if (body is not null) request.Content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/vnd.api+json");
             using var response = await http.SendAsync(request, ct).ConfigureAwait(false);
-            if (response.StatusCode == HttpStatusCode.Unauthorized && attempt == 0 && CanRefresh)
+            if (response.StatusCode == HttpStatusCode.Unauthorized && !refreshed && CanRefresh)
             {
+                refreshed = true;
                 token = (await RefreshAsync(ct).ConfigureAwait(false)).AccessToken;
                 continue;
             }
@@ -273,9 +281,26 @@ public sealed class PatreonApi(HttpClient http, Func<PatreonOptions> options, Ac
                     ? "Patreon refused the request (403): the token lacks the permission for it."
                     : "Patreon refused the access token (401). Paste new tokens from your Patreon client and connect again.");
             var text = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+            if (response.StatusCode == HttpStatusCode.TooManyRequests)
+            {
+                var wait = RetryAfter(text);
+                if (waited || wait > LongestWait)
+                    throw new HttpRequestException($"Patreon says Cuebot asked too often. Try again in {Math.Ceiling(wait.TotalMinutes):0} minute(s).");
+                waited = true;
+                await Delay(wait, ct).ConfigureAwait(false);
+                continue;
+            }
             if (!response.IsSuccessStatusCode) throw new HttpRequestException($"Patreon answered {(int)response.StatusCode} {response.ReasonPhrase}");
             return JsonReaders.ParseBody(text.Length == 0 ? "{}" : text);
         }
+    }
+
+    /// <summary>The wait a 429 answer asks for (<c>errors[0].retry_after_seconds</c>); 10 seconds when it names none.</summary>
+    private static TimeSpan RetryAfter(string text)
+    {
+        var error = JsonReaders.TryParse(text) is { ValueKind: JsonValueKind.Object } doc ? doc.Items("errors").FirstOrDefault() : default;
+        var seconds = error.ValueKind == JsonValueKind.Object ? error.Number("retry_after_seconds") : 0;
+        return TimeSpan.FromSeconds(seconds > 0 ? seconds : 10);
     }
 
     internal static DateTimeOffset? PatreonTime(string text) =>

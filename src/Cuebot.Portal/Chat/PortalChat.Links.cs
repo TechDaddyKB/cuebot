@@ -581,7 +581,7 @@ public sealed partial class PortalChat
         var incidentId = Limit(Str(request, "incidentId"), 100);
         if (incidentId.Length == 0) return Error("Pick the action to undo in the mod log.");
         if (_moderation!.IncidentRows(incidentId).Count == 0) return Error("That incident is not in the mod log.");
-        if (!_moderation.CanUndoIncident(incidentId)) return Error("Nothing in that incident is still in force.");
+        if (!_moderation.CanUndoIncident(incidentId)) return Error("Nothing in that incident can still be lifted. A YouTube timeout ends by itself.");
         var result = await _moderation.UndoIncidentAsync(incidentId, actor, ct).ConfigureAwait(false);
         if (result.Refused is { } refused) return Error(refused);
         var answer = Undo(result);

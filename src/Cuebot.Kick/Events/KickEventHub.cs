@@ -16,6 +16,7 @@ internal sealed class KickEventHub(EventBus bus, TimeProvider time, TimeSpan ded
 {
     private readonly RecentKeys _recent = new(dedupeWindow);
     private readonly CrossSourceKeys _occurrences = new(dedupeWindow);
+    private readonly RecentKeys _redemptions = new(TimeSpan.MaxValue);   // ids, kept until 5000 newer ones came
     private readonly ConcurrentDictionary<string, string> _userIds = new(StringComparer.OrdinalIgnoreCase);
     private readonly object _liveGate = new();
     private readonly object _memoryGate = new();
@@ -86,6 +87,18 @@ internal sealed class KickEventHub(EventBus bus, TimeProvider time, TimeSpan ded
     public void Handle(KickEvent e)
     {
         if (!ShouldPublish(e)) return;
+        if (e.Type == KickEventTypes.RewardRedemption)
+        {
+            // Kick reports one redemption again when it is accepted or rejected.
+            var id = e.Args.GetString("redemptionId");
+            e = e with
+            {
+                Args = new Dictionary<string, object?>(e.Args, StringComparer.OrdinalIgnoreCase)
+                {
+                    ["isStatusUpdate"] = id.Length > 0 && !_redemptions.TryAdd(id, time.GetUtcNow()),
+                },
+            };
+        }
         Remember(e.Args);
         bus.Publish(new BotEvent(e.Type, WithStreamerBotNames(e)));
         PublishNeutral(e);
@@ -122,7 +135,9 @@ internal sealed class KickEventHub(EventBus bus, TimeProvider time, TimeSpan ded
                     }
                     if (Counters is { } counters)
                     {
-                        var (counter, userCounter) = counters.CountRedemption(a.GetString("rewardId"), a.GetString("userId"));
+                        var (counter, userCounter) = a.GetBool("isStatusUpdate")
+                            ? counters.GetRewardCounter(a.GetString("rewardId"), a.GetString("userId"))
+                            : counters.CountRedemption(a.GetString("rewardId"), a.GetString("userId"));
                         a.TryAdd("counter", counter);
                         a.TryAdd("userCounter", userCounter);
                     }

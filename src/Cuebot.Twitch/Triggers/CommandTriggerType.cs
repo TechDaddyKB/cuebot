@@ -38,8 +38,9 @@ internal sealed class CommandTriggerType(CooldownTracker cooldowns) : IStatefulT
     {
         heldBack = null;
         var message = e.Args.GetString("message");
-        var match = CommandMatcher.Match(message, settings["command"], CommandMatcher.ParseMode(settings["match"]),
-            settings.GetBool("caseSensitive"));
+        var mode = CommandMatcher.ParseMode(settings["match"]);
+        var match = CommandMatcher.Match(message, settings["command"], mode, settings.GetBool("caseSensitive"))
+            ?? CommandMatcher.Match(Cuebot.Core.Commands.ChatArgs.CommandText(e.Args), settings["command"], mode, settings.GetBool("caseSensitive"));   // a reply
         if (match is null) return false;
         if (ChatRoles.Of(e.Args) < ChatRoles.Parse(settings["permission"])) return false;
         if (!cooldowns.TryStart(trigger.Id, e.Args.GetString("userId"),

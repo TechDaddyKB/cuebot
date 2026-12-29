@@ -102,6 +102,21 @@ public sealed class CommandTriggerTests
     [Fact]
     public void Listens_to_chat_messages() => Assert.Equal([TwitchEventTypes.ChatMessage], _trigger.EventTypes);
 
+    /// <summary>Twitch puts "@Name " in front of a reply's text; without reply data the same text is no command.</summary>
+    [Fact]
+    public void A_command_sent_as_a_reply_matches_and_keeps_the_message()
+    {
+        var settings = new Dictionary<string, string> { ["command"] = "!so" };
+        var plain = Chat("@Cool_User !so bob");
+        Assert.False(Matches(plain, settings));
+
+        var reply = new BotEvent(plain.Type, new Dictionary<string, object?>(plain.Args) { ["isReply"] = true, ["replyParentUser"] = "Cool_User" });
+        Assert.True(Matches(reply, settings, out var args));
+        Assert.Equal("bob", args["input"]);
+        Assert.Equal("@Cool_User !so bob", args["rawInput"]);
+        Assert.True(Matches(reply, new() { ["command"] = "@cool_user" }));   // what matched before still does
+    }
+
     [Fact]
     public void Match_adds_command_arguments()
     {
@@ -304,6 +319,9 @@ public sealed class EventTriggerTests
     public void RewardRedemption_title_filter_is_optional_and_case_insensitive()
     {
         Assert.True(Matches("twitch.rewardRedemption", new() { ["rewardTitle"] = "Hydrate" }));
+        var hydrate = new Dictionary<string, object?> { ["rewardId"] = "id-1", ["rewardTitle"] = "Hydrate" };
+        Assert.True(Matches("twitch.rewardRedemption", hydrate, new() { ["rewardTitle"] = "ID-1" }));
+        Assert.False(Matches("twitch.rewardRedemption", hydrate, new() { ["rewardTitle"] = "id-2" }));
         Assert.True(Matches("twitch.rewardRedemption", new() { ["rewardTitle"] = "Hydrate" }, new() { ["rewardTitle"] = " hydrate " }));
         Assert.False(Matches("twitch.rewardRedemption", new() { ["rewardTitle"] = "Hydrate" }, new() { ["rewardTitle"] = "Stretch" }));
     }

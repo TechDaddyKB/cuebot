@@ -60,6 +60,13 @@ public sealed class ElgatoViewTests : IDisposable
             Assert.Equal(4700, row.Temperature);
             Assert.False(vm.CameraHub.IsAvailable);
 
+            // Nothing says when Elgato's apps start or stop: the open page looks again by itself.
+            var looks = 0;
+            vm.CameraHub.PropertyChanged += (_, e) => looks += e.PropertyName == nameof(vm.CameraHub.AppStatus) ? 1 : 0;
+            vm.Studio.PropertyChanged += (_, e) => looks += e.PropertyName == nameof(vm.Studio.AppStatus) ? 1 : 0;
+            vm.RefreshApps();
+            Assert.Equal(2, looks);
+
             row.IsOn = true;
             var deadline = DateTime.UtcNow.AddSeconds(10);
             while (!handler.Bodies.Any(b => b.Contains("\"on\":1")))

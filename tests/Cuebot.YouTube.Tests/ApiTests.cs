@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using Cuebot.Core.Actions;
 using Cuebot.YouTube.Api;
 using Cuebot.YouTube.Tests.Support;
 
@@ -123,6 +124,17 @@ public sealed class ApiTests
         Assert.Equal(QuotaCosts.VideosList + QuotaCosts.VideosUpdate, t.Quota.UsedToday);
     }
 
+    [Theory]
+    [InlineData("private", true)]
+    [InlineData("unlisted", false)]
+    [InlineData("public", false)]
+    public void A_release_time_is_sent_only_for_a_private_video(string privacy, bool sent)
+    {
+        var status = ChatJson.Parse("""{"privacyStatus":"private","license":"youtube","publishAt":"2026-12-24T18:00:00Z"}""");
+        var written = YouTubeApi.BuildStatus(status, privacy);
+        Assert.Equal((sent, "youtube"), (written.ContainsKey("publishAt"), written["license"]));
+    }
+
     [Fact]
     public async Task Update_without_privacy_writes_only_the_snippet()
     {
@@ -216,6 +228,7 @@ public sealed class ApiTests
         t.Quota.Exhausted += until => reported = until;
 
         var ex = await Assert.ThrowsAsync<YouTubeApiException>(() => t.Api.ListBroadcastsAsync(t.Broadcaster, "active", default));
+        Assert.Null(ex.Miss());
 
         Assert.True(ex.IsQuotaExceeded);
         Assert.Contains("quota", ex.Message);

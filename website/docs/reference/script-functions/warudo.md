@@ -70,7 +70,7 @@ Sends text to every "On Stream Deck Message" node with this Receiver Name.
 
 ## warudo.sendWebSocket
 
-Sends text to Warudo's own WebSocket port (19190), which starts every "On WebSocket Message Received" node. Needs no Stream Deck node.
+Sends text to Warudo's own WebSocket port (19190), which starts every "On WebSocket Raw Message" node. Needs no Stream Deck node.
 
 | Value | In Python | What to put in |
 | --- | --- | --- |

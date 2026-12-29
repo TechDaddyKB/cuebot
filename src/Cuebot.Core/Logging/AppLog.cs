@@ -62,7 +62,8 @@ public sealed class AppLog : IDisposable
         lock (_gate)
         {
             _closed = true;
-            _file?.Dispose();
+            try { _file?.Dispose(); }
+            catch (IOException) { }   // A final flush can fail on the same full disk as WriteLine.
         }
     }
 }

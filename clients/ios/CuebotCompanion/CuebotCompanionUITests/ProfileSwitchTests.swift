@@ -122,9 +122,14 @@ final class FakeProfilesCuebot: @unchecked Sendable {
     private var chat: String?
     private let spenders: String
     private var decks = "[]"
+    private var deckListStatus = 200
+    private var deckListStatusAfterMissingStream = 200
     private var held: [(NWConnection, Data)] = []
     func setChat(_ json: String?) { queue.sync { chat = json } }
     func setDecks(_ json: String) { queue.sync { decks = json } }
+    func setDeckListStatusAfterMissingStream(_ status: Int) {
+        queue.sync { deckListStatusAfterMissingStream = status }
+    }
     var pendingRequest: Data? { queue.sync { held.first?.1 } }
     func finish(_ status: Int, _ body: String) {
         queue.sync {
@@ -211,6 +216,9 @@ final class FakeProfilesCuebot: @unchecked Sendable {
             held.append((connection, body))
         case ("GET", "/deck/slow/events"):
             streams.append(connection)
+        case ("GET", "/deck/missing/events"):
+            deckListStatus = deckListStatusAfterMissingStream
+            reply(connection, 404, "{}")
         case ("GET", "/api/v1/chat"):
             if let chat { reply(connection, 200, chat) }
             else { reply(connection, 404, "{}") }
@@ -241,7 +249,7 @@ final class FakeProfilesCuebot: @unchecked Sendable {
         case ("GET", Self.portalChangesPath):
             reply(connection, 200, #"{"changes":\#(changes),"revision":1}"#)
         case ("GET", "/api/v1/decks"):
-            reply(connection, 200, decks)
+            reply(connection, deckListStatus, deckListStatus == 200 ? decks : "{}")
         case ("GET", "/api/v1/actions"):
             reply(connection, 200, "[]")
         default:

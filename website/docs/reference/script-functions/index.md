@@ -82,7 +82,7 @@ In Python every function is also a method of `cb`, named after it in Python styl
 | [T.I.T.S.](tits.md) | 9 |
 | [Import and export](transfer.md) | 1 |
 | [TreatStream](treatstream.md) | 2 |
-| [Twitch](twitch.md) | 143 |
+| [Twitch](twitch.md) | 144 |
 | [User variables](uservars.md) | 7 |
 | [Veadotube](veadotube.md) | 6 |
 | [Vnyan](vnyan.md) | 3 |

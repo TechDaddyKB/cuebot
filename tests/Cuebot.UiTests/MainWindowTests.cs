@@ -74,6 +74,36 @@ public sealed class MainWindowTests : IAsyncDisposable
     }
 
     [AvaloniaFact]
+    public async Task A_program_that_wants_to_connect_is_answered_only_in_the_window()
+    {
+        var (window, vm) = Open();
+        var pairing = _host.Get<Cuebot.Server.ServerManager>().Pairing;
+        var (request, secret) = pairing.Start("Stream Deck plugin");
+        Pump();
+        var banner = window.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "PairingBanner");
+        Assert.True(banner.IsVisible);
+        Assert.Contains(request.Number, vm.PairingText);
+        Assert.Empty(_host.Get<Cuebot.Core.Requests.StreamRequests>().Pending);   // mods and phones answer those
+        Save(window, "pairing-banner");
+
+        // A click meant for what was there before the question came does nothing.
+        var allow = banner.GetVisualDescendants().OfType<Button>().Single(b => b.Content as string == "Allow");
+        Assert.False(allow.IsEffectivelyEnabled);
+        for (var i = 0; i < 100 && !allow.IsEffectivelyEnabled; i++) { await Task.Delay(50); Pump(); }
+        Assert.True(allow.IsEffectivelyEnabled);
+
+        // A click meant for an earlier request does not answer this one.
+        vm.AllowPairingCommand.Execute(request with { Id = Guid.NewGuid() });
+        Assert.NotNull(pairing.Pending);
+
+        allow.Command!.Execute(allow.CommandParameter);
+        Pump();
+        Assert.False(banner.IsVisible);
+        Assert.Equal("allowed", (string?)pairing.Collect(secret)["state"]);
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public async Task A_mods_change_waiting_for_approval_shows_above_every_page_and_in_the_sidebar()
     {
         // 2026-11-14: a mod's change waited for approval and nothing in Cuebot made that obvious.
@@ -114,8 +144,8 @@ public sealed class MainWindowTests : IAsyncDisposable
         try
         {
             Assert.Equal(
-                ["Dashboard", "Chat", "Actions", "Chat Commands", "History", "Assistant", "Queues", "Timers", "Users & Groups", "Variables", "Watchers",
-                 "Twitch", "Rumble", "Game categories", "YouTube", "Kick", "Donations", "Voice Control", "MIDI & Controllers", "Apps & devices", "Stream Deck", "Webhooks", "Quotes", "Credits", "Top Spenders", "Totals & Corrections", "Subathon & Goals", "Points", "Games & Commands", "Giveaways & Store", "Phone & Web Decks", "Hotkeys", "OBS & Stream Apps", "Text to Speech", "Media Requests", "Music", "Mod portal", "Import / Export", "Scripting", "Overlays & Widgets", "Servers", "Support", "Settings"],
+                ["Dashboard", "Chat", "Actions", "Chat Commands", "History", "Assistant", "Queues", "Timers", "Users & Groups", "Auto-moderation", "Variables", "Watchers",
+                 "Twitch", "Rumble", "Game categories", "YouTube", "Kick", "Donations", "Voice Control", "MIDI & Controllers", "Apps & devices", "Stream Deck", "Webhooks", "Quotes", "Credits", "Top Spenders", "Totals & Corrections", "Subathon & Goals", "Points", "Games & Commands", "Chat games", "Viewer queue", "Giveaways & Store", "Phone & Web Decks", "Hotkeys", "OBS & Stream Apps", "Text to Speech", "Media Requests", "Music", "Mod portal", "Import / Export", "Scripting", "Overlays & Widgets", "Servers", "Support", "Settings"],
                 vm.Pages.Select(p => p.Title));
             foreach (var (theme, suffix) in new[] { (Cuebot.App.Shell.AppTheme.Dark, ""), (Cuebot.App.Shell.AppTheme.Light, "-light") })
             {

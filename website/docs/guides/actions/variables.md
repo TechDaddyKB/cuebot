@@ -124,6 +124,8 @@ A **global variable** remembers a value between runs. Use it for counters and an
 
 Every `!death` adds one and chat shows the new number.
 
+Decimals work too: add `0.5` or `0.1` and the sum is exact. Type them with a point, not a comma.
+
 Settings of **Set global variable**:
 
 | Setting | What it does | Default |
@@ -158,6 +160,29 @@ To add or change one:
 
 Each row has **Delete**. **Delete all…** (above the list) deletes every variable on that tab, after asking you first.
 The list shows the **TYPE** (like `text` or `integer`) and the **LAST WRITE** time of each one.
+
+### A counter that starts over, or shows in a file
+
+On the **Saved** tab there are two extras for a variable. Both are off unless you set them, and both are saved when you
+click **Set**.
+
+- **Start at 0 each time Cuebot starts:** for counts of one stream, like deaths today. Switching profiles or
+  reconnecting to chat keeps the saved count.
+- **Also keep the value in a text file:** type the full path or use **Choose file…**. Cuebot writes the value into the
+  file and keeps it up to date, at most a few times a second. A text source in OBS can read it. The folder must exist,
+  and what was in the file is replaced. Choose a file outside Cuebot’s data folder. Each counter needs its own
+  file, and the path must go directly to the file.
+- **After moving to a new computer:** check where the file should go, then click **Set** to allow Cuebot to write it.
+  Cuebot waits for that step before writing to a saved path on the new computer.
+
+Deleting the variable on this page removes its extras too.
+
+**Counters you move from another bot** keep decimal values and can start over at zero. Cuebot skips numbers above
+1,000,000,000,000,000 or below −1,000,000,000,000,000. If a name is taken, look for a number after it, like **wins2**.
+
+For each text file, check the suggested path in **Cuebot counters** in your documents folder. Create the folder if it
+doesn't exist, or choose a new file in an existing folder. Use a different file for each profile. Click **Set** to allow
+Cuebot to write that file, then point OBS at it. Undoing the import leaves the text file on your computer.
 
 ## Viewer variables
 
@@ -213,6 +238,22 @@ type is never run as a function. If a viewer writes `$math(1+1)$` in chat, it st
 
 To write a function name as plain text, put a `\` in front: `\$math(` stays `$math(`. Inside a function, `\,`, `\(`
 and `\)` write a comma or a bracket that is not part of the function.
+
+## Old codes in imported actions
+
+If the action editor says it understands old `$codes`, you can keep using them in that action.
+For example, `$targetusername` gives the name of the person you picked and `$arg1text` gives the first word after a command.
+Chat messages stay plain text, even when someone types a code.
+
+Cuebot changes matching codes like `$username` to `%userName%` when it brings the action over.
+In a text like `%off%`, Cuebot puts a backslash before the first sign, so the word is not read as a variable.
+You can use `%variables%` and Cuebot's own functions, like `$upper(...)$`, in the same action.
+Check the move report for codes that need a different trigger or that Cuebot cannot fill in yet.
+If a lookup fails, the code stays in the text and the log says why once (**Home** › **Dashboard**, tab **Log**).
+
+A copy of the whole action still understands old codes.
+If you paste only its steps into another action, the codes stay as plain text there. Cuebot tells you when that happens.
+The same goes for **Export to code**, and for an older Cuebot that opens the action.
 
 ## Something wrong?
 

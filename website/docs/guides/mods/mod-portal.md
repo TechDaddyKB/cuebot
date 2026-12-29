@@ -225,7 +225,7 @@ made a reward change it, so rewards you made on their websites are listed but re
 - Reward changes follow the mod's role like everything else: live, live with a notice, or waiting for your approval.
   They are listed in **Recent changes by mods** with Undo. Undoing a new reward deletes it; undoing a delete makes the
   reward again (with a new id, so Cuebot keeps its counters apart).
-- Custom Power-ups (bits) are not in the portal: Twitch does not let apps change them.
+- Custom Power-ups (bits) are not in the portal: Cuebot cannot change them yet.
 
 New portals give this permission to Lead Mod and Tech Lead. If your portal was set up before, tick **Channel point
 rewards (Twitch, Kick)** on the roles you want (open the **Roles** card).

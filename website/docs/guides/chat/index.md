@@ -15,6 +15,7 @@ polls and save funny quotes. They work on **every platform** at once.
 - [Points](points.md): your own channel money that viewers earn by watching and chatting.
 - [Games and commands](games-and-commands.md): `!points`, leaderboards, linking accounts for points, and games like
   `!gamble`, all answered by Cuebot itself.
+- [Viewer queue](viewer-queue.md): let viewers line up to play with you.
 - [Giveaways](giveaways.md): let viewers enter in chat and draw a winner.
 - [The store](store.md): let viewers spend points on things you offer.
 - [Polls and predictions](polls-and-predictions.md): let chat vote, or bet points on what happens.
@@ -24,6 +25,7 @@ polls and save funny quotes. They work on **every platform** at once.
 - [Stream data](stream-data.md): the latest follower, sub and tip and the totals your overlays show, and how to fix them.
 - [Users and groups](users-and-groups.md): the viewers Cuebot knows, and groups that get special rights.
 - [Moderating your chat](moderation.md): delete, time out, ban, warn and chat modes on every platform, and the mod log.
+- [Auto-moderation](auto-moderation.md): rules that keep bad words, links and spam out by themselves, with strikes.
 - [Linked accounts and linked bans](identity-links.md): mark that one viewer's accounts on several platforms are one
   person, for moderation (off by default).
 

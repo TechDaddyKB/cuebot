@@ -259,10 +259,14 @@
                                 ToolTip.Tip="Follows, subs, bits, Kicks and tips fill a cup with balls" />
                       <MenuItem Header="Hype boss" Command="{Binding AddBuiltInCommand}" CommandParameter="hypeboss"
                                 ToolTip.Tip="Support damages the boss; the final hit makes you the next boss" />
+                      <MenuItem Header="Wheel" Command="{Binding AddBuiltInCommand}" CommandParameter="wheel"
+                                ToolTip.Tip="Spin for a prize and run an action when the wheel stops" />
                       <MenuItem Header="Poll and prediction" Command="{Binding AddBuiltInCommand}" CommandParameter="poll"
                                 ToolTip.Tip="Twitch and YouTube polls and predictions, and Cuebot chat polls on every platform" />
                       <MenuItem Header="Giveaway" Command="{Binding AddBuiltInCommand}" CommandParameter="giveaway"
                                 ToolTip.Tip="The prize, how to enter, entries and a spinning winner reveal" />
+                      <MenuItem Header="Viewer queue" Command="{Binding AddBuiltInCommand}" CommandParameter="viewerqueue"
+                                ToolTip.Tip="The viewers who wait to play with you, the next one first" />
                       <MenuItem Header="Media request player" Command="{Binding AddBuiltInCommand}" CommandParameter="media"
                                 ToolTip.Tip="Plays the YouTube videos viewers request in chat, with what plays and what is next" />
                       <Separator />
@@ -301,7 +305,7 @@
                     <Grid ColumnDefinitions="*,Auto">
                       <TextBlock Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" />
                       <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
-                        <Button Content="Edit…" AutomationProperties.Name="{Binding Name, StringFormat='Edit {0}'}" Command="{Binding EditCommand}" IsVisible="{Binding CanEdit}"
+                        <Button Content="{Binding EditText}" AutomationProperties.Name="{Binding EditName}" Command="{Binding EditCommand}" IsVisible="{Binding CanEdit}"
                                 ToolTip.Tip="Opens this widget in your web browser so you can change its settings and try it with pretend events." />
                         <DropDownButton Content="Share" AutomationProperties.Name="{Binding Name, StringFormat='Share {0}'}" IsVisible="{Binding CanShare}" ToolTip.Tip="Save this widget (for example an alert box with its designs) as one file">
                           <DropDownButton.Flyout>
@@ -316,6 +320,8 @@
                         <Button Content="Remove" AutomationProperties.Name="{Binding Name, StringFormat='Remove {0}'}" Command="{Binding RemoveCommand}" ToolTip.Tip="Takes this widget off the overlay. It stays in your widget library." />
                       </StackPanel>
                     </Grid>
+                    <TextBlock Text="Locked: read this imported code first. It does not run until you approve it in the widget editor." Classes="error"
+                               FontSize="12" TextWrapping="Wrap" IsVisible="{Binding NeedsApproval}" />
                     <WrapPanel ItemSpacing="14" LineSpacing="6">
                       <StackPanel Orientation="Horizontal" Spacing="6">
                         <TextBlock Classes="muted" Text="X" VerticalAlignment="Center" />

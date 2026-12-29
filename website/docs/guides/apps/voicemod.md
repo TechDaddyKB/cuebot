@@ -61,8 +61,8 @@ name Voicemod shows, like `Robot`.
 
 | Sub-action | What it does |
 | --- | --- |
-| **Select voice** | Switches to a voice. **Voice (name or id)**. Gives `%voicemodVoiceName%` and `%voicemodVoiceId%`. |
-| **Select random voice** | Switches to a random voice. **From**: **All voices (Voicemod Pro)** (the default), **Free voices**, **Favourite voices** or **My custom voices**. **All voices needs Voicemod Pro**: with free Voicemod, pick **Free voices**. |
+| **Select voice** | Switches to a voice. You only hear it while the voice changer is on. **Voice (name or id)**. Gives `%voicemodVoiceName%` and `%voicemodVoiceId%`. |
+| **Select random voice** | Switches to a random voice. You only hear it while the voice changer is on. **From**: **All voices (Voicemod Pro)** (the default), **Free voices**, **Favourite voices** or **My custom voices**. **All voices needs Voicemod Pro**: with free Voicemod, pick **Free voices**. |
 | **Set voice changer state** | Turns the voice changer on or off (off means your normal voice). |
 | **Hear myself on/off** | Lets you hear your own changed voice in your headphones, or not. |
 | **Set background effect state** | Turns the voice's background sounds on or off. |
@@ -101,7 +101,7 @@ Full details: [Voicemod triggers](../../reference/triggers/voicemod.md).
 ## Examples
 
 **Random voice for a minute.** Make an action called *Silly voice*. Add the trigger **Twitch > Channel point reward**
-for your reward. Add **Select random voice** with **From** `Free voices` (or `All voices (Voicemod Pro)` if you have
+for your reward. Add **Set voice changer state** with **State** `Turn on`; then **Select random voice** with **From** `Free voices` (or `All voices (Voicemod Pro)` if you have
 Pro); then **Delay** with **Milliseconds** `60000`; then **Set voice changer state** with **State** `Turn off`, so you
 sound like yourself again.
 
@@ -119,6 +119,7 @@ name of your airhorn sound.
 | **Voicemod rejected the client key (…). Check the key and click Connect.** | The key is wrong or not valid any more. Copy it again from Voicemod's email, without spaces. |
 | **Voicemod not reachable (…); retrying in …** | Open the Voicemod app. Cuebot keeps trying and connects by itself. If you changed Voicemod's port, type it in **Port (0 = automatic)**. |
 | **Random voice** or **Select random voice** does nothing | With free Voicemod, **All voices** needs Pro. Use **Select random voice** with **From** `Free voices`. (Cuebot says **Random voice selected.** either way, because Voicemod sends no answer.) |
+| A step chose a voice, but you still sound normal | Voicemod's voice changer is off. Add **Set voice changer state** with **State** `Turn on` before the step. Cuebot does not turn it on by itself, but says so in the action's **History** and in the log. |
 | A constant beep over your voice | A **Set censor beep** step turned the beep on. Run it again with **Beep** `Off`. |
 | **Voicemod has no voice named '…'.** | Type the voice's name exactly as Voicemod shows it, or use its ID. |
 | **Voicemod has no sound named '…'.** | Type the sound's name as your soundboard shows it. |
