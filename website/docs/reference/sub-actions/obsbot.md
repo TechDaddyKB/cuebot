@@ -32,7 +32,7 @@ Turns the Tail 2's AI tracking on or off, so it follows you or stays still. Only
 
 ## Get camera state
 
-Reads the camera's current zoom, angle, AI lock and more into variables you can use in later steps.
+Reads the camera's current zoom, angle, AI lock and more into variables you can use in later steps. When OBSBOT does not answer, the step still counts as done: %obsbot.isConnected% is then False and the other values are empty.
 
 **Variables it adds**
 

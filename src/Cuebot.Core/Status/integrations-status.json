@@ -130,10 +130,12 @@
     {
       "id": "obsbot",
       "name": "OBSBOT cameras",
-      "maturity": "untested",
+      "maturity": "partly",
       "pages": ["OBS & Stream Apps > OBSBOT"],
       "types": ["obsbot."],
-      "note": "Built from OBSBOT's own instructions. Not tried with a real OBSBOT Center or camera yet."
+      "lastVerified": "2026-12-28",
+      "evidence": "src/Cuebot.StreamApps/PROTOCOL.md",
+      "note": "Connects to a real OBSBOT Center. Not tried with a real camera yet."
     },
     {
       "id": "mtion",
@@ -975,9 +977,8 @@
       "covers": ["obsbot"],
       "feature": "[OBSBOT cameras](../apps/obsbot.md)",
       "where": "**Connect > OBS & Stream Apps**, sub-page **OBSBOT**",
-      "checked": "Cuebot's tests, built from OBSBOT's own instructions",
-      "notChecked": "A real OBSBOT Center or camera",
-      "try": "Connect, move the camera, zoom, go to a preset"
+      "checked": "OBSBOT Center 2.0.18 on Windows, without a camera: connecting, noticing when it closes, reconnecting, and that it takes the steps",
+      "notChecked": "Any real camera, so whether it moves, zooms or records; taking a snapshot; a Tail reached directly"
     },
     {
       "covers": ["elgato-lights"],

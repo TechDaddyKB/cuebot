@@ -491,13 +491,19 @@ Script functions: `obsbot.isConnected`, `connect`, `disconnect`, `getState`, `se
 - Bitfocus Companion `companion-module-obsbot-osc` (MIT; main `692270f`, 2026-10-05; HELP.md, `src/tcp.ts`,
   `src/config.ts`, `src/api.ts`; community, read for the wire details only): TCP length byte orders, reply port 57120
   for Center, two-value gimbal replies, fov -1, Tail 2 ignoring Get* queries.
-- Port 16284 as OBSBOT Center's usual receive port: ObsbotSharp's README and community controllers; none of OBSBOT's
-  documents give Center's ports (they are settings in Center), so Cuebot only defaults to it.
+- Port 16284 as OBSBOT Center's usual receive port: ObsbotSharp's README, community controllers and Center 2.0.18
+  itself; none of OBSBOT's documents give Center's ports (they are settings in Center), so Cuebot only defaults to it.
 - OSC 1.0 specification (opensoundcontrol.org).
 
 ### Not covered / untested
 
-- Not run against a real OBSBOT Center or camera (neither is installed here). Tests drive the real UDP and TCP
+- Tried 2026-12-28 with OBSBOT Center 2.0.18.561 on Windows over UDP, **without a camera**. Seen: Center answers the
+  hello and names the device "Device not found"; it takes 22 kinds of steps ("Take snapshot" was not run); the triggers
+  connected, disconnected and zoomChanged; a closed Center is noticed after 18 s and found again 9 s after it starts.
+  Center does not listen by default: the Host on its Settings > OSC page is empty. Its receive port was 16284 already.
+  No on/off switch was found on that page, and `%APPDATA%\OBSBOT_Center\global.ini` had `OSC=false`; with `OSC=true`
+  (changed while Center was closed) Cuebot connected at once. Whether a switch shows with a camera is not known.
+- Not run against a real camera: what a camera does with the steps is unknown. Tests drive the real UDP and TCP
   transports against an in-process OSC server on 127.0.0.1 that answers as the spreadsheets describe (and, in Tail 2
   hardware mode, as Companion reports the real camera behaving).
 - Model-specific AI-mode and tracking-speed numbers are passed through as numbers (their meaning differs per model; the

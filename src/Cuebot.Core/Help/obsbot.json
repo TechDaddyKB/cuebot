@@ -266,7 +266,7 @@
       "variables": {}
     },
     "obsbot.getState": {
-      "description": "Reads the camera's current zoom, angle, AI lock and more into variables you can use in later steps.",
+      "description": "Reads the camera's current zoom, angle, AI lock and more into variables you can use in later steps. When OBSBOT does not answer, the step still counts as done: %obsbot.isConnected% is then False and the other values are empty.",
       "fields": {},
       "variables": {
         "obsbot.deviceIndex": "Which camera is selected, counting from 0 (0 is the first camera)",
