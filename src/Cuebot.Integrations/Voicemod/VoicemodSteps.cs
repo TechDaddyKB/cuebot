@@ -1,4 +1,5 @@
 using Cuebot.Core.Actions;
+using Cuebot.Core.Logging;
 using Cuebot.Integrations.Common;
 using static Cuebot.Integrations.Common.Steps;
 using E = Cuebot.Integrations.Voicemod.VoicemodEvents;
@@ -44,7 +45,7 @@ internal static class VoicemodSubActions
                 var voice = await voicemod.SelectVoiceAsync(v["voice"], ct).ConfigureAwait(false);
                 ctx.Args["voicemodVoiceId"] = voice.Id;
                 ctx.Args["voicemodVoiceName"] = voice.DisplayName;
-                if (voice.Id != VoicemodProtocol.NoEffectVoice) await SayWhenOffAsync(voicemod, ctx, ct).ConfigureAwait(false);
+                if (voice.Id != VoicemodProtocol.NoEffectVoice) await SayWhenOffAsync(voicemod, ctx.NoteStep, ctx.Log, ct).ConfigureAwait(false);
             }),
             Make("voicemod.selectRandomVoice", "Select random voice",
                 [new("mode", "From", ParameterKind.Choice) {
@@ -57,7 +58,7 @@ internal static class VoicemodSubActions
                 async (ctx, v, ct) =>
                 {
                     await voicemod.SelectRandomVoiceAsync(v["mode"], ct).ConfigureAwait(false);
-                    await SayWhenOffAsync(voicemod, ctx, ct).ConfigureAwait(false);
+                    await SayWhenOffAsync(voicemod, ctx.NoteStep, ctx.Log, ct).ConfigureAwait(false);
                 }),
             Make("voicemod.getCurrentVoice", "Get current voice", [], async (ctx, _, ct) =>
             {
@@ -104,11 +105,11 @@ internal static class VoicemodSubActions
     }
 
     /// <summary>Says in the run history and the log that a chosen voice is not heard while the voice changer is off.</summary>
-    private static async Task SayWhenOffAsync(VoicemodService voicemod, ActionRunContext ctx, CancellationToken ct)
+    private static async Task SayWhenOffAsync(VoicemodService voicemod, Action<string> noteStep, AppLog log, CancellationToken ct)
     {
         if (await voicemod.VoiceChangerOffNoteAsync(ct).ConfigureAwait(false) is not { } note) return;
-        ctx.NoteStep(note);
-        ctx.Log.Warn(voicemod.Name, note);
+        noteStep(note);
+        log.Warn(voicemod.Name, note);
     }
 
     private static ISubActionHandler Make(string typeId, string name, IReadOnlyList<ParameterDescriptor> parameters,

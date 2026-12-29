@@ -190,7 +190,8 @@ public sealed class PreviewArchitectureTests : IAsyncLifetime
         Assert.NotNull(WhyNotInert(registry.GetSubAction("obs.getCurrentScene")!));
     }
 
-    private static readonly HashSet<string> RunMembers = ["get_Action", "get_Log", "get_Depth", "get_RunId"];
+    /// <summary>What a step may use of its run: these only read, or write to the log and the run history (NoteStep).</summary>
+    private static readonly HashSet<string> RunMembers = ["get_Action", "get_Log", "get_Depth", "get_RunId", "NoteStep"];
     private static readonly Type[] CanChangeVariables = [typeof(GlobalVariables), typeof(ActionEngine), typeof(EventBus), typeof(ActionRunContext), typeof(IServiceProvider)];
 
     private static string? WhyNotInert(ISubActionHandler handler)
