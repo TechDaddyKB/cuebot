@@ -114,10 +114,12 @@
     {
       "id": "tits",
       "name": "T.I.T.S.",
-      "maturity": "untested",
+      "maturity": "partly",
       "pages": ["OBS & Stream Apps > T.I.T.S."],
       "types": ["tits."],
-      "note": "Built from T.I.T.S.'s own instructions. Not tried with a real T.I.T.S. yet."
+      "lastVerified": "2026-12-28",
+      "evidence": "src/Cuebot.StreamApps/PROTOCOL.md",
+      "note": "Works with a real T.I.T.S. on the same computer. T.I.T.S. on another computer was not tried yet."
     },
     {
       "id": "lumia",
@@ -953,9 +955,8 @@
       "covers": ["tits"],
       "feature": "[T.I.T.S.](../apps/tits.md)",
       "where": "**Connect > OBS & Stream Apps**, sub-page **T.I.T.S.**",
-      "checked": "Cuebot's tests, built from T.I.T.S.'s own instructions",
-      "notChecked": "A real T.I.T.S.",
-      "try": "Connect, throw an item, run a T.I.T.S. trigger"
+      "checked": "T.I.T.S. 1.2.3 on Windows: connecting, reconnecting, every step and every trigger",
+      "notChecked": "T.I.T.S. on another computer"
     },
     {
       "covers": ["lumia"],

@@ -259,7 +259,12 @@ Delay is in seconds (T.I.T.S.'s `delayTime`; Streamer.bot's C# default 0.05).
 
 ### Not covered / untested
 
-- Not run against real T.I.T.S. (it was not running on the dev PC). Tests use an in-memory server shaped after the README.
+- Tried 2026-12-28 with T.I.T.S. on Windows (package 1.2.3.11, its Settings page says 1.2.2.8), on the same computer:
+  every step and trigger, the filters and reconnecting. T.I.T.S. on another computer was not tried. Seen:
+  - The API is off by default (gear > API > Enabled). When on, it listens on 0.0.0.0, so on every network address.
+  - While T.I.T.S. starts it closes the connection once more, so Connected and Disconnected each run twice.
+  - A throw request also sends `TITSTriggerActivatedEvent` and `TITSTriggerEndedEvent`, with an empty trigger name.
+  - An unknown trigger answers "Could not find ID for trigger!".
 - `TITSItemInfoRequest` and item images are not used (no Streamer.bot feature needs them).
 
 ### Verification against the docs (2026-10-28)

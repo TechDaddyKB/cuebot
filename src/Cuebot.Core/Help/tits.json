@@ -65,7 +65,7 @@
       }
     },
     "tits.triggerActivated": {
-      "description": "Runs when a T.I.T.S. trigger starts (the thing that decides when items get thrown).",
+      "description": "Runs when a T.I.T.S. trigger starts (the thing that decides when items get thrown). Cuebot's own throw steps start it too, without a trigger name. So pick a trigger below if this action throws something, or it may start itself again and again.",
       "fields": {
         "trigger": "Only react to these T.I.T.S. triggers, typed by name or id. Separate several with commas. Leave empty for any."
       },
@@ -75,7 +75,7 @@
       }
     },
     "tits.triggerEnded": {
-      "description": "Runs when a T.I.T.S. trigger finishes.",
+      "description": "Runs when a T.I.T.S. trigger finishes. Cuebot's own throw steps cause it too, without a trigger name. So pick a trigger below if this action throws something, or it may start itself again and again.",
       "fields": {
         "trigger": "Only react to these T.I.T.S. triggers, typed by name or id. Separate several with commas. Leave empty for any."
       },

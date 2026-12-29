@@ -20,10 +20,14 @@ every hit plays an "ouch" sound.
 
 **In T.I.T.S.:**
 
-1. Open the settings.
-2. Switch the **API** on.
+1. Click the gear at the bottom right.
+2. Scroll down to **API** and switch on **Enabled**. It is off at first.
 
 T.I.T.S. then listens on port `42069`. A **port** is the door number an app listens on.
+
+!!! note "Other computers can reach it too"
+    With the API on, T.I.T.S. listens to your whole network, not only this computer, and it has no password. Only
+    switch it on in a network you trust.
 
 **In Cuebot:**
 
@@ -74,6 +78,12 @@ the triggers you made inside T.I.T.S., which decide when items get thrown.
 | **Websocket connected** / **Websocket disconnected** | The link Cuebot uses to send commands comes up or drops | `%reason%` |
 | **Events connected** / **Events disconnected** | The link Cuebot uses to hear hits and triggers comes up or drops | `%reason%` |
 
+!!! warning "Throwing from Trigger activated or Trigger ended"
+    Cuebot's throw steps start these two triggers as well, with an empty `%triggerName%`. An action that throws
+    something could then start itself again and again. Fill in **T.I.T.S. triggers** to avoid that.
+
+When T.I.T.S. starts while Cuebot is waiting for it, **Connected** and **Disconnected** can run twice.
+
 Every variable is on the [T.I.T.S. triggers page](../../reference/triggers/t-i-t-s.md).
 
 ### Sub-actions (do this...)
@@ -122,7 +132,7 @@ See the [T.I.T.S. sub-actions page](../../reference/sub-actions/t-i-t-s.md). Scr
 
 ## On the T.I.T.S. side
 
-- The API is free and has no password. Switch it on in T.I.T.S.'s settings.
+- The API is free and has no password. Switch it on in T.I.T.S.'s settings; it is off at first.
 - It listens on port `42069`, with two addresses: `/websocket` for requests and `/events` for hits and triggers.
 - T.I.T.S.'s own API description: [TITSAPI on GitHub](https://github.com/Remasuri/TITSAPI).
 
@@ -137,9 +147,9 @@ See the [T.I.T.S. sub-actions page](../../reference/sub-actions/t-i-t-s.md). Scr
 | **T.I.T.S. did not answer in time.** | T.I.T.S. is busy. Try again. |
 | **T.I.T.S. is not connected.** | Click **Connect** first. |
 
-!!! warning "Experimental"
-    T.I.T.S. support is built from T.I.T.S.'s own instructions and checked by Cuebot's tests, but not yet with a real
-    T.I.T.S. See [What's experimental](../help/experimental.md).
+!!! warning "Partly tested"
+    Every step and trigger was tried with a real T.I.T.S. 1.2.3 on Windows, on the same computer as Cuebot. T.I.T.S. on
+    another computer was not tried yet. See [What's experimental](../help/experimental.md).
 
 ## How it works (for the curious)
 

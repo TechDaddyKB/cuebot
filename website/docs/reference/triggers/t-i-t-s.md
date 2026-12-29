@@ -81,7 +81,7 @@ Runs when a thrown item hits your avatar in T.I.T.S. Great for a reaction sound 
 
 ## Trigger activated
 
-Runs when a T.I.T.S. trigger starts (the thing that decides when items get thrown).
+Runs when a T.I.T.S. trigger starts (the thing that decides when items get thrown). Cuebot's own throw steps start it too, without a trigger name. So pick a trigger below if this action throws something, or it may start itself again and again.
 
 | Setting | What to put in |
 | --- | --- |
@@ -98,7 +98,7 @@ Runs when a T.I.T.S. trigger starts (the thing that decides when items get throw
 
 ## Trigger ended
 
-Runs when a T.I.T.S. trigger finishes.
+Runs when a T.I.T.S. trigger finishes. Cuebot's own throw steps cause it too, without a trigger name. So pick a trigger below if this action throws something, or it may start itself again and again.
 
 | Setting | What to put in |
 | --- | --- |

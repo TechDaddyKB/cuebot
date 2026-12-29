@@ -320,14 +320,14 @@ public sealed class TitsService : StreamAppConnection
     public async Task<IReadOnlyList<TitsEntry>> GetItemsAsync(CancellationToken ct = default)
     {
         _items = TitsProtocol.Entries(await RequestAsync(TitsProtocol.ItemList, TitsProtocol.ItemListData(), ct).ConfigureAwait(false), "items");
-        DataChanged?.Invoke();
+        RefreshStatus();
         return _items;
     }
 
     public async Task<IReadOnlyList<TitsEntry>> GetTriggersAsync(CancellationToken ct = default)
     {
         _triggers = TitsProtocol.Entries(await RequestAsync(TitsProtocol.TriggerList, null, ct).ConfigureAwait(false), "triggers");
-        DataChanged?.Invoke();
+        RefreshStatus();
         return _triggers;
     }
 
