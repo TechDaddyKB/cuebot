@@ -91,7 +91,7 @@ public sealed class RewardsGroupsSevenTvTests : IAsyncLifetime
                 : """{"data":[],"message":"OK"}"""),
         ("api.test", "POST", "/public/v1/moderation/bans") or ("api.test", "DELETE", "/public/v1/moderation/bans")
             or ("api.test", "PATCH", "/public/v1/channels") => new HttpResponseMessage(HttpStatusCode.NoContent),
-        ("api.test", "GET", "/public/v1/categories/7") => FakeHttpHandler.Json("""{"data":{"id":7,"name":"Just Chatting","thumbnail":"jc.png"}}"""),
+        ("api.test", "GET", "/public/v2/categories") when r.Query == "?id=7" => FakeHttpHandler.Json("""{"data":[{"id":7,"name":"Just Chatting","thumbnail":"jc.png"}]}"""),
         ("7tv.test", "GET", "/v3/users/kick/100") => FakeHttpHandler.Json(
             """{"id":"conn","platform":"KICK","username":"cuebotdev","emote_set":{"id":"SET1","name":"cuebot's set","emotes":[]},"user":{"id":"U7TV"}}"""),
         _ => new HttpResponseMessage(HttpStatusCode.NotFound),

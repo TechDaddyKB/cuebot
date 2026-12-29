@@ -65,7 +65,7 @@ the YouTube page's **Your own Google Cloud project** card, which gives them thei
 
 ### Kick
 
-kick.com → Settings → Developer → Create app: redirect URL `http://localhost:47582/callback` exactly (the built-in app
+kick.com → Settings → Developer (Kick shows it only after two-factor sign-in is on) → Create app: redirect URL `http://localhost:47582/callback` exactly (the built-in app
 always uses port 47582; users with their own app may pick another), scopes as listed in
 `src/Cuebot.Kick/Auth/KickScopes.cs`. Copy the Client ID and Client Secret.
 

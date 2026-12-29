@@ -116,7 +116,7 @@ public sealed class HypeRateTests : IAsyncLifetime
         _env.Settings.Value.HypeRate.ApiKey = ApiKey;
         _env.Settings.Value.HypeRate.SessionId = "internal-testing";
         _hypeRate = new HypeRateService(_env.Settings, new HeartRateHub(null, TimeProvider.System), _env.Bus, _env.Log, _env.Server.Create,
-            TestTimings.Fast, new Uri("wss://hyperate.test/socket/websocket"));
+            TestTimings.Fast, new Uri("wss://hyperate.test/ws"));
         return Task.CompletedTask;
     }
 
@@ -141,17 +141,12 @@ public sealed class HypeRateTests : IAsyncLifetime
     [Fact]
     public async Task Joins_the_channel_publishes_heart_rate_and_clips_and_sends_heartbeats()
     {
-        // Heartbeats go unanswered until the pulse and clip checks are done; at 250 ms a loaded runner can take
-        // longer than the 3 missed heartbeats that make the service reconnect.
-        await _hypeRate.DisposeAsync();
-        _hypeRate = new HypeRateService(_env.Settings, new HeartRateHub(null, TimeProvider.System), _env.Bus, _env.Log, _env.Server.Create,
-            TestTimings.Fast with { HeartbeatInterval = TimeSpan.FromSeconds(1) }, new Uri("wss://hyperate.test/socket/websocket"));
         await _hypeRate.ConnectAsync();
         var (socket, join) = await JoinAsync();
-        Assert.Equal($"wss://hyperate.test/socket/websocket?token={ApiKey}", socket.Url!.ToString());
+        Assert.Equal($"wss://hyperate.test/ws/internal-testing?token={ApiKey}", socket.Url!.ToString());
         Assert.Equal("hr:internal-testing", join.GetProperty("topic").GetString());
         Assert.Equal("phx_join", join.GetProperty("event").GetString());
-        var clips = await socket.NextJsonAsync();
+        var clips = await socket.NextJsonAsync(m => m.GetProperty("event").GetString() == "phx_join");
         Assert.Equal("clips:internal-testing", clips.GetProperty("topic").GetString());
 
         socket.Push("""{"event":"hr_update","payload":{"hr":79},"ref":null,"topic":"hr:internal-testing"}""");
@@ -164,13 +159,8 @@ public sealed class HypeRateTests : IAsyncLifetime
         Assert.Equal("https://clips.twitch.tv/FuriousTruffle-AmSu", clip.Args["clipUrl"]);
         Assert.Equal(clip.Args["clipUrl"], clip.Args["url"]);   // Streamer.bot's name
 
-        // Heartbeats keep coming while answered.
-        for (var i = 0; i < 3; i++)
-        {
-            var beat = await socket.NextJsonAsync(m => m.GetProperty("event").GetString() == "heartbeat");
-            Assert.Equal("phoenix", beat.GetProperty("topic").GetString());
-            socket.Push(Reply("phoenix", beat.GetProperty("ref").GetRawText()));
-        }
+        var ping = await socket.NextJsonAsync(m => m.GetProperty("event").GetString() == "ping");
+        Assert.True(ping.GetProperty("payload").GetProperty("timestamp").GetInt64() > 0);
         Assert.Equal(ConnectionState.Connected, _hypeRate.State);
         Assert.Single(_env.Events(HeartRateEventTypes.HypeRate.Connected));
 
@@ -179,14 +169,26 @@ public sealed class HypeRateTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Unanswered_heartbeats_reconnect_and_rejoin()
+    public async Task Works_without_any_answer_to_the_join_and_the_pings()
     {
+        await _hypeRate.DisposeAsync();
+        _hypeRate = new HypeRateService(_env.Settings, new HeartRateHub(null, TimeProvider.System), _env.Bus, _env.Log, _env.Server.Create,
+            TestTimings.Fast with { RequestTimeout = TimeSpan.FromMilliseconds(50), HeartbeatInterval = TimeSpan.FromMilliseconds(20) },
+            new Uri("wss://hyperate.test/ws"));
         await _hypeRate.ConnectAsync();
-        await JoinAsync();
-        await _env.WaitForEventAsync(HeartRateEventTypes.HypeRate.Disconnected, e => ((string)e.Args["reason"]!).Contains("heartbeat"));
-        var (_, join) = await JoinAsync();
-        Assert.Equal("phx_join", join.GetProperty("event").GetString());
-        Assert.Equal(2, _env.Events(HeartRateEventTypes.HypeRate.Connected).Length);
+        var socket = await _env.Server.NextAsync();
+        await _env.WaitForEventAsync(HeartRateEventTypes.HypeRate.Connected);
+        for (var i = 0; i < 10; i++) await socket.NextJsonAsync(m => m.GetProperty("event").GetString() == "ping");
+        socket.Push("""{"event":"hr_update","payload":{"hr":80},"ref":null,"topic":"hr:internal-testing"}""");
+        await _env.WaitForEventAsync(HeartRateEventTypes.HypeRate.HeartRate);
+        Assert.Equal(ConnectionState.Connected, _hypeRate.State);
+        Assert.Single(_env.Server.Attempts);
+        Assert.Empty(_env.Events(HeartRateEventTypes.HypeRate.Disconnected));
+
+        // A refusal still counts when it comes late.
+        socket.Push(Reply("hr:internal-testing", "\"1\"", "error"));
+        await Wait.UntilAsync(() => _hypeRate.State == ConnectionState.Error, "error");
+        Assert.Contains("refused to join", _hypeRate.StatusMessage);
     }
 
     [Fact]
@@ -226,12 +228,11 @@ public sealed class HypeRateTests : IAsyncLifetime
         using var join = JsonDocument.Parse(PhoenixProtocol.Join("hr:ABC", 3));
         Assert.Equal("hr:ABC", join.RootElement.GetProperty("topic").GetString());
         Assert.Equal("phx_join", join.RootElement.GetProperty("event").GetString());
-        Assert.Equal(3, join.RootElement.GetProperty("ref").GetInt32());
+        Assert.Equal("3", join.RootElement.GetProperty("ref").GetString());
         Assert.Equal(JsonValueKind.Object, join.RootElement.GetProperty("payload").ValueKind);
-        using var beat = JsonDocument.Parse(PhoenixProtocol.Heartbeat(4));
-        Assert.Equal("phoenix", beat.RootElement.GetProperty("topic").GetString());
-        Assert.Equal("heartbeat", beat.RootElement.GetProperty("event").GetString());
-        Assert.Equal("wss://app.hyperate.io/socket/websocket?token=a%2Bb", PhoenixProtocol.Endpoint(PhoenixProtocol.DefaultBase, "a+b").ToString());
+        Assert.Equal("""{"event":"ping","payload":{"timestamp":1000}}""", PhoenixProtocol.Ping(DateTimeOffset.FromUnixTimeSeconds(1)));
+        Assert.Equal("wss://app.hyperate.io/ws/12AB?token=a%2Bb", PhoenixProtocol.Endpoint(PhoenixProtocol.DefaultBase, "12AB", "a+b").ToString());
+        Assert.Equal(TimeSpan.FromSeconds(15), IntegrationsTimings.Default.HeartbeatInterval);
     }
 }
 

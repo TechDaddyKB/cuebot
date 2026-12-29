@@ -126,7 +126,7 @@
             <TextBlock Grid.Column="1" Name="HypeRateBpm" Text="{Binding Bpm}" FontSize="22" FontWeight="SemiBold" />
           </Grid>
           <TextBlock Classes="muted" TextWrapping="Wrap"
-                     Text="Ask for an API key (a secret code) at hyperate.io/api and paste it here, then enter the HypeRate ID shown in the HypeRate app. The ID internal-testing sends made-up heart rates so you can try things out." />
+                     Text="Ask for an API key (a secret code) at hyperate.io/api and paste it here, then enter the HypeRate ID shown in the HypeRate app." />
           <TextBox Name="HypeRateKey" Text="{Binding ApiKey}" PasswordChar="•" PlaceholderText="API key" ToolTip.Tip="The secret code HypeRate gave you. It stays hidden." />
           <TextBlock Classes="muted" Text="{Binding MaskedKey}" />
           <TextBox Text="{Binding SessionId}" PlaceholderText="HypeRate ID (e.g. 12AB)" ToolTip.Tip="The short code shown in the HypeRate app on your phone. It tells Cuebot whose heart rate to follow." />

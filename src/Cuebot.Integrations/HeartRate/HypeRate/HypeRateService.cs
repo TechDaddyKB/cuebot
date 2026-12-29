@@ -14,14 +14,16 @@ internal sealed record PhoenixMessage(string Topic, string Event, JsonElement Pa
 /// <summary>Phoenix channel framing as used by HypeRate (see PROTOCOL.md).</summary>
 internal static class PhoenixProtocol
 {
-    public static readonly Uri DefaultBase = new("wss://app.hyperate.io/socket/websocket");
+    public static readonly Uri DefaultBase = new("wss://app.hyperate.io/ws");
 
     public static string Message(string topic, string @event, int reference, object? payload = null) =>
-        JsonUtil.Serialize(new { topic, @event, payload = payload ?? new { }, @ref = reference });
+        JsonUtil.Serialize(new { topic, @event, payload = payload ?? new { }, @ref = reference.ToString(CultureInfo.InvariantCulture) });
 
     public static string Join(string topic, int reference) => Message(topic, "phx_join", reference);
 
-    public static string Heartbeat(int reference) => Message("phoenix", "heartbeat", reference);
+    /// <summary>The documented keep-alive; HypeRate documents no answer to it.</summary>
+    public static string Ping(DateTimeOffset now) =>
+        JsonUtil.Serialize(new { @event = "ping", payload = new { timestamp = now.ToUnixTimeMilliseconds() } });
 
     public static PhoenixMessage? Parse(string text)
     {
@@ -38,13 +40,13 @@ internal static class PhoenixProtocol
 
     private static string GetRawTextOrEmpty(this JsonElement e) => e.ValueKind == JsonValueKind.Undefined ? "" : e.GetRawText();
 
-    public static Uri Endpoint(Uri baseUri, string apiKey) =>
-        new($"{baseUri.GetLeftPart(UriPartial.Path)}?token={Uri.EscapeDataString(apiKey)}");
+    public static Uri Endpoint(Uri baseUri, string deviceId, string apiKey) =>
+        new($"{baseUri.GetLeftPart(UriPartial.Path)}/{Uri.EscapeDataString(deviceId)}?token={Uri.EscapeDataString(apiKey)}");
 }
 
 /// <summary>
 /// HypeRate heart rate over its Phoenix-channels websocket: joins "hr:&lt;session id&gt;" (and "clips:&lt;id&gt;"),
-/// sends a heartbeat every 10 s, reconnects when the socket, a heartbeat or the channel fails.
+/// sends a ping every 15 s, reconnects when the socket or the channel fails. Answers to the join and the pings are optional.
 /// </summary>
 public sealed class HypeRateService : HeartRateConnection
 {
@@ -73,6 +75,9 @@ public sealed class HypeRateService : HeartRateConnection
     protected override bool AutoConnect => Settings.AutoConnect;
     protected override IEnumerable<string?> SecretValues => [Settings.ApiKey.Trim(), Settings.ApiKey];
 
+    /// <summary>How long to wait for an answer to the join before counting the open connection as connected.</summary>
+    private TimeSpan JoinWait => Timings.RequestTimeout < TimeSpan.FromSeconds(3) ? Timings.RequestTimeout : TimeSpan.FromSeconds(3);
+
     private string SessionId => Settings.SessionId.Trim();
 
     protected override string? MissingSettings() =>
@@ -81,7 +86,7 @@ public sealed class HypeRateService : HeartRateConnection
         : null;
 
     private protected override IReadOnlyList<IntegrationEndpoint> Endpoints() =>
-        [new IntegrationEndpoint(PhoenixProtocol.Endpoint(_baseUri, Settings.ApiKey.Trim()), _baseUri.Host)];
+        [new IntegrationEndpoint(PhoenixProtocol.Endpoint(_baseUri, SessionId, Settings.ApiKey.Trim()), _baseUri.Host)];
 
     private protected override string? AuthRejection(Exception error) => UpgradeStatus(error) switch
     {
@@ -95,35 +100,23 @@ public sealed class HypeRateService : HeartRateConnection
         var id = SessionId;
         var hrTopic = "hr:" + id;
         var clipsTopic = "clips:" + id;
-        var joinRef = Next();
-        var joined = new TaskCompletionSource<PhoenixMessage>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var heartbeatAnswered = DateTime.UtcNow;
-        var lastHeartbeatRef = -1;
+        var answered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
         var reader = ReadAsync();
-        await transport.SendAsync(PhoenixProtocol.Join(hrTopic, joinRef), ct).ConfigureAwait(false);
-        var first = await Task.WhenAny(joined.Task, reader, Task.Delay(Timings.RequestTimeout, ct)).ConfigureAwait(false);
-        if (first != joined.Task)
-        {
-            await session.CancelAsync().ConfigureAwait(false);
-            await Swallow(reader).ConfigureAwait(false);
-            ct.ThrowIfCancellationRequested();
-            throw new TimeoutException(transport.CloseReason ?? "HypeRate did not answer the channel join");
-        }
-        var reply = joined.Task.Result;
-        if (PhoenixProtocol.ReplyStatus(reply) != "ok")
-        {
-            await session.CancelAsync().ConfigureAwait(false);
-            await Swallow(reader).ConfigureAwait(false);
-            throw new IntegrationAuthException($"HypeRate refused to join session '{id}' ({PhoenixProtocol.ReplyReason(reply)}). Check the ID.");
-        }
-        MarkConnected($"Connected to HypeRate session {id}; waiting for heart rate data",
-            new Dictionary<string, object?> { ["sessionId"] = id });
-        if (Settings.SubscribeClips) await transport.SendAsync(PhoenixProtocol.Join(clipsTopic, Next()), ct).ConfigureAwait(false);
-
         var heartbeat = HeartbeatAsync();
         try
         {
+            await transport.SendAsync(PhoenixProtocol.Join(hrTopic, Next()), ct).ConfigureAwait(false);
+            // HypeRate may confirm the join, but its documentation says clients need not wait for that. A short wait only
+            // lets a refusal (which ends the reader) come before "Connected".
+            await Task.WhenAny(answered.Task, reader, Task.Delay(JoinWait, ct)).ConfigureAwait(false);
+            ct.ThrowIfCancellationRequested();
+            if (!reader.IsCompleted)
+            {
+                MarkConnected($"Connected to HypeRate session {id}; waiting for heart rate data",
+                    new Dictionary<string, object?> { ["sessionId"] = id });
+                if (Settings.SubscribeClips) await transport.SendAsync(PhoenixProtocol.Join(clipsTopic, Next()), ct).ConfigureAwait(false);
+            }
             var ended = await Task.WhenAny(reader, heartbeat).ConfigureAwait(false);
             await session.CancelAsync().ConfigureAwait(false);
             await ended.ConfigureAwait(false); // surfaces the failure that ended the session
@@ -142,16 +135,16 @@ public sealed class HypeRateService : HeartRateConnection
                 if (PhoenixProtocol.Parse(text) is not { } message) continue;
                 switch (message.Event)
                 {
-                    case "phx_reply" when message.Ref == joinRef.ToString(CultureInfo.InvariantCulture) && message.Topic == hrTopic:
-                        joined.TrySetResult(message);
+                    case "phx_reply" when message.Topic == hrTopic:
+                        if (PhoenixProtocol.ReplyStatus(message) == "error")
+                            throw new IntegrationAuthException($"HypeRate refused to join session '{id}' ({PhoenixProtocol.ReplyReason(message)}). Check the ID.");
+                        answered.TrySetResult();
                         break;
-                    case "phx_reply" when message.Topic == "phoenix":
-                        if (message.Ref == Volatile.Read(ref lastHeartbeatRef).ToString(CultureInfo.InvariantCulture)) heartbeatAnswered = DateTime.UtcNow;
-                        break;
-                    case "phx_reply" when message.Topic == clipsTopic && PhoenixProtocol.ReplyStatus(message) != "ok":
+                    case "phx_reply" when message.Topic == clipsTopic && PhoenixProtocol.ReplyStatus(message) == "error":
                         Log.Warn(Name, $"Could not join the clips channel ({PhoenixProtocol.ReplyReason(message)})");
                         break;
                     case "hr_update" when message.Topic == hrTopic:
+                        answered.TrySetResult();
                         if (message.Payload.Num("hr") is { } hr)
                         {
                             Report((int)Math.Round(hr));
@@ -181,11 +174,7 @@ public sealed class HypeRateService : HeartRateConnection
             while (true)
             {
                 await Task.Delay(Timings.HeartbeatInterval, session.Token).ConfigureAwait(false);
-                if (DateTime.UtcNow - heartbeatAnswered > Timings.HeartbeatInterval * 3)
-                    throw new TimeoutException("HypeRate stopped answering heartbeats");
-                var reference = Next();
-                Volatile.Write(ref lastHeartbeatRef, reference);
-                await transport.SendAsync(PhoenixProtocol.Heartbeat(reference), session.Token).ConfigureAwait(false);
+                await transport.SendAsync(PhoenixProtocol.Ping(DateTimeOffset.UtcNow), session.Token).ConfigureAwait(false);
             }
         }
     }

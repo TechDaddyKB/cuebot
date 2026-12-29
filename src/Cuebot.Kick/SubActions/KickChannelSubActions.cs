@@ -10,7 +10,7 @@ internal sealed class SetTagsSubAction(KickService kick) : KickSubAction(kick)
     public override string TypeId => "kick.setTags";
     public override string DisplayName => "Set channel tags (tags)";
     public override IReadOnlyList<ParameterDescriptor> Parameters { get; } =
-        [new("tags", "Tags") { Help = "Comma-separated, like \"chill, english, cozy\". Empty removes every tag" }];
+        [new("tags", "Tags") { Help = "Comma-separated, like \"chill, english, cozy\", up to 10. Empty removes every tag" }];
 
     public override async Task<SubActionResult> ExecuteAsync(ActionRunContext context, ParameterValues p, CancellationToken ct)
     {

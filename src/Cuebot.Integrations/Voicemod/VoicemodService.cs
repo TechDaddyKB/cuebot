@@ -135,7 +135,7 @@ public sealed class VoicemodService : IntegrationConnection
     private async Task LoadStateAsync(CancellationToken ct)
     {
         foreach (var action in new[] { "getVoices", "getCurrentVoice", "getMemes", "getVoiceChangerStatus", "getHearMyselfStatus",
-                     "getBackgroundEffectStatus", "getMuteMicStatus" })
+                     "getBackgroundEffectStatus", "getMuteMicStatus", "getAllSoundboard" })
         {
             try
             {
@@ -201,6 +201,12 @@ public sealed class VoicemodService : IntegrationConnection
                 break;
             case "toggleHearMyVoice":
                 SetSwitch(VoicemodSwitch.HearMyself, VoicemodProtocol.Value(message), solicited);
+                break;
+            case "hearMySelfEnabledEvent":   // the docs' "Controlling the Application" page names these two instead
+                SetSwitch(VoicemodSwitch.HearMyself, true, solicited);
+                break;
+            case "hearMySelfDisabledEvent":
+                SetSwitch(VoicemodSwitch.HearMyself, false, solicited);
                 break;
             case "toggleBackground":
                 SetSwitch(VoicemodSwitch.BackgroundEffects, VoicemodProtocol.Value(message), solicited);
@@ -370,6 +376,22 @@ public sealed class VoicemodService : IntegrationConnection
     /// <summary>Mode: AllVoices, FreeVoices, FavoriteVoices or CustomVoices.</summary>
     public Task SelectRandomVoiceAsync(string mode = "AllVoices", CancellationToken ct = default) =>
         SendCommandAsync("selectRandomVoice", new { mode = mode.Trim().Length > 0 ? mode.Trim() : "AllVoices" }, ct);
+
+    /// <summary>What to tell the user when a voice was chosen while the voice changer is off (nobody hears it), else null.</summary>
+    public async Task<string?> VoiceChangerOffNoteAsync(CancellationToken ct = default)
+    {
+        if (GetSwitch(VoicemodSwitch.VoiceChanger) != false) return null;
+        try
+        {
+            // Ask again: a step just before this one may have turned it on.
+            if (VoicemodProtocol.Value(await RequestAsync("getVoiceChangerStatus", null, ct).ConfigureAwait(false)) != false) return null;
+        }
+        catch (TimeoutException)
+        {
+            return null;
+        }
+        return "The voice was chosen, but Voicemod's voice changer is off, so nobody hears it. Add \"Set voice changer state\" with \"Turn on\" before this step.";
+    }
 
     /// <summary>Sets a switch; Voicemod can only toggle, so the current state is asked first. Returns the new state.</summary>
     public async Task<bool> SetSwitchAsync(VoicemodSwitch which, SwitchMode mode, CancellationToken ct = default)

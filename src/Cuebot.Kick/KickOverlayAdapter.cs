@@ -59,7 +59,7 @@ internal sealed class KickOverlayAdapter : IOverlayEventAdapter
             ]), Count: 0),
             KickEventTypes.KicksGifted => new(Kicks, Event(e, "kicks", Number(a, "kicks"), extra: [new("giftName", Str(a, "giftName"))])),
             KickEventTypes.Host => new(Raid, Event(e, "raid", Number(a, "viewers"))),
-            KickEventTypes.RewardRedemption => new(Redemption, Event(e, "channelPointsRedemption", Number(a, "rewardCost"),
+            KickEventTypes.RewardRedemption when !Bool(a, "isStatusUpdate") => new(Redemption, Event(e, "channelPointsRedemption", Number(a, "rewardCost"),
                 message: Str(a, "userInput"), extra: [new("redemption", Str(a, "rewardTitle")), new("rewardId", Str(a, "rewardId"))])),
             _ => null,
         };

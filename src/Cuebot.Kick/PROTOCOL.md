@@ -25,7 +25,7 @@ and enter its Client ID and Client Secret under Advanced; its redirect URL must 
 | Redirect | `http://localhost:{port}/callback?code=…&state=…` (default port 47582). Cuebot listens with `HttpListener` only for the sign-in, checks `state`, answers with a "you can close this tab" page. `localhost` rather than `127.0.0.1` because Kick's docs note a problem with `127.0.0.1` redirect hosts. |
 | Code exchange | `POST /oauth/token` form: `grant_type=authorization_code, code, client_id, client_secret, redirect_uri, code_verifier` → `access_token, token_type, refresh_token, expires_in, scope` |
 | Refresh | `POST /oauth/token` form: `grant_type=refresh_token, refresh_token, client_id, client_secret` (refresh tokens are reusable per the changelog; Cuebot stores the newest one returned) |
-| Revoke | `POST /oauth/revoke?token=…&token_type_hint=refresh_token&token_hint_type=refresh_token` (on sign-out, best effort; the OpenAPI spec and RFC 7009 say `token_type_hint`, the prose docs `token_hint_type`, so both are sent) |
+| Revoke | `POST /oauth/revoke` form: `token, token_type_hint=refresh_token`, with `Authorization: Basic base64(client_id:client_secret)` (on sign-out). Kick requires this form since 2026-12-17 and no longer reads the query string. Revoking one token ends both, so one call is enough. A failure is logged as a warning, without the token. |
 | Introspect | `POST /oauth/token/introspect` with `Authorization: Bearer <token>` → `data{active, client_id, token_type (user/app), scope, exp}` (moved from `/public/v1/token/introspect` in January 2026). On connect Cuebot reads the granted scopes from it and names the missing ones on the Kick page ("Sign in again to let Cuebot …"). |
 | App token | `POST /oauth/token` form `grant_type=client_credentials, client_id, client_secret` → an app access token without refresh token or scopes, used for public reads (users, channels by slug/id, categories, live streams) when no broadcaster is signed in. |
 
@@ -52,12 +52,13 @@ Base `https://api.kick.com`, `Authorization: Bearer <user token>`, JSON bodies, 
 | Users by id | `GET /public/v1/users?id=1&id=2` |
 | Own channel / by slug / by id | `GET /public/v1/channels` / `?slug=` / `?broadcaster_user_id=` → `broadcaster_user_id, slug, stream_title, category{id,name,thumbnail}, channel_description, stream{is_live, viewer_count, start_time, language, is_mature, custom_tags}, active_subscribers_count` |
 | Title / category | `PATCH /public/v1/channels` `{stream_title?, category_id?}` → 204 |
-| Category search | `GET /public/v2/categories?limit=1000&cursor=` read page by page (`data[{id, name, tags, thumbnail}], pagination.next_cursor`), kept 12 hours and searched locally (exact name, then starts with, then contains). v1's keyword search `GET /public/v1/categories?q=` is deprecated (January 2026) and v2's `name=` only matches whole names, so v1 is only the fallback when v2 fails. `GET /public/v1/categories/{id}` for numeric ids. |
-| Tags | `PATCH /public/v1/channels` `{custom_tags: [...]}` (an empty list clears them; fixed by Kick in December 2025) |
+| Category search | `GET /public/v2/categories?limit=1000&cursor=` read page by page (`data[{id, name, tags, thumbnail}], pagination.next_cursor`), kept 12 hours and searched locally (exact name, then starts with, then contains). v1's keyword search `GET /public/v1/categories?q=` is deprecated (January 2026) and v2's `name=` only matches whole names, so v1 is only the fallback when v2 fails. `GET /public/v2/categories?id=` for numeric ids. |
+| Tags | `PATCH /public/v1/channels` `{custom_tags: [...]}` (at most 10; an empty list clears them; fixed by Kick in December 2025) |
 | Subscriber counts | from `GET /public/v1/channels`: `active_subscribers_count` (includes gifted subs since Kick's 2026-08-11 change), `active_gifted_subscribers_count`, `canceled_subscribers_count`; also `banner_picture` |
 | Stream key | `GET /public/v1/channels` (own channel, `streamkey:read`) → `stream.url`, `stream.key`. Read only on request ("Send stream key to OBS" on the Kick page, which sets OBS's custom RTMP service), held in a type whose ToString hides the key, never logged or stored. |
 | Live streams of users | `GET /public/v1/users/livestreams?user_id=1&user_id=2` → `data[{broadcaster_user{id, username, profile_picture}, channel{slug}, category{id,name,thumbnail}, title, viewer_count, started_at, language_code, has_mature_content, tags, thumbnail}]` (offline users are left out) |
-| Live streams | `GET /public/v2/livestreams?limit (≤100)&category_id&language_code&cursor` → same items, oldest first, `pagination.next_cursor` (v1 `GET /public/v1/livestreams` is deprecated) |
+| Live streams | Most watched: `GET /public/v1/livestreams?sort=viewer_count&limit (≤100)&category_id&language`. It is deprecated, but the only list with a sort parameter. Its items have no user name, so only `broadcaster_user_id` is used and the row above gives the details. When it fails or is empty: `GET /public/v2/livestreams?limit (≤1000)&category_id&language_code&cursor` → same items as the row above, always oldest first, `pagination.next_cursor`; up to 10 pages are read and sorted in Cuebot. |
+| Refused ads | `data` is the reason instead of an object: `CHANNEL_IS_NOT_LIVE, CHANNEL_NOT_OPTED_IN, ADS_BLOCKED, ADS_RESTRICTED, AD_BREAK_ACTIVE, MAX_AD_BREAKS_REACHED, AUTO_ADS_ACTIVE` for an ad break; `CHANNEL_NOT_FOUND, CHANNEL_IS_LIVE, CHANNEL_NEVER_STREAMED` for enrolling |
 | KICKs leaderboard | `GET /public/v1/kicks/leaderboard?top=1..100` (`kicks:read`) → `data{week, month, lifetime: [{rank, user_id, username, gifted_amount}]}` |
 | Ads | `POST /public/v1/ads/ad-break` `{break_duration_seconds (7–90), id (a UUID the client makes, so a retry is recognised)}` → `{id, ad_break_id, remaining_ad_breaks}` (`ads:write`); `GET /public/v1/ads/ad-break-status` → `{opted_in, ads_blocked, auto_ads_active, remaining_ad_breaks, limits{max, period_seconds}, ad_breaks[{id, ad_break_id, break_duration_seconds, status, source, created_at}]}` (`ads:read`); `POST /public/v1/ads/enroll` (`ads:write`) |
 | Send chat | `POST /public/v1/chat` `{content (≤500 graphemes, ≤2048 bytes), type: "user"|"bot", broadcaster_user_id (for user), reply_to_message_id?}` → `{message_id, is_sent}` |
@@ -142,7 +143,7 @@ Event types (version 1) and their mapping:
 | `channel.followed` | `kick.follow` |
 | `channel.subscription.new` / `.renewal` | `kick.subscription` / `kick.resubscription` |
 | `channel.subscription.gifts` | `kick.massGiftSubscription` (when more than one) + `kick.giftSubscription` per giftee |
-| `channel.reward.redemption.updated` | `kick.rewardRedemption` (with `status` pending/accepted/rejected) |
+| `channel.reward.redemption.updated` | `kick.rewardRedemption` (with `status` pending/accepted/rejected; `isStatusUpdate` is true when the redemption id was seen before, and then it is not counted, listed or alerted again) |
 | `livestream.status.updated` | `kick.streamOnline` / `kick.streamOffline` |
 | `livestream.metadata.updated` | `kick.channelUpdate` |
 | `moderation.banned` | `kick.userBanned` (no `expires_at`) / `kick.userTimedOut` |
@@ -266,7 +267,7 @@ documentation (<https://7tv.io/docs>, <https://github.com/SevenTV/EventAPI>).
 
 - Kick has no reward cooldowns or per-stream limits in its API, so those Twitch-style settings do not exist for Kick.
   (Reward groups and redemption counters are Cuebot's own, kept in kick.json as on Twitch: every
-  `kick.rewardRedemption` is counted (`counter`, `userCounter`), counters reset on going live unless persisted, and
+  redemption id is counted once (`counter`, `userCounter`), counters reset on going live unless persisted, and
   the group steps change rewards one `PATCH` each, counting the ones Kick refuses with 403 as skipped.)
 - `type: "bot"` chat (posting as the app's own bot user) is supported by the API client but not exposed in the UI.
 - Kick Drops and organizations (docs.kick.com `drops/*`, `organizations/*`) are for game developers running campaigns

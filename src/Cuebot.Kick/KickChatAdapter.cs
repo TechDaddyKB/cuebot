@@ -62,7 +62,7 @@ internal sealed class KickChatAdapter : IChatEventAdapter
             {
                 Detail = a.GetString("message") is { Length: > 0 } m ? m : null,
             },
-            KickEventTypes.RewardRedemption => new FeedItem(Platform, FeedKind.Redemption, user, $"{user} redeemed {a.GetString("rewardTitle")}", e.Time)
+            KickEventTypes.RewardRedemption when !a.GetBool("isStatusUpdate") => new FeedItem(Platform, FeedKind.Redemption, user, $"{user} redeemed {a.GetString("rewardTitle")}", e.Time)
             {
                 Detail = a.GetString("userInput") is { Length: > 0 } input ? input : null,
             },

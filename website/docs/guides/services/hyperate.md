@@ -32,8 +32,7 @@ without rebuilding your actions.
 1. Click **Connect** in the left rail, then **Apps & devices**, then **Apps & services** in the list under it.
 2. Open the **HypeRate** card.
 3. Paste the key into **API key**. It shows as dots.
-4. Type your ID into **HypeRate ID (e.g. 12AB)**, as the HypeRate app shows it. Just trying things out? Type
-   `internal-testing`: HypeRate then sends made-up heart rates.
+4. Type your ID into **HypeRate ID (e.g. 12AB)**, as the HypeRate app shows it.
 5. Tick **Connect automatically on startup** if Cuebot should connect by itself every time it starts.
 6. Click **Connect**. The status says "Connected to HypeRate session 12AB; waiting for heart rate data", and then
    shows your heart rate. The big number at the top right of the card shows it too, like **85 BPM**.
@@ -45,7 +44,7 @@ without rebuilding your actions.
 | Setting | What it does | Default |
 | --- | --- | --- |
 | **API key** | Your HypeRate key. Saved locked (encrypted), shown as dots, hidden in every log line. | Empty ("No API key saved") |
-| **HypeRate ID (e.g. 12AB)** | Whose heart rate to follow: the code shown in the HypeRate app. `internal-testing` sends made-up data. | Empty |
+| **HypeRate ID (e.g. 12AB)** | Whose heart rate to follow: the code shown in the HypeRate app. | Empty |
 | **Connect automatically on startup** | Ticked: Cuebot connects by itself every time it starts. | Off |
 | **Also receive "Twitch clip created" events** | Ticked: Cuebot also hears when a Twitch clip is made through HypeRate, for the **Twitch clip created** trigger. Click **Connect** again after changing it. | On |
 | **Connect** / **Disconnect** | Connect now, or stop. **Disconnect** keeps your saved settings. | |
@@ -105,9 +104,9 @@ message with `%heartRate%`.
 | "Enter your HypeRate ID (shown in the HypeRate app) first." | Type the ID from the HypeRate app. |
 | "HypeRate rejected the API key. Check it and click Connect." | The key is wrong or no longer valid. Copy it again from HypeRate's email. Cuebot does not try again by itself after this. |
 | "HypeRate refused to join session '...' (...). Check the ID." | The ID is wrong. Copy it again from the HypeRate app, then click **Connect**. Cuebot does not try again by itself after this. |
-| Connected, but the number stays at **— BPM** | HypeRate gets no readings: check your watch or strap and the HypeRate app. Try the ID `internal-testing` to see if Cuebot's side works. |
+| Connected, but the number stays at **— BPM** | HypeRate gets no readings: check your watch or strap and the HypeRate app, and check the ID. HypeRate does not always say when an ID is wrong. |
 | Heart rate works, but clips never arrive | Check the box is ticked, then look in Cuebot's log for "Could not join the clips channel". The clip events are not in HypeRate's public documentation, so they may stop without notice. |
-| **Reconnecting in ...** | The connection dropped. Cuebot tries again by itself. |
+| **Reconnecting in ...** | The connection dropped. Cuebot tries again by itself. If it keeps happening, untick **Also receive "Twitch clip created" events** and click **Connect**: HypeRate no longer describes those events. |
 
 !!! warning "Not checked yet"
     HypeRate is checked by Cuebot's own tests only, built from HypeRate's documentation. It has not been tried with a
@@ -116,6 +115,7 @@ message with `%heartRate%`.
 ## How it works (for the curious)
 
 Cuebot opens a websocket (an always-open line) to HypeRate and joins your ID's channel. It sends a small "still here"
-message every 10 seconds, as HypeRate asks, and reconnects when HypeRate stops answering. HypeRate wants the key in the
+message every 15 seconds, as [HypeRate asks](https://github.com/HypeRate/HypeRate-Websocket-API), and reconnects when
+the line closes. HypeRate wants the key in the
 web address, so Cuebot hides it from every log line. Settings are stored in `integrations.json` in your
 [profile folder](../help/your-data.md), with the key locked.

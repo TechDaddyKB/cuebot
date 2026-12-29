@@ -35,7 +35,8 @@ channel: for example, set your title and category, run an ad break or answer cha
 and the **Kick app and sign-in** card says "Needs sign-in: permissions are missing", Cuebot can now do something (like
 running ads) that your old sign-in did not allow. Click **Sign in broadcaster** once more and approve it.
 
-**Your own Kick app (advanced):** only needed if your copy of Cuebot has no Kick app of its own. On kick.com, go to
+**Your own Kick app (advanced):** only needed if your copy of Cuebot has no Kick app of its own. On kick.com, first
+turn on two-factor sign-in (2FA): without it, Kick does not let you use the developer page. Then go to
 **Settings › Developer** and create an app, with the redirect address Cuebot shows (`http://localhost:47582/callback`
 at first). Then open **Advanced: use my own Kick app**, paste the **Client ID** and **Client Secret**, and sign in
 again. Change **Redirect port** (1024–65535, 47582 at first) only if another program uses that port, and update the
@@ -73,7 +74,7 @@ subscriptions, gifted ones included). **Refresh** asks Kick again.
 - Type a **New stream title** and click **Set title**.
 - Type a **Category name or id** (the name the way Kick writes it, or Kick's category number) and click **Set
   category**.
-- Type **Tags, separated by commas** and click **Set tags**. Leaving it empty removes every tag.
+- Type **Tags, separated by commas** (up to 10) and click **Set tags**. Leaving it empty removes every tag.
 - **Send stream key to OBS** sets OBS to stream to your Kick channel: Cuebot reads your stream address and key from Kick
   and puts them into OBS's stream settings, so you never copy the key. It only shows when OBS is set up, and OBS must be
   connected and not streaming.
@@ -110,7 +111,8 @@ changes to them, but they still start your actions. The group and counter settin
 
 To run an action when a reward is redeemed, give it the Kick **Reward redemption** trigger and pick the reward's title
 (empty matches every reward). Its **Status** filter picks **Any**, **pending**, **accepted** or **rejected**
-redemptions. It matches by title, so after renaming a reward, pick the new title in its trigger too.
+redemptions. With **Any**, the action runs again when you accept or reject the same redemption; the counters, the activity
+feed and the alert only take each redemption once. The trigger matches by title, so after renaming a reward, pick the new title in its trigger too.
 
 ## Ads
 

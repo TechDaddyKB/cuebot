@@ -255,8 +255,13 @@ public sealed class KickService : IConnectable, IAsyncDisposable, Cuebot.Core.Ch
     {
         var t = _tokens.Tokens(account);
         if (account == KickAccount.Broadcaster && t.IsSignedIn && (Settings.UseWebhookRelay || App.IsBuiltIn)) await RemoveWebhooksAsync().ConfigureAwait(false);
-        if (t.RefreshToken.Length > 0) await _auth.RevokeAsync(t.RefreshToken, "refresh_token", CancellationToken.None).ConfigureAwait(false);
-        else if (t.AccessToken.Length > 0) await _auth.RevokeAsync(t.AccessToken, "access_token", CancellationToken.None).ConfigureAwait(false);
+        if (t.IsSignedIn)
+        {
+            var app = App;
+            var (token, hint) = t.RefreshToken.Length > 0 ? (t.RefreshToken, "refresh_token") : (t.AccessToken, "access_token");
+            if (await _auth.RevokeAsync(app.ClientId, app.ClientSecret, token, hint, CancellationToken.None).ConfigureAwait(false) is { } problem)
+                _log.Warn("Kick", $"Signed out here, but Kick did not end the {account} sign-in on its side: {problem}");
+        }
         _tokens.Clear(account);
         if (account == KickAccount.Broadcaster) await DisconnectAsync().ConfigureAwait(false);
         _log.Info("Kick", $"Signed out of Kick ({account})");
@@ -692,6 +697,8 @@ public sealed class KickService : IConnectable, IAsyncDisposable, Cuebot.Core.Ch
     {
         var list = tags.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
             .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        if (list.Length > KickApiClient.MaxTags)
+            throw new ArgumentException($"Kick allows up to {KickApiClient.MaxTags} tags, but there are {list.Length}. Remove some and try again.");
         await _api.SetTagsAsync(list, ct).ConfigureAwait(false);
         _log.Info("Kick", list.Length == 0 ? "Stream tags cleared" : $"Stream tags set to {string.Join(", ", list)}");
         return list;
@@ -770,16 +777,44 @@ public sealed class KickService : IConnectable, IAsyncDisposable, Cuebot.Core.Ch
     };
 
     /// <summary>
-    /// Live streams in a category (name or id) and/or language, the most watched first among the ones Kick returns
-    /// (GET /public/v2/livestreams, up to 100).
+    /// Live streams in a category (name or id) and/or language, the most watched first. Only Kick's deprecated v1 list can
+    /// sort by viewers, but it has no user names, so v1 picks the streams and GET /public/v1/users/livestreams describes
+    /// them. When v1 stops answering, pages of v2 (oldest first) are read and sorted here.
     /// </summary>
     public async Task<IReadOnlyList<KickLivestream>> GetLivestreamsAsync(string category, string language, int count, CancellationToken ct = default)
     {
         long? categoryId = null;
         if (category.Trim().Length > 0)
             categoryId = (await FindCategoryAsync(category, ct).ConfigureAwait(false) ?? throw new KickApiException($"No Kick category matches '{category}'").AsMiss(StepMiss.TargetNotFound)).Id;
-        var (items, _) = await _api.GetLivestreamsAsync(categoryId, language, 100, null, ct).ConfigureAwait(false);
-        return items.OrderByDescending(l => l.ViewerCount).Take(Math.Clamp(count, 1, 100)).ToArray();
+        count = Math.Clamp(count, 1, 100);
+        IReadOnlyList<KickLivestream> items = [];
+        try
+        {
+            var top = await _api.GetMostWatchedUserIdsAsync(categoryId, language, count, ct).ConfigureAwait(false);
+            items = await _api.GetLivestreamsForUsersAsync(top, ct).ConfigureAwait(false);
+        }
+        catch (KickApiException ex)
+        {
+            _log.Debug("Kick", $"Kick's sorted live stream list did not answer, reading the full list instead: {ex.Message}");
+        }
+        if (items.Count == 0) items = await ReadLivestreamPagesAsync(categoryId, language, ct).ConfigureAwait(false);
+        return items.OrderByDescending(l => l.ViewerCount).Take(count).ToArray();
+    }
+
+    private const int MaxLivestreamPages = 10;
+
+    private async Task<IReadOnlyList<KickLivestream>> ReadLivestreamPagesAsync(long? categoryId, string language, CancellationToken ct)
+    {
+        var all = new List<KickLivestream>();
+        string? cursor = null;
+        for (var page = 0; page < MaxLivestreamPages; page++)
+        {
+            (var items, cursor) = await _api.GetLivestreamsAsync(categoryId, language, KickApiClient.MaxLivestreamPageSize, cursor, ct).ConfigureAwait(false);
+            all.AddRange(items);
+            if (cursor.Length == 0) return all;
+        }
+        _log.Warn("Kick", $"Kick has more live streams than Cuebot reads; only the {all.Count} oldest were compared. Pick a category or a language.");
+        return all;
     }
 
     // ---- KICKs ----
@@ -842,7 +877,8 @@ public sealed class KickService : IConnectable, IAsyncDisposable, Cuebot.Core.Ch
     // ---- users ----
 
     /// <summary>
-    /// A Kick user id from a numeric id, a name seen in chat or events, or (unofficially) a kick.com channel lookup.
+    /// A Kick user id from a numeric id, a name seen in chat or events, the official channel lookup, or (unofficially) a
+    /// kick.com channel lookup.
     /// </summary>
     public async Task<long> ResolveUserIdAsync(string user, CancellationToken ct = default)
     {
@@ -850,7 +886,17 @@ public sealed class KickService : IConnectable, IAsyncDisposable, Cuebot.Core.Ch
         if (user.Length == 0) throw new ArgumentException("No user given");
         if (long.TryParse(user, NumberStyles.Integer, CultureInfo.InvariantCulture, out var numeric) && numeric > 0) return numeric;
         if (_hub.FindUserId(user) is { } seen && long.TryParse(seen, NumberStyles.Integer, CultureInfo.InvariantCulture, out var id)) return id;
-        var ids = await _web.GetChannelIdsAsync(user, ct).ConfigureAwait(false);
+        var slug = KickWebClient.NormalizeSlug(user);
+        try
+        {
+            if (await _api.GetChannelAsync(slug, ct).ConfigureAwait(false) is { BroadcasterUserId: > 0 } channel
+                && string.Equals(channel.Slug, slug, StringComparison.OrdinalIgnoreCase)) return channel.BroadcasterUserId;
+        }
+        catch (KickApiException ex)
+        {
+            _log.Debug("Kick", $"The official channel lookup failed, asking kick.com: {ex.Message}");
+        }
+        var ids = await _web.GetChannelIdsAsync(slug, ct).ConfigureAwait(false);
         return ids.UserId > 0 ? ids.UserId : throw new KickApiException($"Could not find the Kick user '{user}'").AsMiss(StepMiss.TargetNotFound);
     }
 

@@ -95,6 +95,9 @@ internal sealed class FakeVoicemod
                 case "getMuteMicStatus":
                     Reply("toggleMuteMic", id, new { value = false });
                     break;
+                case "getAllSoundboard":
+                    Reply("getAllSoundboard", id, new { soundboards = new[] { new { id = "sb-0", name = "First Soundboard", sounds = Array.Empty<object>() } } });
+                    break;
                 case "loadVoice":
                     CurrentVoice = payload.GetProperty("voiceID").GetString()!;
                     Event("voiceChangedEvent", new { voiceID = CurrentVoice });
@@ -251,6 +254,45 @@ public sealed class VoicemodTests : IAsyncLifetime
         Assert.Equal("My Test Soundboard", soundboard.Args["soundboard.name"]);
         fake.Event("toggleBackground", new { value = true });
         await _env.WaitForEventAsync(VoicemodEvents.BackgroundEffectsToggled);
+    }
+
+    [Fact]
+    public async Task Choosing_a_voice_while_the_voice_changer_is_off_says_so_and_does_not_turn_it_on()
+    {
+        var fake = await ConnectAsync(f => f.VoiceChanger = false);
+        var steps = VoicemodSubActions.Create(_voicemod);
+        async Task RunAsync(string id, Dictionary<string, string> settings)
+        {
+            var step = steps.Single(s => s.TypeId == id);
+            var context = new ActionRunContext(new ActionDefinition(), [], null!, null!, _env.Log, 0);
+            await step.ExecuteAsync(context, ParameterValues.From(step.Parameters, settings), default);
+        }
+        int Warnings() => _env.Log.Recent().Count(e => e.Message.Contains("voice changer is off"));
+
+        await RunAsync("voicemod.selectVoice", new() { ["voice"] = "Baby" });
+        Assert.Equal(1, Warnings());
+        await RunAsync("voicemod.selectRandomVoice", new() { ["mode"] = "FreeVoices" });
+        Assert.Equal(2, Warnings());
+        await RunAsync("voicemod.selectVoice", new() { ["voice"] = "nofx" });   // no effect: nothing to hear
+        Assert.Equal(2, Warnings());
+        Assert.Empty(fake.Of("toggleVoiceChanger"));
+
+        await RunAsync("voicemod.setVoiceChanger", new() { ["state"] = "On" });
+        await RunAsync("voicemod.selectVoice", new() { ["voice"] = "Cave" });
+        Assert.Equal(2, Warnings());
+    }
+
+    [Fact]
+    public async Task Soundboard_names_are_asked_for_and_both_hear_myself_events_count()
+    {
+        var fake = await ConnectAsync();
+        await SentAsync(fake, "getAllSoundboard");
+        fake.Event("getActiveSoundboardProfile", new { profileId = "sb-0" });
+        Assert.Equal("First Soundboard", (await _env.WaitForEventAsync(VoicemodEvents.SoundboardChanged)).Args["soundboard.name"]);
+        fake.Event("hearMySelfEnabledEvent", new { });
+        await _env.WaitForEventAsync(VoicemodEvents.HearMyselfToggled, e => e.Args["enabled"] is true);
+        fake.Event("hearMySelfDisabledEvent", new { });
+        await _env.WaitForEventAsync(VoicemodEvents.HearMyselfToggled, e => e.Args["enabled"] is false);
     }
 
     [Fact]

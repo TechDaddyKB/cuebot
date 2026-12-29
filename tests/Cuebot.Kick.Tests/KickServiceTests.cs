@@ -547,7 +547,73 @@ public sealed class KickServiceTests : IAsyncLifetime
         await _service.SignOutAsync(KickAccount.Broadcaster);
         Assert.False(_service.IsBroadcasterSignedIn);
         var revoke = _http.Requests.Single(r => r.Path == "/oauth/revoke");
-        Assert.Contains("token=RT-1", revoke.Query);
+        Assert.Contains("token=RT-1", revoke.Body);
+        Assert.Equal("Basic " + Convert.ToBase64String("cid:csecret"u8.ToArray()), revoke.Authorization);
+        Assert.DoesNotContain(_log.Recent(), e => e.Level == LogLevel.Warning);
+    }
+
+    [Fact]
+    public async Task A_failed_revoke_is_a_warning_without_the_token()
+    {
+        SignedIn();
+        _extra = r => r.Path == "/oauth/revoke" ? FakeHttpHandler.Json("""{"error":"invalid_client"}""", HttpStatusCode.BadRequest) : null;
+        await _service.SignOutAsync(KickAccount.Broadcaster);
+        Assert.False(_service.IsBroadcasterSignedIn);
+        var warning = Assert.Single(_log.Recent(), e => e.Level == LogLevel.Warning);
+        Assert.Contains("did not end the Broadcaster sign-in", warning.Message);
+        Assert.DoesNotContain("RT-1", warning.Message);
+    }
+
+    private static string Stream(long id, string name, int viewers) =>
+        "{\"broadcaster_user\":{\"id\":" + id + ",\"username\":\"" + name + "\"},\"channel\":{\"slug\":\"" + name + "\"},\"viewer_count\":" + viewers + "}";
+
+    [Fact]
+    public async Task Live_streams_are_the_most_watched_ones_with_their_names()
+    {
+        SignedIn();
+        _extra = r => r.Path switch
+        {
+            "/public/v1/livestreams" => FakeHttpHandler.Json("""{"data":[{"broadcaster_user_id":7,"slug":"big","viewer_count":900},{"broadcaster_user_id":8,"slug":"mid","viewer_count":50}]}"""),
+            "/public/v1/users/livestreams" => FakeHttpHandler.Json("{\"data\":[" + Stream(8, "Mid", 50) + "," + Stream(7, "Big", 900) + "]}"),
+            _ => null,
+        };
+        var streams = await _service.GetLivestreamsAsync("", "EN", 2);
+        Assert.Equal(["Big", "Mid"], streams.Select(s => s.UserName));
+        Assert.Equal("?sort=viewer_count&limit=2&language=en", _http.Requests.Single(r => r.Path == "/public/v1/livestreams").Query);
+        Assert.Equal("?user_id=7&user_id=8", _http.Requests.Single(r => r.Path == "/public/v1/users/livestreams").Query);
+    }
+
+    [Fact]
+    public async Task Live_streams_are_read_page_by_page_when_the_sorted_list_is_gone()
+    {
+        SignedIn();
+        _extra = r => r.Path != "/public/v2/livestreams" ? null
+            : r.Query.Contains("cursor=c2") ? FakeHttpHandler.Json("{\"data\":[" + Stream(7, "Big", 900) + "],\"pagination\":{\"next_cursor\":\"\"}}")
+            : FakeHttpHandler.Json("{\"data\":[" + Stream(9, "Small", 1) + "],\"pagination\":{\"next_cursor\":\"c2\"}}");
+        var streams = await _service.GetLivestreamsAsync("", "", 1);
+        Assert.Equal("Big", Assert.Single(streams).UserName);
+        Assert.Equal("?limit=1000", _http.Requests.First(r => r.Path == "/public/v2/livestreams").Query);
+    }
+
+    [Fact]
+    public async Task More_than_ten_tags_are_refused_before_asking_Kick()
+    {
+        SignedIn();
+        var ex = await Assert.ThrowsAsync<ArgumentException>(() => _service.SetTagsAsync("a,b,c,d,e,f,g,h,i,j,k"));
+        Assert.Contains("up to 10 tags", ex.Message);
+        Assert.DoesNotContain(_http.Requests, r => r.Method == HttpMethod.Patch);
+        Assert.Equal(10, (await _service.SetTagsAsync("a,b,c,d,e,f,g,h,i,j,J")).Count);
+    }
+
+    [Fact]
+    public async Task A_user_id_comes_from_the_official_channel_lookup_first_and_kick_com_second()
+    {
+        SignedIn();
+        _extra = r => r.Path == "/public/v1/channels" && r.Query == "?slug=pal"
+            ? FakeHttpHandler.Json("""{"data":[{"broadcaster_user_id":707,"slug":"pal"}]}""") : null;
+        Assert.Equal(707, await _service.ResolveUserIdAsync("@Pal"));
+        Assert.DoesNotContain(_http.Requests, r => r.Uri.Host == "web.test");
+        Assert.Equal(909, await _service.ResolveUserIdAsync("Stranger"));
     }
 
     [Fact]

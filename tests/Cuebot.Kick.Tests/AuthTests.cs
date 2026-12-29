@@ -111,14 +111,20 @@ public sealed class AuthTests : IDisposable
     }
 
     [Fact]
-    public async Task Revoke_sends_both_spellings_of_the_token_hint()
+    public async Task Revoke_sends_the_token_in_the_body_with_the_apps_credentials()
     {
-        var handler = new FakeHttpHandler(_ => new HttpResponseMessage());
+        var status = HttpStatusCode.OK;
+        var handler = new FakeHttpHandler(_ => FakeHttpHandler.Json("", status));
         var auth = new KickAuthClient(new HttpClient(handler), Endpoints, TimeProvider.System);
-        Assert.True(await auth.RevokeAsync("RT", "refresh_token", default));
+        Assert.Null(await auth.RevokeAsync("client-1", "very-secret", "RT", "refresh_token", default));
         var r = Assert.Single(handler.Requests);
-        Assert.Equal("/oauth/revoke", r.Path);
-        Assert.Equal("?token=RT&token_type_hint=refresh_token&token_hint_type=refresh_token", r.Query);
+        Assert.Equal((HttpMethod.Post, "/oauth/revoke", ""), (r.Method, r.Path, r.Query));
+        Assert.Equal("application/x-www-form-urlencoded", r.ContentType);
+        Assert.Equal("token=RT&token_type_hint=refresh_token", r.Body);
+        Assert.Equal("Basic " + Convert.ToBase64String("client-1:very-secret"u8.ToArray()), r.Authorization);
+
+        status = HttpStatusCode.ServiceUnavailable;
+        Assert.Equal("Kick answered 503", await auth.RevokeAsync("client-1", "very-secret", "RT", "refresh_token", default));
     }
 
     [Fact]

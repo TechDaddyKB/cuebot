@@ -14,6 +14,9 @@ public sealed record IntegrationsTimings(
     /// <summary>Crowd Control PubSub: ping after 8 minutes (the documented limit is 9 minutes of inactivity).</summary>
     public TimeSpan PubSubPingInterval => KeepAliveInterval ?? TimeSpan.FromMinutes(8);
 
+    /// <summary>Crowd Control PubSub ends sockets after 2 hours, not always with a close: start a new one a little before.</summary>
+    public TimeSpan PubSubLifetime { get; init; } = TimeSpan.FromMinutes(115);
+
     public static IntegrationsTimings Default { get; } = new(
         ConnectTimeout: TimeSpan.FromSeconds(5),
         RequestTimeout: TimeSpan.FromSeconds(10),
@@ -21,8 +24,8 @@ public sealed record IntegrationsTimings(
         MaxReconnectDelay: TimeSpan.FromSeconds(30),
         // VTube Studio shows an "allow plugin?" popup; give the streamer time to click it.
         AuthApprovalTimeout: TimeSpan.FromMinutes(2),
-        // HypeRate (Phoenix) closes the socket without a heartbeat about every 10 s... we send one every 10 s.
-        HeartbeatInterval: TimeSpan.FromSeconds(10),
+        // HypeRate's documentation asks for a ping every 15 s.
+        HeartbeatInterval: TimeSpan.FromSeconds(15),
         // VTube Studio drops injected parameter values after ~1 s without a new injection.
         InjectInterval: TimeSpan.FromMilliseconds(500));
 }
