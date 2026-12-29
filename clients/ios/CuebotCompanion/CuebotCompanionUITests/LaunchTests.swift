@@ -117,12 +117,14 @@ final class LaunchTests: XCTestCase {
             }
         }
         XCTAssertTrue(stable, "Feedback field never settled in the visible part of the form")
-        field.tap()
-        let deadline = Date().addingTimeInterval(wait)
-        while !field.hasFocus && !keyboard.exists && Date() < deadline {
-            try await Task.sleep(for: .milliseconds(100))
+        // An open keyboard is not enough: it can still belong to the field before this one.
+        func hasKeyboard() -> Bool { field.value(forKey: "hasKeyboardFocus") as? Bool ?? false }
+        for _ in 0..<3 where !hasKeyboard() {
+            field.tap()
+            let deadline = Date().addingTimeInterval(5)
+            while !hasKeyboard() && Date() < deadline { try await Task.sleep(for: .milliseconds(200)) }
         }
-        XCTAssertTrue(field.hasFocus || keyboard.exists, "Feedback field did not receive keyboard focus")
+        XCTAssertTrue(hasKeyboard(), "Feedback field did not receive keyboard focus")
     }
 
     @MainActor
