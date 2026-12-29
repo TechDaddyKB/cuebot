@@ -1,7 +1,7 @@
 {
 	"$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
 	"Name": "Cuebot",
-	"Version": "1.2.0.0",
+	"Version": "1.2.1.0",
 	"Author": "Cuebot contributors",
 	"Description": "Run Cuebot actions, toggle them, set global variables and fire Cuebot's \"Stream Deck key or dial used\" trigger from keys and dials. Cuebot can change each key's title, state, image and value.",
 	"UUID": "io.github.cuebot.streamdeck",

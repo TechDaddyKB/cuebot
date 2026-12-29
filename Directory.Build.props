@@ -4,7 +4,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
-    <Version>1.2.0</Version>
+    <Version>1.2.1</Version>
     <!-- The update proof's made-up versions (.github/workflows/update-proof.yml); guarded in Directory.Build.targets. -->
     <Version Condition="'$(CuebotUpdateProof)' == 'true' and '$(CuebotProofVersion)' != ''">$(CuebotProofVersion)</Version>
     <Authors>Cuebot contributors</Authors>

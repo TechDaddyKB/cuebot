@@ -5,7 +5,7 @@ What changed in each version of Cuebot, newest first. Each line links to the gui
 To get the newest version, see [Updating Cuebot](updating.md). For every place to download Cuebot and the phone app, see
 [Where to get Cuebot](get-cuebot.md).
 
-## 1.2.0
+## 1.2.1
 
 Bring your whole setup from another bot, find your way more easily, and use phone apps made for every screen. Everything you made
 keeps working, and nothing was taken out. Update Cuebot, and update the phone app from Google Play or the App Store.

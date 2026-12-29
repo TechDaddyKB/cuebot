@@ -88,7 +88,7 @@ function launch(streamDeckPort: number): ChildProcess {
 		colors: {},
 		devicePixelRatio: 1,
 		devices: [{ id: "DEV1", name: "Test XL", size: { columns: 8, rows: 4 }, type: 2 }],
-		plugin: { uuid: PLUGIN_UUID, version: "1.2.0.0" },
+		plugin: { uuid: PLUGIN_UUID, version: "1.2.1.0" },
 	};
 	const process = spawn(
 		globalThis.process.execPath,

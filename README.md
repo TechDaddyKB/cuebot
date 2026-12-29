@@ -22,7 +22,7 @@ Cuebot runs on your computer. You build **actions** ("switch to the BRB scene, p
 choose what **triggers** them: a chat command, a follow, a raid, a channel-point redemption, a donation, a key press,
 a Stream Deck button or a timer. Text-to-speech, chat moderation and your stream gear live in the same app.
 
-> **Cuebot 1.2.0 is here: bring your whole setup.** Move from another bot with your commands, points and viewers. The menu
+> **Cuebot 1.2.1 is here: bring your whole setup.** Move from another bot with your commands, points and viewers. The menu
 > is simpler, and the phone apps fit every phone and tablet. See
 > [What's new](https://techdaddykb.github.io/cuebot/guides/start/whats-new/). If something doesn't work the way the guides
 > say, please [tell us](https://github.com/TechDaddyKB/cuebot/issues/new/choose).
