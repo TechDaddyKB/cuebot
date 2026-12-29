@@ -68,7 +68,13 @@ final class LaunchTests: XCTestCase {
         for _ in 0..<8 where !row.exists || !row.isHittable {
             if list.exists { list.swipeUp() } else { app.swipeUp() }
         }
-        row.tap()
+        // A slow simulator can swallow the tap while the list still moves.
+        let form = app.navigationBars["Send feedback"]
+        for _ in 0..<3 where !form.exists {
+            row.tap()
+            _ = form.waitForExistence(timeout: 10)
+        }
+        XCTAssertTrue(form.exists, "The feedback form did not open")
         let send = app.buttons["feedback-send"]
         for _ in 0..<6 where !send.isHittable { app.swipeUp() }
         XCTAssertTrue(send.waitForExistence(timeout: wait))
