@@ -5,7 +5,7 @@
 
 ## Alert
 
-Runs when Lumia Stream shows an alert, like a new follower. Good for adding your own reaction.
+Runs when Lumia Stream shows an alert, like a new follower. Good for adding your own reaction. Lumia only tells about alerts that are switched on in Lumia, and most only while its Stream Mode is on.
 
 | Setting | What to put in |
 | --- | --- |

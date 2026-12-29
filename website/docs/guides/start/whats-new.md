@@ -64,6 +64,22 @@ Cuebot is easier to find your way in. Everything you made keeps working, and not
 - **Speed, pitch and volume for one line.** The **Speak** step can change them without a second voice alias. See [Make an action talk](../sound/text-to-speech.md#3-make-an-action-talk).
 - **Bring your setup from another bot.** Choose a backup and see what works in Cuebot, then import it. Your commands, points, watch time and quotes come in, and everything that could start by itself stays off until you have read it. When you import again, choose which of your changes to replace. The list of things ready to switch on survives a restart. You can undo the import and say when you have switched. See [Moving from Mix It Up](moving-from-mix-it-up.md).
 
+Cuebot's connections were checked against each service's own documentation, and many small faults are gone. These ones need
+something from you:
+
+- **OBS 33: "only you hear it" could be heard on stream.** OBS 33 no longer has **MonitorOnly** and sends that sound to your stream too. Cuebot now switches off the source's audio tracks first. Do you use OBS 33 and **Set audio monitoring** with **MonitorOnly**? Run that step once more. See [OBS](../apps/obs.md#something-wrong).
+- **Fourthwall gift links are private.** Never post `%fw.giftUrls%` in chat: whoever opens a link first can take the gift. Use `%fw.gifts[0].redeemUri%`. To let Cuebot pick the winners, click **Let Cuebot run gift draws** while you are not live. See [Stream gifts](../services/fourthwall.md#stream-gifts).
+- **Shopify may hide your buyers' names.** Ask Shopify for **Protected customer data access**. Do you have more than one stock location? Connect the Shopify API, or **Sold Out** may not run. See [Connect the Shopify API](../services/shopify.md#connect-the-shopify-api-optional).
+- **YouTube timeouts end by themselves.** YouTube has no way to end one early and allows at most 24 hours, so Cuebot no longer offers it. A ban can still be lifted. YouTube also no longer says who deleted a message, so `%moderator%` is empty there. See [Moderation](../chat/moderation.md).
+- **Signing out of Google keeps your other sign-ins.** Signing out of Google Drive could also sign out YouTube. See [Signing in to YouTube](../platforms/youtube.md#signing-in).
+- **Twitch: commands in a reply work,** and `/me` messages are read correctly. For the **AutoMod settings changed** trigger, sign in to Twitch once more. If you chose your own permissions, tick the new one first. See [Permissions](../platforms/twitch.md#permissions).
+- **VRChat on another PC** needs a launch option before Cuebot hears it. See [VRChat on another PC](../apps/vtuber/vrchat.md#vrchat-on-another-pc).
+- **VNyan:** is **OSC port** empty on the VNyan card? Type 28569. See [VNyan](../apps/vtuber/vnyan.md).
+- **OBSBOT:** **Toggle** in **Wake / sleep camera** only works for the camera that is selected in OBSBOT Center. For another one, choose **Wake** or **Sleep**. See [OBSBOT](../apps/obsbot.md#something-wrong).
+- **StreamElements contests and giveaways:** steps without an id use the active one. If there is none, fill in the id. See [Steps you can use in actions](../services/streamelements.md#steps-you-can-use-in-actions).
+- **Streamlabs widgets you made yourself:** for a Super Chat, `amount` is now in millionths, as on Streamlabs. See [Streamlabs widgets](../overlays/streamlabs-widgets.md).
+- **Old backups can hold readable logins:** the nizima LIVE token, the Linux keyboard token and the Fourthwall webhook address. New backups leave them out. Keep old ones to yourself, or delete them. See [Backups](../help/backups.md).
+
 The phone apps, for Android, iPhone and iPad:
 
 - **Made for every screen.** Each page now fits a small phone, a big phone and a tablet, held upright or sideways. A tablet you set up new keeps the menu open beside the page. See [On a tablet](../mods/phone-app-screens.md#on-a-tablet-the-menu-kept-open-and-sideways).

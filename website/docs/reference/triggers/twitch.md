@@ -407,6 +407,7 @@ Runs when someone writes a message in your Twitch chat. Use it to react to words
 | `%isBroadcaster%` | True if it is you |
 | `%bits%` | Bits cheered with the message (0 if none) |
 | `%isReply%` | True if the message replies to another one |
+| `%isAction%` | True if the message was sent with /me |
 | `%emoteCount%` | How many emotes are in the message |
 | `%color%` | Their chat name colour |
 | `%isSharedChat%` | True if it came from another channel in a shared chat |

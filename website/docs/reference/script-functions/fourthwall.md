@@ -87,7 +87,7 @@ Lists the products the Products widget shows when it is set to your Fourthwall s
 
 Reads the Fourthwall shop Cuebot knows (the API connection is on the Webhooks page).
 
-**Gives back:** name, address (for gift links), connected, giftingPlatform (who runs stream gift draws), lastCatchUp and lastError.
+**Gives back:** name, address (the shop's web address), connected, giftingPlatform (who runs stream gift draws), lastCatchUp and lastError.
 
 === "C#"
 

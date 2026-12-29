@@ -57,7 +57,7 @@ Controls Streamlabs media share: play, pause, skip, volume, and turning requests
 | Setting | What to put in |
 | --- | --- |
 | **Action** | What to do. Options: Play, Pause, Skip, Play back, Volume up, Volume down, Allow requests, Stop requests, Autoplay on, Autoplay off, Auto-show on, Auto-show off, Moderation on, Moderation off. Starts as: `Skip`. |
-| **Volume (0-100, volume actions only)** | For the volume actions only: a level from 0 to 100. Leave empty to change by Streamlabs' own step. |
+| **Change by (volume actions only)** | For the volume actions only: how much louder or quieter, 1 to 100. Leave empty for Streamlabs' own step of 1. |
 
 <small>Type id: `streamlabs.mediaShare`</small>
 
@@ -74,7 +74,7 @@ Gets your latest Streamlabs donations, newest first. Handy for a "last donation"
 | Setting | What to put in |
 | --- | --- |
 | **Donations** | How many (1 to 100). Starts as: `5`. |
-| **Currency** | Only this currency, like USD. Leave empty for all. |
+| **Currency** | Amounts are converted to this currency, like USD. Leave empty to get each in its own currency. |
 
 **Variables it adds**
 
@@ -145,7 +145,7 @@ Adds up your last 100 Streamlabs donations per donor and lists the biggest giver
 | Setting | What to put in |
 | --- | --- |
 | **Donors** | How many donors. Starts as: `5`. |
-| **Currency** | Only donations in this currency are added up (amounts are not converted). Starts as: `USD`. |
+| **Currency** | Amounts are converted to this currency and added up. Leave empty for a total per currency. Starts as: `USD`. |
 
 **Variables it adds**
 
@@ -186,7 +186,7 @@ Asks Streamlabs to play one of its own test alerts in your alert box. Unlike "Se
 
 | Setting | What to put in |
 | --- | --- |
-| **Alert** | Which test alert. Options: Follow, Subscription, Donation, Host, Bits, Raid. Starts as: `Follow`. |
+| **Alert** | Which test alert. Bits, host and raid exist only for Twitch; membership and Super Chat only for YouTube. Follow on YouTube shows the new subscriber alert. Options: Follow (YouTube: new subscriber), Subscription, Donation, Host (Twitch only), Bits (Twitch only), Raid (Twitch only), Membership (YouTube only), Super Chat (YouTube only). Starts as: `Follow (YouTube: new subscriber)`. |
 | **Platform** | Twitch or YouTube style. Options: Twitch, YouTube. Starts as: `Twitch`. |
 
 <small>Type id: `streamlabs.sendTestAlert`</small>

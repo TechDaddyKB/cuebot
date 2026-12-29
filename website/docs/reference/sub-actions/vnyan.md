@@ -39,7 +39,7 @@ Sends a VRChat-style avatar parameter (/avatar/parameters/name) to VNyan's OSC p
 
 ## Set parameter
 
-Puts a value straight into a VNyan parameter, for example the latest donor's name or a bit total, so graphs and text props can use it. No node is needed. Type VNyan's OSC port on the VNyan card first.
+Puts a value straight into a VNyan parameter, for example the latest donor's name or a bit total, so graphs and text props can use it. No node is needed. The OSC port on the VNyan card must be the one in VNyan (28569 unless you changed it).
 
 | Setting | What to put in |
 | --- | --- |
@@ -51,7 +51,7 @@ Puts a value straight into a VNyan parameter, for example the latest donor's nam
 
 ## Set several parameters
 
-Sets several VNyan parameters at once (sent together as one OSC bundle). Type VNyan's OSC port on the VNyan card first.
+Sets several VNyan parameters at once (sent together as one OSC bundle). The OSC port on the VNyan card must be the one in VNyan (28569 unless you changed it).
 
 | Setting | What to put in |
 | --- | --- |

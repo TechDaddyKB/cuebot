@@ -131,7 +131,7 @@ Runs when a viewer asks for a Crowd Control effect in your game, before it happe
 
 ## Effect retry
 
-Runs when the game asked Crowd Control to try a viewer's effect again.
+Runs when you (the streamer) asked Crowd Control to try a viewer's effect again.
 
 | Setting | What to put in |
 | --- | --- |

@@ -9,8 +9,8 @@ Locks AI tracking onto the subject now in view, or lets go again. For Tiny camer
 
 | Setting | What to put in |
 | --- | --- |
-| **State** | Lock keeps following the current subject. Unlock lets the camera choose again. Toggle flips the current state. Options: Lock, Unlock, Toggle. Starts as: `Toggle`. |
-| **Camera** | Which camera, from 1 to 4, in the order OBSBOT Center lists them. Leave empty to use the camera that is selected in OBSBOT Center. |
+| **State** | Lock keeps following the current subject. Unlock lets the camera choose again. Toggle flips the current state: Cuebot first asks OBSBOT Center for the state of that camera, and stops with a message when it gets no answer. Options: Lock, Unlock, Toggle. Starts as: `Toggle`. |
+| **Camera** | Which camera: 1 is the first one in OBSBOT Center's list, 2 the second and so on. Leave empty to use the camera that is selected in OBSBOT Center. |
 
 **Variables it adds**
 
@@ -60,7 +60,7 @@ Moves the camera to one of its three saved positions (presets).
 | --- | --- |
 | **Preset** | Which saved position to go to: 1, 2 or 3. Options: 1, 2, 3. Starts as: `1`. |
 | **Camera series** | Your camera model family: Tiny or Tail. Auto works it out from the camera's name or from the OBSBOT card's setting. Pick one yourself if Auto guesses wrong. Options: Auto, Tiny, Tail. Starts as: `Auto`. |
-| **Camera** | Which camera, from 1 to 4, in the order OBSBOT Center lists them. Leave empty to use the camera that is selected in OBSBOT Center. |
+| **Camera** | Which camera: 1 is the first one in OBSBOT Center's list, 2 the second and so on. Leave empty to use the camera that is selected in OBSBOT Center. |
 
 <small>Type id: `obsbot.triggerPreset`</small>
 
@@ -72,7 +72,7 @@ Locks the Tail 2 so it cannot turn left-right (Pan) or up-down (Tilt), or lets i
 | --- | --- |
 | **Axis** | Pan is left and right. Tilt is up and down. Options: Pan, Tilt. Starts as: `Pan`. |
 | **State** | Lock stops it from moving that way. Unlock lets it move again. Options: Lock, Unlock. Starts as: `Lock`. |
-| **Camera** | Which camera, from 1 to 4, in the order OBSBOT Center lists them. Leave empty to use the camera that is selected in OBSBOT Center. |
+| **Camera** | Which camera: 1 is the first one in OBSBOT Center's list, 2 the second and so on. Leave empty to use the camera that is selected in OBSBOT Center. |
 
 <small>Type id: `obsbot.setAxisLock`</small>
 
@@ -85,7 +85,7 @@ Turns or tilts the camera in a direction, like moving it by hand. Choose Stop to
 | **Direction** | Which way to move. Choose Stop to stop all movement. Options: Up, Down, Left, Right, Stop. Starts as: `Up`. |
 | **Speed (1-100)** | How fast to move, from 1 (slow) to 100 (fast). Starts as: `50`. |
 | **Duration (ms, optional)** | How long to move, in milliseconds (1000 is one second). Leave empty to keep moving until you run a Stop step. |
-| **Camera** | Which camera, from 1 to 4, in the order OBSBOT Center lists them. Leave empty to use the camera that is selected in OBSBOT Center. |
+| **Camera** | Which camera: 1 is the first one in OBSBOT Center's list, 2 the second and so on. Leave empty to use the camera that is selected in OBSBOT Center. |
 
 <small>Type id: `obsbot.moveGimbal`</small>
 
@@ -97,7 +97,7 @@ Starts or stops a recording made by the camera or by OBSBOT Center.
 | --- | --- |
 | **Recording** | PC recording and High-fps recording are made on your computer. Camera recording is made by the camera itself and only works on a Tail camera. Options: PC recording, High-fps recording, Camera recording (Tail). Starts as: `PC recording`. |
 | **State** | Start begins recording, Stop ends it. Options: Start, Stop. Starts as: `Start`. |
-| **Camera** | Which camera, from 1 to 4, in the order OBSBOT Center lists them. Leave empty to use the camera that is selected in OBSBOT Center. |
+| **Camera** | Which camera: 1 is the first one in OBSBOT Center's list, 2 the second and so on. Leave empty to use the camera that is selected in OBSBOT Center. |
 
 <small>Type id: `obsbot.recording`</small>
 
@@ -107,7 +107,7 @@ Turns the camera back to its centre position.
 
 | Setting | What to put in |
 | --- | --- |
-| **Camera** | Which camera, from 1 to 4, in the order OBSBOT Center lists them. Leave empty to use the camera that is selected in OBSBOT Center. |
+| **Camera** | Which camera: 1 is the first one in OBSBOT Center's list, 2 the second and so on. Leave empty to use the camera that is selected in OBSBOT Center. |
 
 <small>Type id: `obsbot.resetGimbal`</small>
 
@@ -140,7 +140,7 @@ Chooses what the camera's AI follows, like the whole body or just the face.
 | --- | --- |
 | **AI mode** | A mode number. For Tiny 2: 0 off, 1 normal, 2 upper body, 3 close-up, 4 headless, 5 lower body, 6 desk, 7 whiteboard, 8 hand, 9 group. Other models use other numbers. Starts as: `1`. |
 | **Camera series** | Your camera model family: Tiny or Tail. Auto works it out from the camera's name or from the OBSBOT card's setting. Pick one yourself if Auto guesses wrong. Options: Auto, Tiny, Tail. Starts as: `Auto`. |
-| **Camera** | Which camera, from 1 to 4, in the order OBSBOT Center lists them. Leave empty to use the camera that is selected in OBSBOT Center. |
+| **Camera** | Which camera: 1 is the first one in OBSBOT Center's list, 2 the second and so on. Leave empty to use the camera that is selected in OBSBOT Center. |
 
 <small>Type id: `obsbot.setAiMode`</small>
 
@@ -151,7 +151,7 @@ Makes the camera crop and follow people on its own. For OBSBOT Meet cameras.
 | Setting | What to put in |
 | --- | --- |
 | **Auto framing** | Disable turns it off. Single follows one person. Group fits everyone in the picture. Options: Disable, Single, Group. Starts as: `Single`. |
-| **Camera** | Which camera, from 1 to 4, in the order OBSBOT Center lists them. Leave empty to use the camera that is selected in OBSBOT Center. |
+| **Camera** | Which camera: 1 is the first one in OBSBOT Center's list, 2 the second and so on. Leave empty to use the camera that is selected in OBSBOT Center. |
 
 <small>Type id: `obsbot.setAutoFraming`</small>
 
@@ -162,7 +162,7 @@ Changes how wide the camera sees (its field of view). A bigger angle shows more 
 | Setting | What to put in |
 | --- | --- |
 | **Field of view** | The angle: 86° (widest), 78° or 65° (narrowest). Options: 86°, 78°, 65°. Starts as: `86°`. |
-| **Camera** | Which camera, from 1 to 4, in the order OBSBOT Center lists them. Leave empty to use the camera that is selected in OBSBOT Center. |
+| **Camera** | Which camera: 1 is the first one in OBSBOT Center's list, 2 the second and so on. Leave empty to use the camera that is selected in OBSBOT Center. |
 
 <small>Type id: `obsbot.setView`</small>
 
@@ -176,7 +176,7 @@ Turns the camera to an exact left-right and up-down angle.
 | **Pitch (°, -59..59)** | How far to tilt up or down, in degrees. 0 is level. About -59 to 59; a Tail 2 connected straight to Cuebot allows -62 to 62. Starts as: `0`. |
 | **Speed (0-90)** | How fast to turn, from 0 to 90. Starts as: `50`. |
 | **Send decimals** | Tick to send angles with decimals, like 12.5, instead of whole degrees. Works only through OBSBOT Center. Starts as: `False`. |
-| **Camera** | Which camera, from 1 to 4, in the order OBSBOT Center lists them. Leave empty to use the camera that is selected in OBSBOT Center. |
+| **Camera** | Which camera: 1 is the first one in OBSBOT Center's list, 2 the second and so on. Leave empty to use the camera that is selected in OBSBOT Center. |
 
 <small>Type id: `obsbot.setGimbalPosition`</small>
 
@@ -189,7 +189,7 @@ Changes one picture setting of the camera, such as focus, exposure or white bala
 | **Setting** | Which picture setting to change. Options: Auto focus, Manual focus, Tail focus mode, Auto exposure, Exposure compensation, Shutter speed, ISO, Auto white balance, Color temperature, White balance shift, Red/blue gain. Starts as: `Auto exposure`. |
 | **Value** | The new value. Auto settings: 1 is auto, 0 is manual. Manual focus: 0-100. Exposure compensation: -30 to 30. ISO: 100-6400. Color temperature: 2000-10000. Shutter speed: like 100 for 1/100. |
 | **Second value** | Only for Tail focus mode, White balance shift and Red/blue gain, which need two numbers. Leave empty for the others. |
-| **Camera** | Which camera, from 1 to 4, in the order OBSBOT Center lists them. Leave empty to use the camera that is selected in OBSBOT Center. |
+| **Camera** | Which camera: 1 is the first one in OBSBOT Center's list, 2 the second and so on. Leave empty to use the camera that is selected in OBSBOT Center. |
 
 <small>Type id: `obsbot.setImage`</small>
 
@@ -200,7 +200,7 @@ Flips the picture left to right, like a mirror.
 | Setting | What to put in |
 | --- | --- |
 | **Mirror** | On flips the picture. Off shows it the normal way round. Options: On, Off. Starts as: `On`. |
-| **Camera** | Which camera, from 1 to 4, in the order OBSBOT Center lists them. Leave empty to use the camera that is selected in OBSBOT Center. |
+| **Camera** | Which camera: 1 is the first one in OBSBOT Center's list, 2 the second and so on. Leave empty to use the camera that is selected in OBSBOT Center. |
 
 <small>Type id: `obsbot.setMirror`</small>
 
@@ -211,7 +211,7 @@ Chooses how a Tiny camera follows you: Headroom keeps space above your head, Sta
 | Setting | What to put in |
 | --- | --- |
 | **Tracking mode** | Headroom, Standard or Motion. Tiny 2, Tiny 2 Lite and Tiny SE only have Standard and Motion. Options: Headroom, Standard, Motion. Starts as: `Standard`. |
-| **Camera** | Which camera, from 1 to 4, in the order OBSBOT Center lists them. Leave empty to use the camera that is selected in OBSBOT Center. |
+| **Camera** | Which camera: 1 is the first one in OBSBOT Center's list, 2 the second and so on. Leave empty to use the camera that is selected in OBSBOT Center. |
 
 <small>Type id: `obsbot.setTrackingMode`</small>
 
@@ -224,7 +224,7 @@ Sets how quickly the camera follows you.
 | **Speed** | A number. Tiny 3 and Tail Air: 0 slow, 1 standard, 2 fast. Tail 2: 0 to 5, from very lazy to automatic. For one axis on a Tail 2: 1 to 10. Starts as: `1`. |
 | **Axis** | Both changes everything at once. Pan is left-right and Tilt is up-down; picking one is only for the Tail 2. Options: Both, Pan, Tilt. Starts as: `Both`. |
 | **Camera series** | Your camera model family: Tiny or Tail. Auto works it out from the camera's name or from the OBSBOT card's setting. Pick one yourself if Auto guesses wrong. Options: Auto, Tiny, Tail. Starts as: `Auto`. |
-| **Camera** | Which camera, from 1 to 4, in the order OBSBOT Center lists them. Leave empty to use the camera that is selected in OBSBOT Center. |
+| **Camera** | Which camera: 1 is the first one in OBSBOT Center's list, 2 the second and so on. Leave empty to use the camera that is selected in OBSBOT Center. |
 
 <small>Type id: `obsbot.setTrackingSpeed`</small>
 
@@ -235,7 +235,7 @@ Changes the background behind you without a green screen. For OBSBOT Meet camera
 | Setting | What to put in |
 | --- | --- |
 | **Background** | Disable shows your real room. Blur blurs what is behind you. Green screen and Replacement are the camera's other background modes; set their look in OBSBOT Center. Options: Disable, Blur, Green screen, Replacement. Starts as: `Blur`. |
-| **Camera** | Which camera, from 1 to 4, in the order OBSBOT Center lists them. Leave empty to use the camera that is selected in OBSBOT Center. |
+| **Camera** | Which camera: 1 is the first one in OBSBOT Center's list, 2 the second and so on. Leave empty to use the camera that is selected in OBSBOT Center. |
 
 <small>Type id: `obsbot.setVirtualBackground`</small>
 
@@ -247,7 +247,7 @@ Zooms the camera to a set amount.
 | --- | --- |
 | **Zoom (0-100)** | How far to zoom, from 0 (widest) to 100 (closest). Starts as: `0`. |
 | **Speed (optional, 0-11)** | How fast to zoom, 0 to 11 (higher is faster, 0 is the normal speed). Leave empty to jump straight there. Only newer cameras support it. |
-| **Camera** | Which camera, from 1 to 4, in the order OBSBOT Center lists them. Leave empty to use the camera that is selected in OBSBOT Center. |
+| **Camera** | Which camera: 1 is the first one in OBSBOT Center's list, 2 the second and so on. Leave empty to use the camera that is selected in OBSBOT Center. |
 
 <small>Type id: `obsbot.setZoom`</small>
 
@@ -257,7 +257,7 @@ Switches an OBSBOT Meet camera to its standard mode.
 
 | Setting | What to put in |
 | --- | --- |
-| **Camera** | Which camera, from 1 to 4, in the order OBSBOT Center lists them. Leave empty to use the camera that is selected in OBSBOT Center. |
+| **Camera** | Which camera: 1 is the first one in OBSBOT Center's list, 2 the second and so on. Leave empty to use the camera that is selected in OBSBOT Center. |
 
 <small>Type id: `obsbot.standardMode`</small>
 
@@ -268,7 +268,7 @@ Takes a still photo with the camera.
 | Setting | What to put in |
 | --- | --- |
 | **Snapshot** | PC snapshot is taken on your computer. Camera snapshot is taken by the camera itself and only works on a Tail camera. Options: PC snapshot, Camera snapshot (Tail). Starts as: `PC snapshot`. |
-| **Camera** | Which camera, from 1 to 4, in the order OBSBOT Center lists them. Leave empty to use the camera that is selected in OBSBOT Center. |
+| **Camera** | Which camera: 1 is the first one in OBSBOT Center's list, 2 the second and so on. Leave empty to use the camera that is selected in OBSBOT Center. |
 
 <small>Type id: `obsbot.snapshot`</small>
 
@@ -278,8 +278,8 @@ Wakes the camera up or puts it to sleep. Handy to switch the camera off when you
 
 | Setting | What to put in |
 | --- | --- |
-| **State** | Wake wakes it, Sleep puts it to sleep, Toggle flips the current state. Options: Wake, Sleep, Toggle. Starts as: `Toggle`. |
-| **Camera** | Which camera, from 1 to 4, in the order OBSBOT Center lists them. Leave empty to use the camera that is selected in OBSBOT Center. |
+| **State** | Wake wakes it, Sleep puts it to sleep, Toggle flips the current state. OBSBOT Center only tells Cuebot if the selected camera is awake, so Toggle with a camera number stops with a message when that camera is not the selected one. Use Wake or Sleep for the others. Options: Wake, Sleep, Toggle. Starts as: `Toggle`. |
+| **Camera** | Which camera: 1 is the first one in OBSBOT Center's list, 2 the second and so on. Leave empty to use the camera that is selected in OBSBOT Center. |
 
 **Variables it adds**
 
@@ -296,6 +296,6 @@ Zooms the camera all the way in or all the way out.
 | Setting | What to put in |
 | --- | --- |
 | **Zoom** | Max zooms all the way in. Min zooms all the way out. Options: Max, Min. Starts as: `Max`. |
-| **Camera** | Which camera, from 1 to 4, in the order OBSBOT Center lists them. Leave empty to use the camera that is selected in OBSBOT Center. |
+| **Camera** | Which camera: 1 is the first one in OBSBOT Center's list, 2 the second and so on. Leave empty to use the camera that is selected in OBSBOT Center. |
 
 <small>Type id: `obsbot.zoomLimit`</small>

@@ -115,6 +115,7 @@ Runs when a viewer bets points on a StreamElements contest.
 
 | Variable | What it holds |
 | --- | --- |
+| `%contestId%` | The contest's id, for the Run contest step |
 | `%optionId%` | The option they bet on (its id) |
 | `%amount%` | How many points |
 | `%userId%` | The viewer's id |
@@ -134,7 +135,7 @@ Runs when a StreamElements contest is created, starts, closes, completes or is r
 | Variable | What it holds |
 | --- | --- |
 | `%state%` | The new state |
-| `%contestId%` | The contest's id (sent when it starts) |
+| `%contestId%` | The contest's id, for the Run contest step |
 
 <small>Type id: `streamelements.contestStateChanged`</small>
 
@@ -146,6 +147,7 @@ Runs when the winning option of a StreamElements contest is picked.
 
 | Variable | What it holds |
 | --- | --- |
+| `%contestId%` | The contest's id, for the Run contest step |
 | `%winnerId%` | The winning option's id |
 
 <small>Type id: `streamelements.contestWinner`</small>
@@ -321,7 +323,7 @@ Runs when someone pauses, mutes, skips or reloads your StreamElements overlays, 
 
 | Variable | What it holds |
 | --- | --- |
-| `%action%` | What was done: pause, unpause, mute, unmute, skip, playNext, emptyHypeCup or reload |
+| `%action%` | What was done: pause, unpause, mute, unmute, skip, playNext, emptyHypeCup, reload, resetBitBoss, resetRaidBitBoss, straightBitBucketCup, reloadBitBucketCup, kappagenEmotesplosion or overlayWidgetButton |
 
 <small>Type id: `streamelements.overlayAction`</small>
 
@@ -562,7 +564,7 @@ Runs when a viewer spends loyalty points on an item in your StreamElements store
 | `%message%` | Their message |
 | `%isTest%` | True when this is a test event, not a real one |
 | `%isBackfill%` | True when Cuebot fetched this after a reconnect instead of hearing it live |
-| `%redemptionId%` | The redemption's id, for the Complete or Refund store redemption steps (when StreamElements sends it) |
+| `%redemptionId%` | The redemption's id, for the Complete or Refund store redemption steps (empty when StreamElements leaves it out: then use Get pending store redemptions) |
 | `%userInput%` | What the viewer typed, for items that ask for text |
 
 <small>Type id: `streamelements.redemption`</small>

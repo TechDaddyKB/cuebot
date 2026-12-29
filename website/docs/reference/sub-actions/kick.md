@@ -651,7 +651,7 @@ Changes the tags of your Kick stream, the short words viewers see under it, like
 
 | Setting | What to put in |
 | --- | --- |
-| **Tags** | The tags, separated by commas, like "chill, english, cozy". Leave empty to remove every tag. |
+| **Tags** | The tags, separated by commas, like "chill, english, cozy". Kick allows up to 10. Leave empty to remove every tag. |
 
 **Variables it adds**
 

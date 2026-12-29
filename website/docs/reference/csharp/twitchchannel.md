@@ -707,7 +707,7 @@ CPH.LogInfo($"Guest Star slots: {settings?.SlotCount}");
 
 ## TwitchUpdateChannelGuestStarSettings
 
-Changes your Guest Star settings. Leave a value out to keep it. Layout is a Twitch name like "TILED_LAYOUT". regeneratgeBrowserSource true makes new browser source links (old ones stop working).
+Changes your Guest Star settings. Leave a value out to keep it. Layout is "TILED_LAYOUT" or "SCREENSHARE_LAYOUT" (Twitch no longer has other layouts). regeneratgeBrowserSource true makes new browser source links (old ones stop working).
 
 ```csharp
 bool TwitchUpdateChannelGuestStarSettings(bool? isModeratorSendLiveEnabled = null, int? slotCount = null, bool? isBrowserSourceAudioEnabled = null, string? groupLayout = null, bool? regeneratgeBrowserSource = null)
@@ -877,7 +877,7 @@ CPH.LogInfo($"Guest removed: {ok}");
 
 ## TwitchUpdateGuestStarSlotSettings
 
-Changes a Guest Star slot: audio on or off, video on or off, live or not, and volume (0 to 100). Leave a value out to keep it.
+Changes a Guest Star slot: audio on or off, video on or off, live or not. Leave a value out to keep it, but give at least one. volume no longer works: Twitch does not let apps change it.
 
 ```csharp
 bool TwitchUpdateGuestStarSlotSettings(int slotId, bool? isAudioEnabled = null, bool? isVideoEnabled = null, bool? isLive = null, int? volume = null)
@@ -888,7 +888,7 @@ bool TwitchUpdateGuestStarSlotSettings(int slotId, bool? isAudioEnabled = null, 
 **Example**
 
 ```csharp
-bool ok = CPH.TwitchUpdateGuestStarSlotSettings(1, isAudioEnabled: true, volume: 80);
+bool ok = CPH.TwitchUpdateGuestStarSlotSettings(1, isAudioEnabled: true);
 CPH.LogInfo($"Slot changed: {ok}");
 ```
 

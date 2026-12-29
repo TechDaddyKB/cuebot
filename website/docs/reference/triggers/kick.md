@@ -287,7 +287,7 @@ Runs when a viewer uses one of your Kick channel rewards. The reward can be wait
 | Setting | What to put in |
 | --- | --- |
 | **Reward title** | The title of the reward to react to, like "Hydrate!". Capital letters do not matter. Leave empty to react to every reward. |
-| **Status** | Pick when to run: "pending" = waiting for you to accept or reject, "accepted" = you accepted it, "rejected" = you rejected it. "Any" runs for all of them. Options: Any, pending, accepted, rejected. Starts as: `Any`. |
+| **Status** | Pick when to run: "pending" = waiting for you to accept or reject, "accepted" = you accepted it, "rejected" = you rejected it. "Any" runs for all of them, so it can run again for the same redemption when you accept or reject it. Options: Any, pending, accepted, rejected. Starts as: `Any`. |
 
 **Variables you get**
 
@@ -302,6 +302,7 @@ Runs when a viewer uses one of your Kick channel rewards. The reward can be wait
 | `%redemptionId%` | ID of this redemption, to accept or reject it |
 | `%counter%` | How many times this reward was redeemed |
 | `%userCounter%` | How many times this viewer redeemed it |
+| `%isStatusUpdate%` | True when this redemption was seen before and only its status changed. It is not counted again |
 
 <small>Type id: `kick.rewardRedemption`</small>
 

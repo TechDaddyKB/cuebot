@@ -44,7 +44,7 @@ Runs when the left/right balance of an audio source changes.
 
 ## Audio monitoring changed
 
-Runs when the monitoring of an audio source changes (whether you hear it in your headphones).
+Runs when the monitoring of an audio source changes (whether you hear it in your headphones). On OBS 33 and newer it does not run for a change between MonitorOnly and MonitorAndOutput, because OBS only sees the audio tracks change: use Audio tracks changed for that.
 
 | Setting | What to put in |
 | --- | --- |
@@ -57,7 +57,7 @@ Runs when the monitoring of an audio source changes (whether you hear it in your
 | --- | --- |
 | `%obsConnection%` | The name of the OBS connection this came from |
 | `%inputName%` | The audio source |
-| `%monitorType%` | None, MonitorOnly or MonitorAndOutput |
+| `%monitorType%` | None, MonitorOnly or MonitorAndOutput. On OBS 33 and newer, MonitorOnly means that you hear it but all its audio tracks are off |
 
 <small>Type id: `obs.audioMonitorChanged`</small>
 

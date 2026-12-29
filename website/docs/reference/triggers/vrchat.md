@@ -5,7 +5,7 @@
 
 ## Avatar changed
 
-Runs when you switch to another avatar in VRChat.
+Runs when you switch to another avatar in VRChat. If VRChat runs on another computer, it must be started with a launch option that names this computer (see the VRChat guide).
 
 | Setting | What to put in |
 | --- | --- |
@@ -22,7 +22,7 @@ Runs when you switch to another avatar in VRChat.
 
 ## Avatar parameter changed
 
-Runs when one of your avatar's parameters changes, for example when you turn on a hat from your Action Menu. Movement and voice values that change many times a second are left out.
+Runs when one of your avatar's parameters changes, for example when you turn on a hat from your Action Menu. Movement and voice values that change many times a second are left out. If VRChat runs on another computer, it must be started with a launch option that names this computer (see the VRChat guide).
 
 | Setting | What to put in |
 | --- | --- |

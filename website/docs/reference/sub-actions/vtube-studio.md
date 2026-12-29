@@ -355,7 +355,7 @@ Turns on one of the visual effects presets you saved in VTube Studio, like a rai
 | --- | --- |
 | **Preset** | The preset name as VTube Studio shows it. |
 | **Fade time (seconds, 0-2)** | How long the change takes, from 0 to 2 seconds. Starts as: `0.5`. |
-| **Undo after (seconds)** | Seconds until Cuebot puts it back the way it was. Leave empty to keep the change. |
+| **Undo after (seconds)** | Seconds until the effects and their settings from before come back. If VTube Studio does not tell Cuebot those settings, only on or off goes back, and the log says so. Leave empty to keep the change. |
 
 **Variables it adds**
 
@@ -523,7 +523,7 @@ Picks random visual effects, just for fun.
 | --- | --- |
 | **Chaos (0-1)** | How wild it gets, from 0 (calm) to 1 (chaos). Starts as: `0.5`. |
 | **Fade time (seconds, 0-2)** | How long the change takes, from 0 to 2 seconds. Starts as: `0.5`. |
-| **Undo after (seconds)** | Seconds until Cuebot puts it back the way it was. Leave empty to keep the change. |
+| **Undo after (seconds)** | Seconds until the effects and their settings from before come back. If VTube Studio does not tell Cuebot those settings, only on or off goes back, and the log says so. Leave empty to keep the change. |
 
 **Variables it adds**
 
@@ -612,7 +612,7 @@ Changes single visual effect settings, like the bloom strength or a color.
 | **Fade time (seconds, 0-2)** | How long the change takes, from 0 to 2 seconds. Starts as: `0.5`. |
 | **Turn every other effect off** | Tick to turn every other effect off. Starts as: `false`. |
 | **Uses restricted effects** | Tick if you use effects VTube Studio marks as restricted (you must allow them in VTube Studio first). Starts as: `false`. |
-| **Undo after (seconds)** | Seconds until Cuebot puts it back the way it was. Leave empty to keep the change. |
+| **Undo after (seconds)** | Seconds until the effects and their settings from before come back. If VTube Studio does not tell Cuebot those settings, only on or off goes back, and the log says so. Leave empty to keep the change. |
 
 **Variables it adds**
 
@@ -688,7 +688,7 @@ Turns VTube Studio's visual effects on or off, keeping their settings.
 | Setting | What to put in |
 | --- | --- |
 | **State** | Turn on, turn off, or switch. Options: Switch (on if off, off if on), Turn on, Turn off. Starts as: `Switch (on if off, off if on)`. |
-| **Undo after (seconds)** | Seconds until Cuebot puts it back the way it was. Leave empty to keep the change. |
+| **Undo after (seconds)** | Seconds until Cuebot turns them back on or off, as they were. The effect settings are never touched. Leave empty to keep the change. |
 
 **Variables it adds**
 
