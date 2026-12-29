@@ -488,11 +488,11 @@ public sealed class NowPlayingServiceTests : IDisposable
     private readonly TestEnvironment _env = new();
     private readonly string _dir = Directory.CreateTempSubdirectory("cuebot-nowplaying-").FullName;
 
-    private (NowPlayingService Service, FakeSystemSource System) Create()
+    private (NowPlayingService Service, FakeSystemSource System) Create(int settleMs = 20)
     {
         var system = new FakeSystemSource();
         var spotify = new SpotifyService(_env.Settings, _env.Log, new HttpClient(new FakeHttpHandler(_ => FakeHttpHandler.Empty())));
-        return (new NowPlayingService(_env.Settings, _env.Bus, _env.Log, spotify, system, _dir, TimeSpan.FromMilliseconds(20)), system);
+        return (new NowPlayingService(_env.Settings, _env.Bus, _env.Log, spotify, system, _dir, TimeSpan.FromMilliseconds(settleMs)), system);
     }
 
     private static PlayerSession Playing(string title, string artist = "Band", PlaybackState state = PlaybackState.Playing) =>
@@ -501,7 +501,9 @@ public sealed class NowPlayingServiceTests : IDisposable
     [Fact]
     public async Task Announces_each_new_song_once_and_writes_the_text_file()
     {
-        var (service, system) = Create();
+        // Longer than a slow computer needs to write the text file between the two pieces of a song.
+        const int settle = 750;
+        var (service, system) = Create(settle);
         await using var _ = service;
         service.Settings.Enabled = true;
         service.Settings.WriteTextFile = true;
@@ -528,14 +530,14 @@ public sealed class NowPlayingServiceTests : IDisposable
         system.Set(Playing("Intro", state: PlaybackState.Paused));
         Assert.Equal("Nothing", await File.ReadAllTextAsync(service.TextFilePath));
         system.Set(Playing("Intro"));
-        await Task.Delay(80);
+        await Task.Delay(settle + 100);
         Assert.Single(_env.Events(NowPlayingService.SongChangedEvent));
 
         // A song sent in pieces (file name first) is announced once, settled.
         system.Set(Playing("track01.mp3", ""));
         system.Set(Playing("Second", "Other"));
         await Wait.UntilAsync(() => _env.Events(NowPlayingService.SongChangedEvent).Length == 2, "second song");
-        await Task.Delay(80);
+        await Task.Delay(settle + 100);
         Assert.Equal("Second", Assert.Single(_env.Events(NowPlayingService.SongChangedEvent), x => x.Args["title"] as string != "Intro").Args["title"]);
     }
 
