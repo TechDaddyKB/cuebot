@@ -28,10 +28,11 @@ internal sealed class KickTriggers(Func<IEnumerable<string>>? rewardTitles = nul
         Event(KickEventTypes.ChannelUpdate, "Channel update"),
         Event(KickEventTypes.RewardRedemption, "Reward redemption",
             [
-                new("reward", "Reward title") { Help = "Leave empty for every reward", Suggestions = rewardTitles },
+                new("reward", "Reward title") { Help = "Leave empty for every reward. A reward's ID works too.", Suggestions = rewardTitles },
                 new("status", "Status", ParameterKind.Choice) { DefaultValue = "Any", Choices = ["Any", "pending", "accepted", "rejected"] },
             ],
-            (e, s) => (s["reward"].Length == 0 || string.Equals(e.Args.GetString("rewardTitle"), s["reward"].Trim(), StringComparison.OrdinalIgnoreCase))
+            (e, s) => (s["reward"].Length == 0 || string.Equals(e.Args.GetString("rewardTitle"), s["reward"].Trim(), StringComparison.OrdinalIgnoreCase)
+                || string.Equals(e.Args.GetString("rewardId"), s["reward"].Trim(), StringComparison.OrdinalIgnoreCase))
                       && (s["status"] == "Any" || string.Equals(e.Args.GetString("status"), s["status"], StringComparison.OrdinalIgnoreCase))),
         Event(KickEventTypes.KicksGifted, "Kicks gifted",
             [

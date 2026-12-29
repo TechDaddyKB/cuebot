@@ -64,6 +64,10 @@ internal sealed class StreamerBotSignInsPart(ProfileService profile, Func<IEnume
         ("DonorDrive", "Donations", "donorDrives", null, "donordrive"), ("Discord bot", "Apps & devices", null, null, "discord"),
     ];
 
+    // These send their events to an address of Cuebot, which has to be entered at each of them.
+    private static readonly (string Service, string Prefix)[] Webhooks =
+        [("Ko-fi", "kofi"), ("Patreon", "patreon"), ("Fourthwall", "fourthwall"), ("Shopify", "shopify"), ("Throne", "throne"), ("Buy Me a Coffee", "buymeacoffee")];
+
     public string Id => "sign-ins";
     public int Order => 89;
 
@@ -89,6 +93,7 @@ internal sealed class StreamerBotSignInsPart(ProfileService profile, Func<IEnume
             var used = kinds.Contains(prefix) || SbJson.Bool(settings, "autoConnect") == true || SbJson.Arr(settings, "settings") is { Count: > 0 } || database is not null && source.Tables(database).Any();
             if (used && !done.Contains(service)) toDo.Add(service == "Discord bot" ? $"Set up your Discord bot in \"{page}\"." : $"Sign in to {service} in \"{page}\".");
         }
+        toDo.AddRange(Webhooks.Where(w => kinds.Contains(w.Prefix)).Select(w => $"Set up {w.Service} in \"Webhooks\"."));
         if (SbJson.Bool(StreamerBotNames.Settings(source, "youTube"), "botAutoConnect") == true && !done.Contains("YouTube bot")) toDo.Add("Sign in to your YouTube bot account in \"YouTube\".");
         return toDo;
     }

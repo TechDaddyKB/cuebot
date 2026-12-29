@@ -723,7 +723,7 @@ Settings conventions:
 | 35013 | Kick > Channel > Stream Offline | kick.streamOffline |  |
 | 35012 | Kick > Channel > Stream Online | kick.streamOnline |  |
 | 35023 | Kick > Channel > Viewer Count Update | kick.viewerCountUpdate | `min`, `max` reported |
-| 35024 | Kick > Channel Reward > Reward Redemption | kick.rewardRedemption | `rewardId` → `reward` when a whole Streamer.bot folder is imported (it knows the title), else reported |
+| 35024 | Kick > Channel Reward > Reward Redemption | kick.rewardRedemption | the reward's title when a whole Streamer.bot folder is imported, else its `rewardId` (reported) |
 | 35010 | Kick > Chat > Chat Message | kick.chatMessage |  |
 | 35008 | Kick > Chat > First Words | users.firstWords | `username` filter reported |
 | 35021 | Kick > Emotes > SevenTV Emote Added | kick.sevenTvEmoteAdded |  |
@@ -773,8 +773,8 @@ Settings conventions:
 | 496 | Twitch > Channel Power-Ups > Custom Power-Up Redemption | twitch.customPowerUpRedemption | `customPowerUpId` → powerUp |
 | 196 | Twitch > Channel Power-Ups > Power Up Redemption | twitch.powerUp | `powerUpType` → powerUpType |
 | 194 | Twitch > Channel Reward > Automatic Reward Redemption | twitch.automaticRewardRedemption | `rewardType` → rewardType |
-| 112 | Twitch > Channel Reward > Reward Redemption | twitch.rewardRedemption | `rewardId` reported: set the reward title |
-| 171 | Twitch > Channel Reward > Reward Redemption Updated | twitch.rewardRedemptionUpdated | `rewardId` reported: set the reward title |
+| 112 | Twitch > Channel Reward > Reward Redemption | twitch.rewardRedemption | the reward's title, or its `rewardId` when there is no title (reported) |
+| 171 | Twitch > Channel Reward > Reward Redemption Updated | twitch.rewardRedemptionUpdated | the reward's title, or its `rewardId` when there is no title (reported) |
 | 142 | Twitch > Charity > Charity Completed | twitch.charityCompleted |  |
 | 141 | Twitch > Charity > Charity Donation | twitch.charityDonation | `min`, `max` reported |
 | 147 | Twitch > Charity > Charity Progress | twitch.charityProgress |  |

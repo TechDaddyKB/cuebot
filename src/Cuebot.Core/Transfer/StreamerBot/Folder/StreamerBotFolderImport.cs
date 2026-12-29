@@ -75,11 +75,12 @@ public sealed class StreamerBotFolderImport(TransferService transfer, Func<IEnum
         }
     }
 
-    // Reward triggers hold only the reward's id; Cuebot's filter needs its title, which the folder knows.
+    // Reward triggers hold only the reward's id. The folder knows the title, of a deleted reward too when somebody used it.
     private static void NameRewards(JsonObject data, StreamerBotSource source)
     {
         var names = SbJson.Objects(SbJson.Arr(source.Json(StreamerBotSource.Rewards), "rewards")).Select(r => (Id: SbJson.Str(r, "id"), Name: SbJson.Str(r, "name")))
             .Concat(source.Table(StreamerBotSource.KickDb, "channelRewards").Select(r => (Id: (string?)r.Text("_id"), Name: (string?)r.Text("title"))))
+            .Concat(source.Table(StreamerBotSource.TwitchDb, "rewardRedemptions").OrderByDescending(r => r.Time("redeemedAt")).Select(r => (Id: (string?)r.Text("rewardId"), Name: (string?)r.Text("name"))))
             .Where(r => r is { Id.Length: > 0, Name.Length: > 0 }).GroupBy(r => r.Id!, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First().Name!, StringComparer.OrdinalIgnoreCase);
         foreach (var trigger in SbJson.Objects(SbJson.Arr(data, "actions")).SelectMany(a => SbJson.Objects(SbJson.Arr(a, "triggers"))))
             if (SbJson.Str(trigger, "rewardName") is null or "" && SbJson.Str(trigger, "rewardId") is { } id && names.TryGetValue(id, out var name)) trigger["rewardName"] = name;

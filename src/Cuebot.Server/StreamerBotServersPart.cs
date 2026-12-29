@@ -186,7 +186,7 @@ public sealed class StreamerBotServersPart(ServerManager servers, JsonFile<Serve
         {
             if (SbJson.AsString(value)?.Trim() is not { Length: > 0 } text) continue;
             var path = NetworkPolicy.NormalizePath(key);
-            if (StreamerBotFiles.Resolve(source.Root, text) is not { } folder) outside++;
+            if (StreamerBotFiles.Resolve(source.Root, text) is not { } folder) { if (source.Root is null) outside++; else missing++; }
             else if (StreamerBotFiles.IsOwn(source.Root, folder)) own++;
             else if (!Path.Exists(folder)) missing++;
             else if (StreamerBotFiles.Below(source.Root, folder) is null || File.Exists(folder)) all.Add(new WebMapping(path, folder, null));

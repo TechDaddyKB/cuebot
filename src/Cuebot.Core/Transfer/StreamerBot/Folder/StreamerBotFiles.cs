@@ -32,11 +32,32 @@ public static class StreamerBotFiles
 
     public sealed record Scan(IReadOnlyList<string> Files, int LeftOut, bool TooMuch, long Bytes);
 
-    /// <summary>The full path of what Streamer.bot was told; a relative one counts from its own folder. Null when it cannot be one on this computer.</summary>
+    /// <summary>
+    /// The full path of what Streamer.bot was told; a relative one counts from its own folder. One that is not there, but was in the
+    /// Streamer.bot folder before that was moved or copied to this computer, is found in it. Null when it cannot be one on this computer.
+    /// </summary>
     public static string? Resolve(string? root, string path)
     {
         path = path.Trim().Trim('"');
         if (path.Length == 0 || path.Contains('\0')) return null;
+        return At(root, path) is { } there && Path.Exists(there) ? there : Moved(root, path) ?? At(root, path);
+    }
+
+    /// <summary>The same file below <paramref name="root"/>, when a folder in the old path is called like Streamer.bot's.</summary>
+    private static string? Moved(string? root, string path)
+    {
+        if (root is null) return null;
+        var parts = path.Replace('\\', '/').Split('/', StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Contains("..")) return null;
+        var name = Path.GetFileName(Path.TrimEndingDirectorySeparator(root));
+        for (var i = parts.Length - 1; i > 0; i--)
+            if ((parts[i - 1].Equals(name, StringComparison.OrdinalIgnoreCase) || SbJson.Normalize(parts[i - 1]).StartsWith("streamerbot", StringComparison.Ordinal))
+                && Path.Combine([root, .. parts[i..]]) is var here && Path.Exists(here)) return Path.GetFullPath(here);
+        return null;
+    }
+
+    private static string? At(string? root, string path)
+    {
         if (!OperatingSystem.IsWindows())
         {
             if (path.StartsWith(@"\\", StringComparison.Ordinal) || path.Length > 1 && path[1] == ':') return null;

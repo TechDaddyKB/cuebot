@@ -327,8 +327,8 @@ public sealed partial class StreamerBotMappingTable
         Plain("35021", "Kick SevenTV Emote Added", "kick.sevenTvEmoteAdded");
         Plain("35022", "Kick SevenTV Emote Removed", "kick.sevenTvEmoteRemoved");
         Plain("35023", "Kick Viewer Count Update", "kick.viewerCountUpdate", "min", "max");
-        // Kick rewards are saved by id only and Cuebot's filter needs the title, which a whole Streamer.bot folder has.
-        With("35024", "Kick Reward Redemption", "kick.rewardRedemption", (s, c, l) => NameOrId(s, c, l, "rewardName", "rewardId") is { Length: > 0 } name ? [("reward", name)] : []);
+        // Kick rewards are saved by id only; a whole Streamer.bot folder has their titles.
+        With("35024", "Kick Reward Redemption", "kick.rewardRedemption", (s, c, _) => RewardTitle(s, c) is { Length: > 0 } reward ? [("reward", reward)] : []);
         With("35025", "Kick Kicks Gifted", "kick.kicksGifted", (s, c, l) => Range(s, c, l, "minKicks", null));
 
         // ---------------------------------------------------------------- broadcast software
@@ -694,10 +694,11 @@ public sealed partial class StreamerBotMappingTable
 
     private static string RewardTitle(JsonObject s, ISbMapContext c)
     {
-        var title = Str(s, "rewardName", "rewardTitle", "title", "name") ?? "";
-        if (title.Length == 0 && Str(s, "rewardId") is { Length: > 0 } id)
-            c.Warn($"'{c.ActionName}': reward trigger names reward id {id} only; set the reward title in Cuebot.");
-        return title;
+        if (Str(s, "rewardName", "rewardTitle", "title", "name") is { Length: > 0 } title) return title;
+        if (Str(s, "rewardId") is not { Length: > 0 } id || !IsRealId(id)) return "";
+        // Cuebot's filter takes the id too. Without it the trigger would run for every reward.
+        c.Warn($"'{c.ActionName}': reward trigger names reward id {id} only. It works with that; choose the reward's title in Cuebot to see its name.");
+        return id;
     }
 
     /// <summary>Global variable triggers: the name, and "persisted" in the documented order 0 Either, 1 Yes, 2 No.</summary>

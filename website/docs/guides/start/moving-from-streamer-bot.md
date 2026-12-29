@@ -44,7 +44,13 @@ changes, so you can go on using Streamer.bot.
 **Is Streamer.bot on another computer?** Click **Choose a zip…** and pick one of the backups Streamer.bot made itself, in
 its `backup` folder. Or zip the whole Streamer.bot folder there and pick that zip.
 
-You can do this again later, for example on the day you switch. What you already have is not added twice.
+You can do this again later, for example on the day you switch. What you already have is not added twice. Choose
+**Use Streamer.bot's** then, so points and counters get their newest values.
+
+!!! warning "YouTube viewers: sign in within 3 days"
+    YouTube only lets Cuebot keep viewers who were active in the last 12 months, and Cuebot has to check older ones with
+    YouTube. So sign in to YouTube in Cuebot within 3 days of the import. If you do not, Cuebot erases those viewers
+    with their points and variables. YouTube viewers who were away for longer than 12 months do not come over.
 
 ### What comes over
 
@@ -55,7 +61,8 @@ You can do this again later, for example on the day you switch. What you already
 | Viewers, groups and quotes | [Users & Groups](../chat/users-and-groups.md) and [Quotes](../chat/quotes.md) |
 | Counters of commands and rewards | The counters of the same commands and rewards |
 | History of support, like Bits, subs and Super Chats | Your totals. Old support never starts an alert, a goal or an action |
-| Settings, like OBS connections, servers, hotkeys and file watchers | The page of each one. Nothing connects or starts by itself |
+| Settings, like OBS connections, servers, voice commands and file watchers | The page of each one. Nothing connects or starts by itself |
+| Sounds, pictures and videos in the Streamer.bot folder that your actions use | Copied to Cuebot, and your actions use the copies |
 
 What you see depends on what is in your folder. **Also in this folder** always shows what comes over for you, and its
 notes say what does not.
@@ -63,8 +70,11 @@ notes say what does not.
 ### What cannot come over
 
 - **Your sign-ins.** Cuebot never opens the file they are in. [Sign in again](#after-the-import) after the import.
-- Files your actions use, like sounds and pictures. They stay where they are, so keep that folder. On another computer,
-  copy the files and [pick the new place](#settle-what-it-needs).
+- **Rewards made by Streamer.bot** still start your actions and are counted. But Twitch and Kick let only the app that made
+  a reward change it. To edit, pause or refund it from Cuebot, make it again in Cuebot.
+- Files your actions use from other folders stay where they are. A backup zip has no sounds and pictures. On another
+  computer, copy the files and [pick the new place](#settle-what-it-needs).
+- Lists Cuebot has no page for, like past raids and hype trains. The notes name each of them.
 - Steps and triggers that Cuebot does not have. They are kept, switched off ([see the report](#read-the-import-report)).
 
 ## Or bring only some actions

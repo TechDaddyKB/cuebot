@@ -83,6 +83,21 @@ public sealed class StreamerBotFolderImportTests : IDisposable
     }
 
     [Fact]
+    public void A_deleted_reward_gets_its_name_from_the_history_and_an_unknown_one_keeps_its_id()
+    {
+        const string gone = "55555555-5555-5555-5555-555555555555";
+        _folder.Basics().File("twitch_rewards.json", """{"rewards":[]}""").Table("twitch_data.db", "rewardRedemptions",
+            new BsonDocument { ["rewardId"] = gone, ["name"] = "Old name", ["redeemedAt"] = new DateTime(2026, 1, 1) },
+            new BsonDocument { ["rewardId"] = gone, ["name"] = "Last name", ["redeemedAt"] = new DateTime(2026, 2, 1) });
+        var actions = File.ReadAllText(Path.Combine(_folder.Data, "actions.json"));
+        Assert.Equal("44444444-4444-4444-4444-444444444444", Title());   // never empty: that is every reward
+        _folder.File("actions.json", actions.Replace("44444444-4444-4444-4444-444444444444", gone, StringComparison.Ordinal));
+        Assert.Equal("Last name", Title());
+
+        string Title() => Assert.Single(Assert.Single(Import().Open(_folder.Root).Items!.Bundle.Actions).Triggers).Settings["rewardTitle"];
+    }
+
+    [Fact]
     public async Task The_same_folder_twice_gives_no_copies()
     {
         _folder.Basics();

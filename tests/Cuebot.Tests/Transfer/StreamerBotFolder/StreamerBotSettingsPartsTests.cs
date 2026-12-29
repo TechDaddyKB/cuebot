@@ -168,6 +168,20 @@ public sealed class StreamerBotSettingsPartsTests : IDisposable
         Assert.StartsWith("3 imported steps use", Assert.Single(result.ToDo));
     }
 
+    [Theory]   // the folder was moved, or copied from another computer
+    [InlineData(@"Q:\Tools\Streamer.bot-x64-1.0.7\sounds\hi.mp3", true)]
+    [InlineData("/home/someone/streamer.bot/sounds/hi.mp3", true)]
+    [InlineData(@"Q:\Music\sounds\hi.mp3", false)]
+    [InlineData(@"Q:\Streamer.bot\..\sounds\hi.mp3", false)]
+    [InlineData(@"Q:\Streamer.bot\sounds\gone.mp3", false)]
+    public void An_old_full_path_is_found_in_the_folder(string path, bool found)
+    {
+        Put("sounds/hi.mp3");
+        var file = StreamerBotFiles.Resolve(_folder.Root, path);
+        Assert.Equal(found, file == Path.Combine(_folder.Root, "sounds", "hi.mp3"));
+        Assert.Equal(found, file is not null && File.Exists(file));
+    }
+
     [Fact]
     public async Task When_a_later_part_fails_the_copies_are_gone_again()
     {
@@ -193,7 +207,7 @@ public sealed class StreamerBotSettingsPartsTests : IDisposable
     public async Task Leftovers_and_sign_ins_are_listed_without_any_value()
     {
         const string secret = "made-up-secret-4";
-        Action("""{"type":101,"enabled":true}""", "");
+        Action("""{"type":101,"enabled":true},{"type":7001,"enabled":true}""", "");
         _folder.File("settings.json", $$"""
             {"twitch":{"autoConnect":true},"youTube":{"autoConnect":true,"botAutoConnect":true},"kick":{"autoConnect":false},"donorDrives":{"settings":[{"token":"{{secret}}"}]},"tipeeeStream":{"autoConnect":true},
              "streamDeckSettings":{"autoStart":true},"speakerbot":{"autoConnect":true},"compilerSettings":{"commonReferences":["{{secret}}"]},"audioUseSystemDefault":false,"defaultAudioDevice":"{{secret}}","volume":0.5}
@@ -202,7 +216,7 @@ public sealed class StreamerBotSettingsPartsTests : IDisposable
         var (plan, result) = await RunAsync(false, new StreamerBotLeftoversPart(), new StreamerBotSignInsPart(_env.Profile, () => accounts));
 
         Assert.DoesNotContain(result.ToDo, t => t.Contains("Sign in to Twitch", StringComparison.Ordinal));
-        foreach (var wanted in new[] { "Sign in to YouTube", "YouTube bot", "TipeeeStream", "DonorDrive", "Stream Deck", "1 extra library", "default device" })
+        foreach (var wanted in new[] { "Sign in to YouTube", "YouTube bot", "TipeeeStream", "DonorDrive", "Set up Ko-fi", "Stream Deck", "1 extra library", "default device" })
             Assert.Contains(result.ToDo, t => t.Contains(wanted, StringComparison.Ordinal));
         Assert.DoesNotContain(result.ToDo, t => t.Contains("Kick", StringComparison.Ordinal));
         Assert.Contains(plan.Parts.SelectMany(p => p.Notes), n => n.Contains("Speaker.bot", StringComparison.Ordinal));

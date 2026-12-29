@@ -319,6 +319,9 @@ public sealed class EventTriggerTests
     public void RewardRedemption_title_filter_is_optional_and_case_insensitive()
     {
         Assert.True(Matches("twitch.rewardRedemption", new() { ["rewardTitle"] = "Hydrate" }));
+        var hydrate = new Dictionary<string, object?> { ["rewardId"] = "id-1", ["rewardTitle"] = "Hydrate" };
+        Assert.True(Matches("twitch.rewardRedemption", hydrate, new() { ["rewardTitle"] = "ID-1" }));
+        Assert.False(Matches("twitch.rewardRedemption", hydrate, new() { ["rewardTitle"] = "id-2" }));
         Assert.True(Matches("twitch.rewardRedemption", new() { ["rewardTitle"] = "Hydrate" }, new() { ["rewardTitle"] = " hydrate " }));
         Assert.False(Matches("twitch.rewardRedemption", new() { ["rewardTitle"] = "Hydrate" }, new() { ["rewardTitle"] = "Stretch" }));
     }
