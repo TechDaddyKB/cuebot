@@ -177,6 +177,21 @@ public sealed class VeadotubeFeatureTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_name_that_two_open_veadotubes_share_is_logged_once_with_their_addresses()
+    {
+        var socket = await ConnectAsync();
+        await _veado.ChangeStateAsync("Set", "happy", "", "veadotube mini", null);
+        Assert.DoesNotContain(_env.Log.Recent(), e => e.Message.Contains("are called"));
+
+        _instances = [.. _instances, new("mini-08df3798638fd044-003c2d45", "veadotube mini", "2.2", "127.0.0.1:40700", DateTimeOffset.UtcNow)];
+        await _veado.ChangeStateAsync("Set", "angry", "", "veadotube mini", null);
+        await _veado.ChangeStateAsync("Set", "happy", "", "veadotube mini", null);
+        var warning = Assert.Single(_env.Log.Recent(), e => e.Message.Contains("are called"));
+        Assert.Contains("127.0.0.1:40657, 127.0.0.1:40700", warning.Message);
+        for (var i = 0; i < 3; i++) await NextCommandAsync(socket);   // still the connected one, as before
+    }
+
+    [Fact]
     public async Task Another_open_veadotube_is_controlled_with_get_commands()
     {
         await ConnectAsync();

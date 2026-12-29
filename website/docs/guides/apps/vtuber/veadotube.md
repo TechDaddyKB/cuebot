@@ -60,9 +60,9 @@ The settings are kept in Cuebot's `streamapps.json` file.
 | **Switch to this state** | Just shows it. |
 | **Show on top (remember the one before)** | Shows it, but remembers the state before, so a later "Take this state off" goes back. |
 | **Take this state off (go back)** | Goes back to the state before "Show on top". |
-| **Show on top, or take off if showing** | Like a light switch: shows it on top, or takes it off when it is already on top. |
+| **Show on top, or take off if it is already on** | Like a light switch: shows it on top, or takes it off when it is already on, also when another state is on top of it. |
 | **Switch to a random state (from the list, or any)** | Leave **State** empty for any state, or type a few names separated by commas. It never picks the state already showing (unless it is the only one). |
-| **Back to the first state** | Takes every "on top" state off at once (veadotube empties its list of states). |
+| **Forget the states below** | Keeps showing the state on top and forgets the ones it remembered, so "Take this state off" has nothing to go back to. In full veadotube, an avatar that may have no state shows none. To go back to your normal look, use **Switch to this state**. |
 
 That is handy for a short reaction: show *surprised* on top, wait 5 seconds, take it off.
 
@@ -73,6 +73,9 @@ switched state goes back to the one before, push-to-talk is set back. One step i
 **More than one veadotube.** Every step has **Which veadotube**. Leave it empty for the one Cuebot is connected to; type
 another one's name (like `veadotube mini`) to control it too, for example your own mini and a collab partner's mini on
 the same computer. Triggers only come from the connected one.
+Do two have the same name, like two minis? Cuebot then takes the connected one, or the
+one opened first, and says so in the log. Type the address
+instead: **Which are open?** shows it, like `127.0.0.1:40657`. It changes each time that veadotube starts.
 
 **veadotube on another computer.** You can type an address and port like `192.168.1.20:2424` into **Which veadotube**.
 veadotube's documentation only shows the same computer, so you must set veadotube's server address so other computers

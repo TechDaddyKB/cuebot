@@ -36,7 +36,7 @@ public sealed record RahituberStateInfo(int Index, string Name, RahituberStateTy
     }
 }
 
-/// <summary>The states of the avatar RahiTuber has loaded, read from its files (RahiTuber has no way to list them).</summary>
+/// <summary>The states of the avatar RahiTuber has loaded, read from its files (only RahiTuber 14.6 and newer can list them itself).</summary>
 public sealed record RahituberAvatar(string Path, IReadOnlyList<RahituberStateInfo> States)
 {
     public string Name => System.IO.Path.GetFileNameWithoutExtension(Path);

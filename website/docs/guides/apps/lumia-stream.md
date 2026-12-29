@@ -134,8 +134,9 @@ Scripts can use the [lumia functions](../../reference/script-functions/lumia.md)
   You need the API turned on and its token (see [Set it up](#set-it-up)).
 - Lumia listens on port `39231`. Lumia also offers a secure (`wss`) port, 39232; Cuebot uses only the plain one.
 - What a command, alert or light does is set up in Lumia itself. Cuebot only asks Lumia to run it.
-- Not checked against a real Lumia: what **Toggle** in **Set Lumia on/off** does, and how **Skip queue** behaves. Lumia's
-  docs do not describe them.
+- Lumia only tells Cuebot about an alert that is switched on in Lumia. Unless that alert is set to ignore Stream Mode, it
+  also needs Lumia's **Stream Mode** to be on.
+- **Toggle** in **Set Lumia on/off** and **Skip queue** follow Lumia's docs, but were not tried with a real Lumia yet.
 
 ## Something wrong?
 
@@ -146,6 +147,7 @@ Scripts can use the [lumia functions](../../reference/script-functions/lumia.md)
 | **Lumia Stream refused the request: ...** | Lumia said no, with its own reason. Check the command, alert or light name. If every request fails, copy the token again. |
 | **Lumia Stream did not answer in time.** | Lumia is busy. Try again. |
 | **Lumia Stream is not connected.** | Click **Connect** first. |
+| Nothing, but the **Alert** trigger does not run | Switch the alert on in Lumia, and turn on Lumia's **Stream Mode** (or set the alert to ignore it). |
 
 !!! warning "Experimental"
     Lumia Stream support is built from Lumia's own instructions and checked by Cuebot's tests, but not yet with a real

@@ -66,7 +66,7 @@ internal static class ObsbotSubActions
     {
         ParameterDescriptor Device() => new(DeviceKey, "Camera")
         {
-            Help = "1-4 (OBSBOT Center's device order); empty = the camera selected in OBSBOT Center",
+            Help = "1 is the first camera in OBSBOT Center's device order; empty = the camera selected in OBSBOT Center",
             Suggestions = () => obsbot.Current.Devices.Where(d => d.Connected).Select(d => (d.Index + 1).ToString(CultureInfo.InvariantCulture)),
         };
         ParameterDescriptor Series() => new("series", "Camera series", ParameterKind.Choice)
@@ -81,7 +81,7 @@ internal static class ObsbotSubActions
         [
             Make("obsbot.selectDevice", "Select camera",
                 [new(DeviceKey, "Camera") { DefaultValue = "1", Help = "1-4 in OBSBOT Center's device list" }],
-                (_, v, ct) => SendPlain(P.General + "SelectDevice", ct, DeviceIndex(v[DeviceKey]) ?? 0)),
+                (_, v, ct) => SendPlain(P.General + "SelectDevice", ct, SelectableIndex(v[DeviceKey]))),
             Make("obsbot.wakeSleep", "Wake / sleep camera", [Switch("Wake", "Sleep"), Device()], async (ctx, v, ct) =>
                 ctx.Args["obsbot.awake"] = await WakeSleepAsync(obsbot, v, ct).ConfigureAwait(false)),
             Make("obsbot.resetGimbal", "Reset gimbal", [Device()], (_, v, ct) => Send(P.General + "ResetGimbal", v, ct, 0)),
@@ -363,15 +363,20 @@ internal static class ObsbotSubActions
         return SendChecked(obsbot, P.Tail2 + "SetAiEnable", null, ct, on);
     }
 
-    /// <summary>"1"-"4" → 0-3 (DeviceInfo and SelectDevice cover four cameras); empty → null (the camera selected in Center).</summary>
+    /// <summary>"1" → 0, "2" → 1 and so on (OBSBOT's sheet sets no limit for the camera number of a command); empty → null (the camera selected in Center).</summary>
     internal static int? DeviceIndex(string text)
     {
         var t = text.Trim();
         if (t.Length == 0) return null;
-        return int.TryParse(t, NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) && n is >= 1 and <= 4
+        return int.TryParse(t, NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) && n >= 1
             ? n - 1
-            : throw new ArgumentException($"Camera must be a number from 1 to 4 (got '{text}').");
+            : throw new ArgumentException($"Camera must be a number: 1 for the first camera, 2 for the second and so on (got '{text}').");
     }
+
+    // SelectDevice (and DeviceInfo) only have room for four cameras.
+    private static int SelectableIndex(string text) => DeviceIndex(text) is var index && index is null or <= 3
+        ? index ?? 0
+        : throw new ArgumentException($"OBSBOT Center can only select camera 1 to 4 (got '{text}'). The other steps take a higher number in Camera.");
 
     /// <summary>
     /// Sends a device command: Center's Tail prefix becomes the camera's own when it is reached directly (no device index
@@ -479,7 +484,7 @@ internal sealed class ObsbotScriptFunctions(ObsbotService obsbot) : IScriptFunct
             await obsbot.SendAsync(new OscMessage(Require(a.GetString("address"), "address"), args), ct).ConfigureAwait(false);
             return true;
         }),
-        new("obsbot.setZoom", "Zoom 0-100 (device 1-4 optional)", ["zoom", ObsbotSubActions.DeviceKey], async (_, a, ct) =>
+        new("obsbot.setZoom", "Zoom 0-100 (device number optional)", ["zoom", ObsbotSubActions.DeviceKey], async (_, a, ct) =>
         {
             await ObsbotSubActions.SendChecked(obsbot, P.General + "SetZoom", ObsbotSubActions.DeviceIndex(a.GetString(ObsbotSubActions.DeviceKey)), ct,
                 (int)Math.Clamp(Math.Round(Num(a, "zoom")), 0, 100)).ConfigureAwait(false);

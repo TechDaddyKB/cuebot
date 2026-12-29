@@ -12,7 +12,7 @@ triggers, sub-actions and variables only.
 
 | Option | Official? | Events | Control | Setup | Verdict |
 | --- | --- | --- | --- | --- | --- |
-| **WebChannel API** (Qt WebChannel over `ws://<host>:13376`) | Yes: documented by Meld in `WebChannelAPI.md` and linked from meldstudio.co/docs/api | Full session pushes (scenes, layers, effects, tracks), `isStreaming`/`isRecording` changes, `gainUpdated` per track | Scenes, staged scenes, layers, effects, mute/monitor/gain, record/stream, screenshots, clips, replay, virtual camera, media, widget events, `setProperty` (v2) | One checkbox, File → Preferences → Advanced → "Allow remote connections" (from Streamer.bot's setup guide; Meld's API doc only says it "will always listen on" 127.0.0.1:13376) | **Chosen** |
+| **WebChannel API** (Qt WebChannel over `ws://<host>:13376`) | Yes: documented by Meld in `WebChannelAPI.md` and linked from meldstudio.co/docs/api | Full session pushes (scenes, layers, effects, tracks), `isStreaming`/`isRecording` changes, `gainUpdated` per track | Scenes, staged scenes, layers, effects, mute/monitor/gain, record/stream, screenshots, clips, replay, virtual camera, media, widget events, `setProperty` (v2) | One checkbox, Settings → Advanced → WebChannel Server → "Allow remote connections" (documented by Meld: lets other machines on the network reach the server; its API doc says it "will always listen on" 127.0.0.1:13376) | **Chosen** |
 | Stream Deck plugin (MeldStudio/streamdeck), Bitfocus Companion `meld-studio`, Firebot / Touch Portal / Loupedeck plugins, meld-cli | Mixed (the Stream Deck plugin is Meld's own) | Same | Same | n/a | They all speak the same WebChannel API with Qt's `qwebchannel.js`, so they are not separate interfaces |
 | OSC, HTTP or an SDK | none found | – | – | – | Meld publishes no other remote-control interface |
 
@@ -113,7 +113,7 @@ events and generic `setProperty`; state sub-actions never toggle when the item i
   vertical screenshot without Multi Canvas. Cuebot checks the layer's kind, and the file when Meld is on this computer;
   the help tells about the other two.
 - Meld has no authentication: anyone who can reach port 13376 controls Meld. Keep "Allow remote connections" to
-  trusted networks. Meld's own docs only mention 127.0.0.1; the checkbox comes from Streamer.bot's setup guide.
+  trusted networks (Meld documents it under Settings → Advanced → WebChannel Server).
 
 ### Verification against the docs (2026-10-28)
 
@@ -384,9 +384,11 @@ Changed:
 - `data.states` in a retrieve reply seeds Lumia's states before the first `states` push (documented for the websocket
   retrieve; the REST example does not show it, so it may never come).
 
+Checked in the docs again on 2026-12-28: `value: null` toggles in `set-lumia`, and a TTS with `skipQueue` plays at once.
+Alerts are only pushed when they are switched on in Lumia and, unless the alert is set to ignore it, while Stream Mode is on.
+
 Not settled by the docs: whether `twitch_point`, `twitch_extension`, `kick_point` and `pulse` events (only in
-`lumia-types`) are still pushed (they would arrive as `lumia.event`); whether `value: null` toggles exactly like an
-omitted value; the REST answer to a bad token (the fake's 401 body is a guess); whether REST retrieve has `states`;
+`lumia-types`) are still pushed (they would arrive as `lumia.event`); the REST answer to a bad token (the fake's 401 body is a guess); whether REST retrieve has `states`;
 `#AARRGGBB` and 3-digit hex (Lumia documents only #RRGGBB); kick/discord chat bot support beyond `lumia-types`.
 Docs-internal inconsistencies, where Cuebot follows the examples: TTS voices at `options.tts.values.voices` (one page
 says `options.tts.voices`), `lights` directly under `params`, `alert` rather than `send-alert` for TTS alerts.
@@ -535,7 +537,8 @@ Changed:
 - The gimbal reply in its two-value form (what real devices send, per Companion) never filled the yaw and put a Tail 2's
   yaw into the pitch.
 - Ranges: Center's Tiny `SetTrackingSpeed` is 0-2 (was 0-5), Center's Tail `SetAiMode` 0-7 (was 0-9), the camera
-  number 1-4 (16 was accepted).
+  number 1-4 (16 was accepted; since 2026-12-28 only Select camera has that limit, because the sheet says for the
+  other commands that the number of devices is not limited).
 - Gimbal Stop sent 0 to Up and Left only; it now stops all four direction addresses.
 - Help texts: the Tiny 2 Lite / Tiny SE AI-mode and tracking-mode limits, and that shutter speeds 12.5, 6.25 and 2.5
   cannot be sent exactly (the sheet types the value as int while listing them).
@@ -642,6 +645,8 @@ VRChat only through unit tests (it stopped at its terms page before OSC came up)
 - WebSocket `ws://<server>/?n=Cuebot` (unnamed clients are rejected); messages are `<channel>:<json>`.
 - On connect: `nodes:{"event":"listen"}` and `nodes:{"event":"list"}` (listen alone does not answer). For each
   `stateEvents` and `boolean` node: a payload `listen`, then `list`+`peek` (states) or `get` (boolean).
+- veadotube's docs: `toggle` removes the state when it is anywhere on the stack, else puts it on top; `clear` removes all
+  states, but a stack that needs at least one keeps the top one, so the avatar then stays as it is.
 - Commands: stateEvents payload `set|push|pop|toggle` with `state`, or `clear`; boolean `set` with `value` or `toggle`;
   number `set|add` with `value`. veadotube does not acknowledge them; the listen updates confirm.
 - A boolean answering `{}` has no value yet and is treated as off, so the first push-to-talk press is a change.
@@ -895,7 +900,10 @@ start under Wine (unimplemented `GDI32.D3DKMTSetProcessSchedulingPriorityClass`)
 
 - Source: RahiTuber's BSD-licensed source at commit `ad8fe33` (2026-10-21, v14.51: `websocket.h`, `LayerManager.cpp/.h`,
   `MainEngine.h`), read for the wire format only; first written from the v12.0 devlog ("HTTP state triggers"). There is
-  no websocket despite the class name: no events, no state readback, no auth.
+  no websocket despite the class name: no events, no auth. Reading states came later: since 2026-11-19 (source at commit
+  `f73ce3a`, v14.6) `GET /status?["<name>"]` answers 1 or 0 and `GET /status` every state like `{"Hat":0, "Jacket":1}`.
+  The answer goes to every open connection, names in it are not escaped, and older versions answer 400. Cuebot does not
+  use it.
 - Preferences > Integration > "Control States via HTTP" (`listenHTTP`, off by default; `httpPort` 8000, listens on
   0.0.0.0 with mongoose). `mg_http_listen`'s result is ignored, so a taken port fails silently.
   `GET /state?[<state>,<active>]` (URL-encoded JSON array): `$[0]` is read as a JSON string, else as an integer turned
@@ -924,5 +932,5 @@ start under Wine (unimplemented `GDI32.D3DKMTSetProcessSchedulingPriorityClass`)
   these (read-only, re-read when they change), suggests names, resolves names with spaces at the ends, and tails the
   log after each request to confirm it.
 - Names are sent with only quotes and backslashes escaped, because its JSON reader may not decode \u escapes.
-- Upstream wishes, not filed (the owner decides): a mutex on the queue, `GET /states`, state readback, a reply that says
+- Upstream wishes, not filed (the owner decides): a mutex on the queue, a reply that says
   whether a state matched, and a log line when the HTTP port cannot be bound.

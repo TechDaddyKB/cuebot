@@ -85,7 +85,8 @@ public sealed class ObsbotProtocolTests
         Assert.Equal((129, 59, 11), P.Limits(ObsbotSeries.TailAirDirect));
         Assert.Equal(P.Connected, P.Queries(ObsbotSeries.Tail2Direct).First().Address);
         Assert.DoesNotContain(P.Queries(ObsbotSeries.TailAirDirect), q => q.Address.StartsWith(P.Tiny, StringComparison.Ordinal));
-        Assert.Throws<ArgumentException>(() => ObsbotSubActions.DeviceIndex("5"));
+        Assert.Equal(4, ObsbotSubActions.DeviceIndex("5"));   // the sheet: "the number of devices is not limited"
+        Assert.Throws<ArgumentException>(() => ObsbotSubActions.DeviceIndex("0"));
     }
 
     [Fact]
@@ -239,6 +240,7 @@ public sealed class ObsbotServiceTests : IAsyncLifetime
         Assert.Equal([0, 0], (await Run("obsbot.recording", new() { ["target"] = "Camera recording (Tail)", ["state"] = "Stop", ["device"] = "1" }, P.Tail + "SetRecording")).Args);
         Assert.Equal([1], (await Run("obsbot.snapshot", [], P.General + "PCSnapshot")).Args);
         Assert.Equal([1], (await Run("obsbot.selectDevice", new() { ["device"] = "2" }, P.General + "SelectDevice")).Args);
+        Assert.Equal([4, 55], (await Run("obsbot.setZoom", new() { ["zoom"] = "55", ["device"] = "5" }, P.General + "SetZoom")).Args);
         Assert.Equal([2], (await Run("obsbot.triggerPreset", new() { ["preset"] = "3" }, P.Tiny + "TriggerPreset")).Args);
         Assert.Equal([0], (await Run("obsbot.triggerPreset", new() { ["preset"] = "1", ["series"] = "Tail" }, P.Tail + "TriggerPreset")).Args);
         Assert.Equal([1], (await Run("obsbot.aiLock", new() { ["state"] = "Toggle" }, P.Tiny + "ToggleAILock")).Args);   // was unlocked
@@ -275,6 +277,11 @@ public sealed class ObsbotServiceTests : IAsyncLifetime
         {
             Assert.False((await fresh.RunAsync(("obsbot.setAiMode", new() { ["mode"] = "8", ["series"] = "Tail" }))).Ok);
             Assert.Contains("valid: 0, 1, 2, 3, 4, 5, 6, 7", fresh.LastError);
+        }
+        await using (var fresh = new ActionRunner(ObsbotSubActions.Create(_obsbot)))
+        {
+            Assert.False((await fresh.RunAsync(("obsbot.selectDevice", new() { ["device"] = "5" }))).Ok);
+            Assert.Contains("can only select camera 1 to 4", fresh.LastError);
         }
         await using (var fresh = new ActionRunner(ObsbotSubActions.Create(_obsbot)))
         {

@@ -54,6 +54,7 @@ public sealed class VeadotubeService : StreamAppConnection
     private volatile IReadOnlyList<VeadotubeNode> _nodes = [];
     private volatile VeadotubeInstance? _instance;
     private (string Name, string Id, string Version)? _info;
+    private string? _warnedSameName;
 
     /// <summary>A state picture is only asked for when its hash changed; this many states per node at most.</summary>
     private const int MaxThumbnails = 64;
@@ -397,14 +398,27 @@ public sealed class VeadotubeService : StreamAppConnection
     internal IVeadotubeTarget Target(string instance)
     {
         var wanted = instance.Trim();
-        if (wanted.Length == 0 || IsConnectedOne(wanted)) return new LiveTarget(this);
-        if (VeadotubeInstances.IsAddress(wanted)) return new VeadotubeRemoteTarget(_http, wanted, wanted);
+        if (wanted.Length == 0) return new LiveTarget(this);
+        if (VeadotubeInstances.IsAddress(wanted)) return IsConnectedOne(wanted) ? new LiveTarget(this) : new VeadotubeRemoteTarget(_http, wanted, wanted);
         var instances = _discover();
+        WarnAboutSameName(instances, wanted);
+        if (IsConnectedOne(wanted)) return new LiveTarget(this);
         var picked = VeadotubeInstances.Pick(instances, wanted) ?? throw new StreamAppRequestException(instances.Count == 0
             ? "No veadotube is open."
             : $"No open veadotube matches '{wanted}' (open: {string.Join(", ", instances.Select(i => i.Name))}).")
             .AsMiss(instances.Count == 0 ? StepMiss.NotConnected : StepMiss.TargetNotFound);
         return _instance?.Id == picked.Id ? new LiveTarget(this) : new VeadotubeRemoteTarget(_http, picked.Server, picked.Name);
+    }
+
+    // Once for each set of open veadotubes, not for every step.
+    private void WarnAboutSameName(IReadOnlyList<VeadotubeInstance> instances, string wanted)
+    {
+        var same = instances.Where(i => string.Equals(i.Name, wanted, StringComparison.OrdinalIgnoreCase)
+                                             || string.Equals(i.Type, wanted, StringComparison.OrdinalIgnoreCase)).ToArray();
+        if (same.Length < 2) return;
+        var servers = string.Join(", ", same.Select(i => i.Server));
+        if (Interlocked.Exchange(ref _warnedSameName, servers) == servers) return;
+        Log.Warn(Name, $"{same.Length} open veadotubes are called '{wanted}', so a step may change the wrong one. Type the address in the step instead ({servers}).");
     }
 
     private bool IsConnectedOne(string wanted)
@@ -444,7 +458,7 @@ public sealed class VeadotubeService : StreamAppConnection
 
     /// <summary>
     /// Changes the avatar state: "set" (show only this state), "push" (show it on top), "pop" (take it off), "toggle"
-    /// (push or pop), "clear" (back to the bottom state; no state needed) or "random" (set a random state: from the
+    /// (push, or pop when it is anywhere on the stack), "clear" (forget the states below; no state needed) or "random" (set a random state: from the
     /// comma-separated <paramref name="state"/> list, or any). Returns the state id sent.
     /// </summary>
     public Task<string?> ChangeStateAsync(string mode, string state, string node = "", CancellationToken ct = default) =>

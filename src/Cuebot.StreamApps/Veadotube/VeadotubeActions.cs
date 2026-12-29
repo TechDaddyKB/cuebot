@@ -93,9 +93,9 @@ internal static class VeadotubeSubActions
                             ["Set"] = "Switch to this state",
                             ["Push"] = "Show on top (remember the one before)",
                             ["Pop"] = "Take this state off (go back)",
-                            ["Toggle"] = "Show on top, or take off if showing",
+                            ["Toggle"] = "Show on top, or take off if it is already on",
                             ["Random"] = "Switch to a random state (from the list, or any)",
-                            ["Clear"] = "Back to the first state",
+                            ["Clear"] = "Forget the states below",
                         },
                     },
                     new("state", "State")

@@ -509,8 +509,8 @@ sources. Cuebot's **MonitorOnly** on OBS 33 is built on this, but the finished s
 
 ### Meld Studio, PolyPop
 
-`StreamAppsLiveTests` (nothing goes live). **Meld Studio** runs with `CUEBOT_LIVE_MELD=1`: turn on File → Preferences →
-Advanced → "Allow remote connections" (Meld listens on 13376; `CUEBOT_LIVE_MELD_HOST` for another PC). The test
+`StreamAppsLiveTests` (nothing goes live). **Meld Studio** runs with `CUEBOT_LIVE_MELD=1`: turn on Settings →
+Advanced → WebChannel Server → "Allow remote connections" (Meld listens on 13376; `CUEBOT_LIVE_MELD_HOST` for another PC). The test
 connects, checks the scene list and re-shows the current scene; with `CUEBOT_LIVE_MELD_LAYER=<layer name>` it also
 toggles that layer, waits for Meld's session update and restores it. **PolyPop** runs with `CUEBOT_LIVE_POLYPOP=1`:
 install the community WebSocket plugin, add a WebSocket source with its default Port 38031 (or `CUEBOT_LIVE_POLYPOP_PORT`) and a

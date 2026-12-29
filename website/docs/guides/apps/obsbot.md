@@ -139,7 +139,8 @@ Every OBSBOT trigger also gives `%obsbot.host%`, `%obsbot.port%` and `%obsbot.tr
 
 ## Sub-actions
 
-Add them with **+ Add step**, in the **OBSBOT** group. Most steps have **Camera**: 1 to 4, in OBSBOT Center's order.
+Add them with **+ Add step**, in the **OBSBOT** group. Most steps have **Camera**: 1 is the first one in
+OBSBOT Center's list, 2 the second and so on (**Select camera** only knows 1 to 4).
 Leave it empty for the camera selected in OBSBOT Center. With a Tail reached directly, **Camera** is ignored. In
 **Select camera**, **Camera** is the camera to pick (it starts at `1`), not a filter.
 
@@ -242,7 +243,8 @@ action.
 | **AI mode … does not exist for this camera series (valid: …)** | Use one of the numbers in the message. |
 | **Toggle cannot be used for camera 2 now: ...** | OBSBOT Center only tells if the selected camera is awake. Choose **Wake** or **Sleep**, or put a **Select camera** step first. |
 | **OBSBOT Center did not tell if AI tracking of camera 2 is locked. ...** | Choose **Lock** or **Unlock** instead of **Toggle**. |
-| **Camera must be a number from 1 to 4** | Type 1, 2, 3 or 4 in **Camera**, or leave it empty. |
+| **Camera must be a number ...** | Type 1, 2, 3 and so on in **Camera**, or leave it empty. |
+| **OBSBOT Center can only select camera 1 to 4** | **Select camera** cannot reach a fifth camera. Type its number in **Camera** of the other steps instead. |
 | **Could not send … to OBSBOT Center: …** | The message could not go out. Check the connection. |
 | A step says it is done, but nothing happens | Over UDP Cuebot cannot see whether a message arrived. Check that the card says **OBSBOT Center answered**. |
 | A control does nothing | Pick your camera family in the camera box instead of **Auto (from the camera name)**. |

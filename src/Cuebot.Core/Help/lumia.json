@@ -50,7 +50,7 @@
       }
     },
     "lumia.alert": {
-      "description": "Runs when Lumia Stream shows an alert, like a new follower. Good for adding your own reaction.",
+      "description": "Runs when Lumia Stream shows an alert, like a new follower. Good for adding your own reaction. Lumia only tells about alerts that are switched on in Lumia, and most only while its Stream Mode is on.",
       "fields": {
         "alert": "Only run for these alerts, like \"twitch-follower\", separated by commas. Leave empty for any alert.",
         "replays": "Include runs for every alert. Ignore skips alerts that are being shown again. Only runs just for alerts being shown again."
