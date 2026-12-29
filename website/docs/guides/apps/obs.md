@@ -189,6 +189,8 @@ These are the texts Cuebot shows under the **Connect** button.
   recording do not get it. Choose **None** or **MonitorAndOutput** with the same step to get the tracks back. If you
   changed the tracks yourself in the meantime, Cuebot leaves them as they are. Is a source silent on stream? Look at
   **Advanced Audio Properties** in OBS and tick its tracks.
+  On OBS 33 and newer, the **Audio monitoring changed** trigger does not run when you switch between **MonitorOnly** and
+  **MonitorAndOutput**: OBS does not report that change.
 - **Pausing a recording** does not work in OBS while the recording quality is **Same as stream**. The step then says so.
   Choose another quality in OBS under **Settings > Output > Recording**.
 - The **filter settings changed** trigger does not run for changes that Cuebot or another connected program made: OBS
