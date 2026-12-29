@@ -166,7 +166,7 @@ final class DeckStore {
                     do {
                         _ = try await client.decks()
                     } catch {
-                        guard generation == self.streamGeneration, error == .unauthorized else { return }
+                        guard generation == self.streamGeneration, (error as? CuebotError) == .unauthorized else { return }
                         self.refused = true
                     }
                     return
