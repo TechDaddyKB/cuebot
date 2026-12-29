@@ -143,7 +143,7 @@ public sealed partial class VTubeStudioService : IntegrationConnection
     {
         EnsureConnected();
         // Some requests only answer once the streamer clicked something in VTube Studio.
-        var timeout = VtsProtocol.PopupRequests.Contains(messageType) ? Timings.AuthApprovalTimeout : Timings.RequestTimeout;
+        var timeout = VtsProtocol.WaitsForClick(messageType, data) ? Timings.AuthApprovalTimeout : Timings.RequestTimeout;
         return RequestCoreAsync(SendAsync, messageType, data, timeout, ct);
     }
 

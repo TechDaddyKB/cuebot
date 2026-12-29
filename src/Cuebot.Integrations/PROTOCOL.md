@@ -85,9 +85,10 @@ the user disconnects or the credentials are refused (`IntegrationAuthException`,
   - ArtMeshSelectionRequest `{textOverride (4-1024 chars or null), helpOverride, requestedArtMeshCount,
     activeArtMeshes}` answers only after OK/Cancel (`success`).
   - ItemLoadRequest with every documented field; `unloadWhenPluginDisconnects` defaults to true. Images use
-    `customDataBase64` (PNG/JPG/GIF by magic bytes, at most 5 MB) and a generated `fileName`
+    `customDataBase64` (PNG/JPG/GIF by magic bytes, smaller than 5 MB) and a generated `fileName`
     `cuebot<12 hex of SHA-256>.<ext>` (8-32 alphanumeric, as required); the `LoadCustomImagesAsItems` permission is
-    requested once per session first.
+    requested once per session first. `customDataAskTimer` is 110 seconds, 10 less than Cuebot waits: 0 or less would
+    leave the question open for ever, and a late click would load an item Cuebot gave up on.
     Tried 2026-12-28 with VTube Studio 1.35.10 on Windows: PNG, JPG and GIF, placing, moving, pinning, throwing and
     removing. Its item events name such a picture `api_temp_item_...`, not the name that was sent, and the Added event
     always has position 0, 0. A picture outside 64-2048 pixels gives error 758.
@@ -104,6 +105,12 @@ the user disconnects or the credentials are refused (`IntegrationAuthException`,
     (`setFrontOrder`/`setBackOrder` UseArtMeshID or UseSpecialID FullyInFront/FullyInBack, Unchanged when empty).
   - PostProcessingUpdateRequest for presets, on/off, values (`configID`/`configValue` strings, duplicates rejected)
     and `randomizeAll` with `randomizeAllChaosLevel`.
+    "Undo after" puts back what was there before the first timed change. On/off only sends `postProcessingOn` (no preset
+    and no values, so no setting changes). For the other steps: the preset that was active, or else every setting that
+    was not at its default, read first with PostProcessingListRequest (`fillPostProcessingEffectsArray:true`) and sent
+    with `setAllOtherValuesToDefault:true`. Restricted effects go back with `usingRestrictedEffects:true` when the user
+    allows them; if not (or error 1206), only the others are named, with `setAllOtherValuesToDefault:false`, and the log
+    says so. If the settings cannot be read, the undo only turns the effects on or off, and the log says so at once.
   - SetCurrentModelPhysicsRequest: base values (`setBaseValue:true`, id "", 0-100) or group multipliers (0-2),
     re-sent every 4 s with `overrideSeconds` 0.5-5 until the duration ends.
   - PermissionRequest `{requestedPermission}`; NDIConfigRequest (needs `ControlNDISettings`; reads first with

@@ -298,6 +298,212 @@ public sealed class VTubeStudioFeatureTests : IAsyncLifetime
         Assert.Throws<ArgumentException>(() => VTubeStudioService.ParseVfxValues("A=1, a=2"));
     }
 
+    /// <summary>One setting as VTube Studio lists it: only the fields of its own type are filled.</summary>
+    private static Dictionary<string, object> Config(string id, string type, object value, object @default)
+    {
+        var field = char.ToLowerInvariant(type[0]) + type[1..];
+        return new()
+        {
+            ["enumID"] = id, ["type"] = type,
+            ["floatValue"] = 0.0, ["floatDefault"] = 0.0, ["intValue"] = 0, ["intDefault"] = 0, ["boolValue"] = false, ["boolDefault"] = false,
+            ["colorValue"] = "", ["colorDefault"] = "", ["stringValue"] = "", ["stringDefault"] = "", ["sceneItemValue"] = "", ["sceneItemDefault"] = "",
+            [field + "Value"] = value, [field + "Default"] = @default,
+        };
+    }
+
+    /// <summary>Effects set by hand (no preset is active). <paramref name="list"/> can answer the reading of all settings differently.</summary>
+    private static Action<FakeVts> HandSetEffects(bool on = true, bool restrictedAllowed = false, double restrictedStrength = 0,
+        Func<JsonElement, (string, object)?>? update = null, Func<(string, object)?>? list = null) => f => f.Override = (type, data) =>
+    {
+        switch (type)
+        {
+            case "PostProcessingListRequest":
+                var full = Flag(data, "fillPostProcessingEffectsArray");
+                // The list Cuebot asks for right after connecting has the presets too.
+                if (full && !Flag(data, "fillPostProcessingPresetsArray") && list?.Invoke() is { } answer) return answer;
+                return ("PostProcessingListResponse", new
+                {
+                    postProcessingSupported = true, postProcessingActive = on, presetIsActive = false, activePreset = "", activeEffectCount = 1,
+                    restrictedEffectsAllowed = restrictedAllowed, postProcessingPresets = Array.Empty<string>(),
+                    postProcessingEffects = !full ? [] : new[]
+                    {
+                        new
+                        {
+                            enumID = "Bloom", effectIsRestricted = false,
+                            configEntries = new[]
+                            {
+                                Config("Bloom_Strength", "Float", 0.35, 0.0), Config("Bloom_Steps", "Int", 4, 2),
+                                Config("Bloom_StreakVertical", "Bool", true, false), Config("Bloom_StreakColorTint", "color", "220308FF", "FFFFFFFF"),
+                                Config("Bloom_Threshold", "Float", 1.5, 1.5),
+                            },
+                        },
+                        new
+                        {
+                            enumID = "Particles", effectIsRestricted = false,
+                            configEntries = new[] { Config("Particles_Image", "SceneItem", "hat.png", ""), Config("Particles_Other", "SceneItem", "", "") },
+                        },
+                        new { enumID = "Wobble", effectIsRestricted = true, configEntries = new[] { Config("Wobble_Strength", "Float", restrictedStrength, 0.0) } },
+                    },
+                });
+            case "PostProcessingUpdateRequest":
+                return update?.Invoke(data)
+                    ?? ("PostProcessingUpdateResponse", new { postProcessingActive = true, presetIsActive = false, activePreset = "", activeEffectCount = 1 });
+            default:
+                return null;
+        }
+    };
+
+    private static Dictionary<string, string> Values(JsonElement update) =>
+        update.GetProperty("postProcessingValues").EnumerateArray().ToDictionary(v => Str(v, "configID"), v => Str(v, "configValue"));
+
+    private static bool Flag(JsonElement e, string name) => e.GetProperty(name).GetBoolean();
+
+    private static async Task<JsonElement> EffectsUpdateAsync(FakeVts fake, int number)
+    {
+        await Wait.UntilAsync(() => fake.Of("PostProcessingUpdateRequest").Length >= number, $"effects update {number}");
+        return fake.Of("PostProcessingUpdateRequest")[number - 1].Data;
+    }
+
+    private static readonly TimeSpan Soon = TimeSpan.FromMilliseconds(200);
+
+    [Fact]
+    public async Task Undoing_effects_on_or_off_leaves_the_settings_alone()
+    {
+        var fake = await ConnectAsync(HandSetEffects(on: false));
+        Assert.True(await _vts.SetVfxOnAsync(SwitchMode.On, revertAfter: Soon));
+        var back = await EffectsUpdateAsync(fake, 2);
+        Assert.False(Flag(back, "postProcessingOn"));
+        Assert.False(Flag(back, "setPostProcessingPreset"));
+        Assert.False(Flag(back, "setPostProcessingValues"));
+        Assert.False(Flag(back, "setAllOtherValuesToDefault"));
+    }
+
+    [Theory]
+    [InlineData("preset")]
+    [InlineData("values")]
+    [InlineData("random")]
+    public async Task Undoing_effects_puts_the_settings_made_by_hand_back(string change)
+    {
+        var fake = await ConnectAsync(HandSetEffects());
+        await (change switch
+        {
+            "preset" => _vts.LoadVfxPresetAsync("Rain", 0, Soon),
+            "values" => _vts.SetVfxValuesAsync("Bloom_Strength=1", 0, true, false, Soon),
+            _ => _vts.RandomizeVfxAsync(0.5, 0, Soon),
+        });
+        var back = await EffectsUpdateAsync(fake, 2);
+        Assert.True(Flag(back, "postProcessingOn"));
+        Assert.True(Flag(back, "setPostProcessingValues"));
+        Assert.False(Flag(back, "setPostProcessingPreset"));
+        Assert.False(Flag(back, "randomizeAll"));
+        Assert.False(Flag(back, "usingRestrictedEffects"));
+        // What is not named was at its default.
+        Assert.True(Flag(back, "setAllOtherValuesToDefault"));
+        Assert.Equal(new Dictionary<string, string>
+        {
+            ["Bloom_Strength"] = "0.35", ["Bloom_Steps"] = "4", ["Bloom_StreakVertical"] = "True", ["Bloom_StreakColorTint"] = "220308FF",
+            ["Particles_Image"] = "hat.png",
+        }, Values(back));
+    }
+
+    [Fact]
+    public async Task A_second_effect_change_during_the_wait_keeps_the_first_undo()
+    {
+        var reads = 0;
+        var fake = await ConnectAsync(HandSetEffects(on: false, list: () =>
+        {
+            Interlocked.Increment(ref reads);
+            return null;
+        }));
+        var wait = TimeSpan.FromSeconds(1);
+        await _vts.SetVfxOnAsync(SwitchMode.On, revertAfter: wait);
+        Assert.Equal(0, reads);
+        await _vts.LoadVfxPresetAsync("Rain", 0, wait);   // the first change of the settings: now they are read
+        await _vts.RandomizeVfxAsync(0.5, 0, wait);       // these are Rain's settings, not the user's
+        Assert.Equal(1, reads);
+        var back = await EffectsUpdateAsync(fake, 4);
+        Assert.False(Flag(back, "postProcessingOn"));
+        Assert.Equal("0.35", Values(back)["Bloom_Strength"]);
+    }
+
+    [Theory]
+    [InlineData("refused")]
+    [InlineData("empty")]
+    [InlineData("unknown type")]
+    public async Task Undoing_effects_without_known_settings_only_switches_and_says_so(string answer)
+    {
+        var fake = await ConnectAsync(HandSetEffects(list: () => answer switch
+        {
+            "refused" => FakeVts.Error(0, "Internal error."),
+            "empty" => ("PostProcessingListResponse", new { postProcessingEffects = Array.Empty<object>() }),
+            _ => ("PostProcessingListResponse", new { postProcessingEffects = new[] { new { enumID = "New", configEntries = new[] { Config("New_Curve", "Curve", "x", "") } } } }),
+        }));
+        await _vts.LoadVfxPresetAsync("Rain", 0, Soon);
+        Assert.Contains(_env.Log.Recent(), e => e.Message.Contains("Could not read the visual effect settings", StringComparison.Ordinal));
+        var back = await EffectsUpdateAsync(fake, 2);
+        Assert.False(Flag(back, "setPostProcessingValues"));
+        Assert.False(Flag(back, "setAllOtherValuesToDefault"));
+    }
+
+    [Fact]
+    public async Task Restricted_effects_go_back_when_the_user_allows_them()
+    {
+        var fake = await ConnectAsync(HandSetEffects(restrictedAllowed: true, restrictedStrength: 0.5));
+        await _vts.LoadVfxPresetAsync("Rain", 0, Soon);
+        var back = await EffectsUpdateAsync(fake, 2);
+        Assert.True(Flag(back, "usingRestrictedEffects"));
+        Assert.Equal("0.5", Values(back)["Wobble_Strength"]);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Restricted_effects_that_are_not_allowed_are_left_alone_and_the_log_says_so(bool allowedAtFirst)
+    {
+        var fake = await ConnectAsync(HandSetEffects(restrictedAllowed: allowedAtFirst, restrictedStrength: 0.5,
+            update: data => Flag(data, "usingRestrictedEffects") ? FakeVts.Error(1206, "Restricted effect.") : null));
+        await _vts.LoadVfxPresetAsync("Rain", 0, Soon);
+        var back = await EffectsUpdateAsync(fake, allowedAtFirst ? 3 : 2);
+        Assert.False(Flag(back, "usingRestrictedEffects"));
+        Assert.False(Flag(back, "setAllOtherValuesToDefault"));   // would wipe the restricted effect's settings
+        var values = Values(back);
+        Assert.DoesNotContain("Wobble_Strength", values.Keys);
+        Assert.Equal(("0.35", "1.5"), (values["Bloom_Strength"], values["Bloom_Threshold"]));
+        await Wait.UntilAsync(() => _env.Log.Recent().Any(e => e.Message.Contains("restricted visual effects (Wobble)", StringComparison.Ordinal)), "said so");
+    }
+
+    [Fact]
+    public async Task The_question_to_load_a_picture_closes_before_Cuebot_stops_waiting()
+    {
+        await using var vts = new VTubeStudioService(_env.Settings, _env.Bus, _env.Log, _env.Server.Create,
+            TestTimings.Fast with { AuthApprovalTimeout = IntegrationsTimings.Default.AuthApprovalTimeout }, new FakeDiscovery());
+        await vts.ConnectAsync();
+        var fake = new FakeVts(await _env.Server.NextAsync(), f => f.Override = (type, _) => type == "PermissionRequest"
+            ? ("PermissionResponse", new { grantSuccess = true, permissions = new[] { new { name = "LoadCustomImagesAsItems", granted = true } } })
+            : null);
+        await Wait.UntilAsync(() => vts.State == ConnectionState.Connected, "connected");
+        await vts.LoadItemAsync(new VtsItemLoad("") { Image = Convert.ToBase64String([0x89, 0x50, 0x4E, 0x47, 1, 2]), AskFirst = true });
+        Assert.Equal(110, Assert.Single(fake.Of("ItemLoadRequest")).Data.GetProperty("customDataAskTimer").GetInt32());
+    }
+
+    [Theory]
+    [InlineData("ItemLoadRequest", """{"customDataAskUserFirst":true}""", true)]
+    [InlineData("ItemLoadRequest", """{"customDataAskUserFirst":false}""", false)]
+    [InlineData("ItemLoadRequest", "{}", false)]
+    [InlineData("PermissionRequest", "{}", true)]
+    [InlineData("HotkeyTriggerRequest", "{}", false)]
+    public void Raw_requests_that_ask_the_streamer_wait_longer(string type, string data, bool waits) =>
+        Assert.Equal(waits, VtsProtocol.WaitsForClick(type, JsonUtil.TryParse(data)));
+
+    [Fact]
+    public async Task A_picture_must_be_smaller_than_5_MB()
+    {
+        var bytes = new byte[5 * 1024 * 1024];
+        new byte[] { 0x89, 0x50, 0x4E, 0x47 }.CopyTo(bytes, 0);
+        await Assert.ThrowsAsync<ArgumentException>(() => VTubeStudioService.ReadImageAsync(Convert.ToBase64String(bytes), default));
+        Assert.Equal(".png", (await VTubeStudioService.ReadImageAsync(Convert.ToBase64String(bytes[..^1]), default)).Extension);
+    }
+
     [Fact]
     public async Task Throwing_flies_items_at_the_head_flinches_and_cleans_up()
     {

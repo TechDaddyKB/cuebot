@@ -270,7 +270,7 @@ public sealed partial class VrchatCardViewModel : StreamAppCardViewModel
     public string Heard => !_vrchat.IsConnected
         ? ""
         : _vrchat.AvatarId.Length == 0 && _vrchat.Parameters.Count == 0
-            ? "Nothing heard from VRChat yet (it sends when you change avatar or a parameter changes)."
+            ? $"Nothing heard from VRChat yet (it sends when you change avatar or a parameter changes). {_vrchat.OtherPcHint}".TrimEnd()
             : $"Avatar {(_vrchat.AvatarId.Length > 0 ? _vrchat.AvatarId : "not reported yet")} · {_vrchat.Parameters.Count} parameters heard";
 
     [ObservableProperty] private string _chatText = "Hello from Cuebot!";

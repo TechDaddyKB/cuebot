@@ -219,7 +219,7 @@
           <Grid ColumnDefinitions="Auto,*,Auto,110,Auto,110" RowDefinitions="Auto">
             <TextBlock Text="Host" VerticalAlignment="Center" Margin="0,0,8,0" />
             <TextBox Grid.Column="1" Name="VrchatHost" Text="{Binding Host}" PlaceholderText="127.0.0.1"
-                     ToolTip.Tip="The computer where VRChat runs. 127.0.0.1 means this same computer." />
+                     ToolTip.Tip="The computer where VRChat runs. 127.0.0.1 means this same computer. For another computer, VRChat must also be started with a launch option, or Cuebot cannot hear it: the card shows it after you press Connect." />
             <TextBlock Grid.Column="2" Text="Send to" VerticalAlignment="Center" Margin="12,0,8,0" />
             <NumericUpDown Grid.Column="3" Name="VrchatSendPort" Value="{Binding SendPort}" Minimum="1" Maximum="65535" FormatString="0"
                            ToolTip.Tip="The &quot;door&quot; VRChat listens on (9000 unless you changed it)." />

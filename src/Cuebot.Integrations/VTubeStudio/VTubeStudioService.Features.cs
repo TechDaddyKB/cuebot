@@ -102,6 +102,7 @@ public sealed partial class VTubeStudioService
     private const string RevertItem = "item:";
 
     private static readonly HttpClient ImageClient = new() { Timeout = TimeSpan.FromSeconds(15) };
+    /// <summary>An image must be smaller than this.</summary>
     private const int MaxImageBytes = 5 * 1024 * 1024;
 
     private readonly ConcurrentDictionary<string, bool> _permissions = new(StringComparer.OrdinalIgnoreCase);
@@ -110,6 +111,7 @@ public sealed partial class VTubeStudioService
     private VtsPhysics _physics = VtsPhysics.None;
     private string[] _vfxPresets = [];
     private string[] _vfxConfigIds = [];
+    private VtsVfxBefore? _vfxBefore; // what the pending undo of the visual effects goes back to
     private TaskCompletionSource<JsonElement>? _outline;
 
     public VtsArtMeshList ArtMeshes => _artMeshes;
@@ -373,7 +375,7 @@ public sealed partial class VTubeStudioService
     {
         preset = Steps.Require(preset, "Preset");
         if (preset.EndsWith(".json", StringComparison.OrdinalIgnoreCase)) preset = preset[..^5];
-        await CaptureVfxForRevertAsync(revertAfter, fadeTime, ct).ConfigureAwait(false);
+        await CaptureVfxForRevertAsync(revertAfter, fadeTime, changesValues: true, ct).ConfigureAwait(false);
         var data = await RequestAsync("PostProcessingUpdateRequest", new
         {
             postProcessingOn = true,
@@ -395,7 +397,7 @@ public sealed partial class VTubeStudioService
     {
         var current = await GetVfxStateAsync(refreshPresets: false, ct).ConfigureAwait(false);
         var on = Steps.Desired(mode, current.Active);
-        await CaptureVfxForRevertAsync(revertAfter, 0.5, ct, current).ConfigureAwait(false);
+        await CaptureVfxForRevertAsync(revertAfter, 0.5, changesValues: false, ct, current).ConfigureAwait(false);
         await RequestAsync("PostProcessingUpdateRequest", new
         {
             postProcessingOn = on,
@@ -420,7 +422,7 @@ public sealed partial class VTubeStudioService
         CancellationToken ct = default)
     {
         var list = ParseVfxValues(values);
-        await CaptureVfxForRevertAsync(revertAfter, fadeTime, ct).ConfigureAwait(false);
+        await CaptureVfxForRevertAsync(revertAfter, fadeTime, changesValues: true, ct).ConfigureAwait(false);
         var data = await RequestAsync("PostProcessingUpdateRequest", new
         {
             postProcessingOn = true,
@@ -440,7 +442,7 @@ public sealed partial class VTubeStudioService
     /// <summary>Randomizes every effect (VTube Studio keeps it watchable); <paramref name="chaos"/> 0-1 is how wild.</summary>
     public async Task<VtsVfxState> RandomizeVfxAsync(double chaos, double fadeTime, TimeSpan? revertAfter, CancellationToken ct = default)
     {
-        await CaptureVfxForRevertAsync(revertAfter, fadeTime, ct).ConfigureAwait(false);
+        await CaptureVfxForRevertAsync(revertAfter, fadeTime, changesValues: true, ct).ConfigureAwait(false);
         var data = await RequestAsync("PostProcessingUpdateRequest", new
         {
             postProcessingOn = true,
@@ -457,34 +459,100 @@ public sealed partial class VTubeStudioService
         return VtsProtocol.ParseVfx(data);
     }
 
-    /// <summary>For a timed effect change: remembers the effects before the first change and schedules going back to them.</summary>
-    private async Task CaptureVfxForRevertAsync(TimeSpan? revertAfter, double fadeTime, CancellationToken ct, VtsVfxState? current = null)
+    /// <summary>
+    /// For a timed effect change: remembers the effects before the first change and schedules going back to them.
+    /// Turning effects on or off keeps their settings, so the settings are only read once a step changes them
+    /// (<paramref name="changesValues"/>).
+    /// </summary>
+    private async Task CaptureVfxForRevertAsync(TimeSpan? revertAfter, double fadeTime, bool changesValues, CancellationToken ct,
+        VtsVfxState? current = null)
     {
         if (revertAfter is not { } after)
         {
             _reverts.Cancel(RevertVfx);
             return;
         }
-        if (_reverts.IsPending(RevertVfx))
+        // A second change keeps the first undo and restarts the timer.
+        var before = _reverts.IsPending(RevertVfx) ? _vfxBefore : null;
+        before ??= new VtsVfxBefore(current ?? await GetVfxStateAsync(refreshPresets: false, ct).ConfigureAwait(false));
+        if (changesValues && !before.ValuesChanged)
         {
-            _reverts.Schedule(RevertVfx, after, _ => Task.CompletedTask); // keeps the first undo, restarts the timer
+            if (!before.State.PresetActive) before.Values = await ReadVfxValuesAsync(ct).ConfigureAwait(false);
+            before.ValuesChanged = true;
+        }
+        _vfxBefore = before;
+        _reverts.Schedule(RevertVfx, after, token => UndoVfxAsync(before, fadeTime, token));
+    }
+
+    /// <summary>The current effect settings; null (with a warning) when VTube Studio does not tell them.</summary>
+    private async Task<VtsVfxValues?> ReadVfxValuesAsync(CancellationToken ct)
+    {
+        var reason = "it sent no effect settings";
+        try
+        {
+            var data = await RequestAsync("PostProcessingListRequest", new
+            {
+                fillPostProcessingPresetsArray = false,
+                fillPostProcessingEffectsArray = true,
+                effectIDFilter = Array.Empty<string>(),
+            }, ct).ConfigureAwait(false);
+            if (VtsProtocol.ParseVfxValues(data) is { } values) return values;
+        }
+        catch (Exception ex) when (ex is IntegrationRequestException or TimeoutException)
+        {
+            reason = ex.Message;
+        }
+        Log.Warn(Name, $"Could not read the visual effect settings ({reason}). \"Undo after\" will only turn the effects on or off again; the settings stay changed.");
+        return null;
+    }
+
+    private async Task UndoVfxAsync(VtsVfxBefore before, double fadeTime, CancellationToken ct)
+    {
+        if (!before.ValuesChanged || (!before.State.PresetActive && before.Values is null))
+        {
+            await UpdateAsync("", null, false, false).ConfigureAwait(false); // on or off only: the settings stay as they are
             return;
         }
-        var before = current ?? await GetVfxStateAsync(refreshPresets: false, ct).ConfigureAwait(false);
-        _reverts.Schedule(RevertVfx, after, token => RequestAsync("PostProcessingUpdateRequest", new
+        if (before.State.PresetActive)
         {
-            postProcessingOn = before.Active,
-            setPostProcessingPreset = before.PresetActive,
-            setPostProcessingValues = !before.PresetActive,
-            presetToSet = before.PresetActive ? before.ActivePreset : "",
-            postProcessingFadeTime = Math.Clamp(fadeTime, 0, 2),
-            // Without a preset before, the change is undone by fading every effect back to its default.
-            setAllOtherValuesToDefault = !before.PresetActive,
-            usingRestrictedEffects = false,
-            randomizeAll = false,
-            randomizeAllChaosLevel = 0.0,
-            postProcessingValues = Array.Empty<object>(),
-        }, token));
+            await UpdateAsync(before.State.ActivePreset, null, false, false).ConfigureAwait(false);
+            return;
+        }
+        var values = before.Values!;
+        var restricted = values.All.Where(v => v.Restricted && !v.IsDefault).ToArray();
+        if (restricted.Length == 0 || values.RestrictedAllowed)
+        {
+            try
+            {
+                // Everything not named goes back to its default, which is what it was.
+                await UpdateAsync("", values.All.Where(v => !v.IsDefault), true, restricted.Length > 0).ConfigureAwait(false);
+                return;
+            }
+            catch (IntegrationRequestException ex) when (restricted.Length > 0 && ex.ErrorId == VtsProtocol.ErrorRestrictedEffect)
+            {
+                // Restricted effects were switched off in VTube Studio in the meantime.
+            }
+        }
+        // Without permission the restricted effects cannot be put back, so they must not be reset either: only the others are named.
+        // An empty text cannot be told apart from "no value", so those are left alone too.
+        await UpdateAsync("", values.All.Where(v => !v.Restricted && v.Value.Length > 0), false, false).ConfigureAwait(false);
+        Log.Warn(Name, $"The restricted visual effects ({string.Join(", ", restricted.Select(v => v.Effect).Distinct())}) could not be put back, "
+            + "because VTube Studio does not allow them. The other effects are back as they were.");
+
+        Task UpdateAsync(string preset, IEnumerable<VtsVfxValue>? settings, bool othersToDefault, bool useRestricted) =>
+            RequestAsync("PostProcessingUpdateRequest", new
+            {
+                postProcessingOn = before.State.Active,
+                setPostProcessingPreset = preset.Length > 0,
+                setPostProcessingValues = settings is not null,
+                presetToSet = preset,
+                postProcessingFadeTime = Math.Clamp(fadeTime, 0, 2),
+                setAllOtherValuesToDefault = othersToDefault,
+                usingRestrictedEffects = useRestricted,
+                randomizeAll = false,
+                randomizeAllChaosLevel = 0.0,
+                postProcessingValues = (settings ?? []).Select(v => new { configID = v.Id, configValue = v.Value }).ToArray(),
+            }, ct);
     }
 
     /// <summary>"Bloom_Strength=0.8, Backlight_Strength=1" (also ";" or new lines) or a JSON object.</summary>
@@ -644,7 +712,8 @@ public sealed partial class VTubeStudioService
             customDataBase64 = custom,
             customDataAskUserFirst = custom is not null && load.AskFirst,
             customDataSkipAskingUserIfWhitelisted = true,
-            customDataAskTimer = -1,
+            // The question closes just before Cuebot stops waiting, so a late click cannot load an item Cuebot gave up on.
+            customDataAskTimer = Math.Max(1, (int)Timings.AuthApprovalTimeout.TotalSeconds - 10),
         };
         var data = custom is not null && load.AskFirst
             ? await RequestWithPopupAsync("ItemLoadRequest", request, ct).ConfigureAwait(false)
@@ -665,7 +734,7 @@ public sealed partial class VTubeStudioService
         {
             using var response = await ImageClient.GetAsync(source, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
             response.EnsureSuccessStatusCode();
-            if (response.Content.Headers.ContentLength > MaxImageBytes) throw new ArgumentException("The image is larger than 5 MB.");
+            if (response.Content.Headers.ContentLength >= MaxImageBytes) throw new ArgumentException("The image must be smaller than 5 MB.");
             await using var stream = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
             using var buffer = new MemoryStream();
             var chunk = new byte[81920];
@@ -673,7 +742,7 @@ public sealed partial class VTubeStudioService
             while ((read = await stream.ReadAsync(chunk, ct).ConfigureAwait(false)) > 0)
             {
                 buffer.Write(chunk, 0, read);
-                if (buffer.Length > MaxImageBytes) throw new ArgumentException("The image is larger than 5 MB.");
+                if (buffer.Length >= MaxImageBytes) throw new ArgumentException("The image must be smaller than 5 MB.");
             }
             bytes = buffer.ToArray();
         }
@@ -683,14 +752,14 @@ public sealed partial class VTubeStudioService
         }
         else if (File.Exists(source))
         {
-            if (new FileInfo(source).Length > MaxImageBytes) throw new ArgumentException("The image is larger than 5 MB.");
+            if (new FileInfo(source).Length >= MaxImageBytes) throw new ArgumentException("The image must be smaller than 5 MB.");
             bytes = await File.ReadAllBytesAsync(source, ct).ConfigureAwait(false);
         }
         else
         {
             bytes = Decode(source);
         }
-        if (bytes.Length > MaxImageBytes) throw new ArgumentException("The image is larger than 5 MB.");
+        if (bytes.Length >= MaxImageBytes) throw new ArgumentException("The image must be smaller than 5 MB.");
         var extension = bytes switch
         {
             [0x89, 0x50, 0x4E, 0x47, ..] => ".png",

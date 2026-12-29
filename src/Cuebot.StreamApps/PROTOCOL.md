@@ -710,6 +710,8 @@ VRChat only through unit tests (it stopped at its terms page before OSC came up)
   (144 characters), `/chatbox/typing [T|F]`. Incoming `/avatar/change` and parameter changes become triggers;
   fast-changing built-ins (Velocity*, AngularY, Upright, Voice, Viseme, gesture weights...) are remembered only.
 - If 9001 is taken, the transport binds another port: sending works, hearing does not, and the status says so.
+- VRChat sends only to `127.0.0.1` unless it is started with another address (`--osc=inPort:senderIP:outPort`, default
+  `--osc=9000:127.0.0.1:9001`). With VRChat on another PC, `senderIP` must be the Cuebot PC; the card says so.
 
 ### Warudo (`Warudo/`)
 

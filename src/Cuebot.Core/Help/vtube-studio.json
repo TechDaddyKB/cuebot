@@ -461,7 +461,7 @@
       "fields": {
         "preset": "The preset name as VTube Studio shows it.",
         "fadeTime": "How long the change takes, from 0 to 2 seconds.",
-        "revertAfter": "Seconds until Cuebot puts it back the way it was. Leave empty to keep the change."
+        "revertAfter": "Seconds until the effects and their settings from before come back. If VTube Studio does not tell Cuebot those settings, only on or off goes back, and the log says so. Leave empty to keep the change."
       },
       "variables": {
         "vtsVfxOn": "True when visual effects are on",
@@ -473,7 +473,7 @@
       "description": "Turns VTube Studio's visual effects on or off, keeping their settings.",
       "fields": {
         "state": "Turn on, turn off, or switch.",
-        "revertAfter": "Seconds until Cuebot puts it back the way it was. Leave empty to keep the change."
+        "revertAfter": "Seconds until Cuebot turns them back on or off, as they were. The effect settings are never touched. Leave empty to keep the change."
       },
       "variables": {
         "vtsVfxOn": "True when visual effects are now on"
@@ -486,7 +486,7 @@
         "fadeTime": "How long the change takes, from 0 to 2 seconds.",
         "othersToDefault": "Tick to turn every other effect off.",
         "restricted": "Tick if you use effects VTube Studio marks as restricted (you must allow them in VTube Studio first).",
-        "revertAfter": "Seconds until Cuebot puts it back the way it was. Leave empty to keep the change."
+        "revertAfter": "Seconds until the effects and their settings from before come back. If VTube Studio does not tell Cuebot those settings, only on or off goes back, and the log says so. Leave empty to keep the change."
       },
       "variables": {
         "vtsVfxOn": "True when visual effects are on",
@@ -499,7 +499,7 @@
       "fields": {
         "chaos": "How wild it gets, from 0 (calm) to 1 (chaos).",
         "fadeTime": "How long the change takes, from 0 to 2 seconds.",
-        "revertAfter": "Seconds until Cuebot puts it back the way it was. Leave empty to keep the change."
+        "revertAfter": "Seconds until the effects and their settings from before come back. If VTube Studio does not tell Cuebot those settings, only on or off goes back, and the log says so. Leave empty to keep the change."
       },
       "variables": {
         "vtsVfxOn": "True when visual effects are on",

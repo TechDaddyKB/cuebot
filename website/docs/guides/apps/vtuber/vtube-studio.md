@@ -71,6 +71,11 @@ steps; **Load item** has **Unload after (seconds)** instead.
 If the same thing is changed again before the time is up, the timer starts over, and it still goes back to how it was
 before the first change. A change without a timer cancels the pending undo.
 
+**Visual effects** go back to your own settings too, also the ones you set by hand in VTube Studio. **Turn visual
+effects on or off** never touches the settings. Two cases cannot go back fully, and then Cuebot's log says so: when
+VTube Studio does not tell Cuebot the settings (only on or off goes back), and when restricted effects were in use but
+are not allowed in VTube Studio (only the other effects go back).
+
 ## Ideas
 
 - **Hat for a channel point reward:** **Load item** with your hat, **Pin to the model** on **The middle of an ArtMesh**
