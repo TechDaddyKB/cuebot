@@ -92,6 +92,53 @@ public sealed class StreamerBotImporterTests : IDisposable
         ["exportedFrom"] = "0.2.5",
     }.ToJsonString();
 
+    private static TransferBundle Import(string data) => new StreamerBotImporter().Convert($$"""{"data":{{data}}}""").Bundle;
+
+    private static List<SubActionDefinition> Steps(string steps) =>
+        Import($$"""{"actions":[{"id":"{{FollowId}}","name":"A","enabled":true,"triggers":[],"subActions":[{{steps}}]}]}""").Actions.Single().SubActions;
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public void Streamer_bots_own_groups_get_their_name_in_Cuebot(int grant)
+    {
+        var command = Import($$"""{"commands":[{"id":"{{CommandId}}","name":"Lock","command":"!lock","enabled":true,"grantType":{{grant}},"permittedGroups":["Moderators","VIPs","Subscribers","Regulars"],"permittedUsers":[]}]}""").Commands.Single();
+        // "Regulars" does not exist in Streamer.bot: that is a group the streamer made, not Cuebot's own one.
+        Assert.Equal([BuiltInGroups.Moderators, BuiltInGroups.Vips, BuiltInGroups.Subscribers, "Regulars"], grant == 0 ? command.AllowedGroups : command.DeniedGroups);
+    }
+
+    [Theory]
+    [InlineData("""{"type":10,"text":"x","useBot":true,"fallback":true}""", "Default")]
+    [InlineData("""{"type":10,"text":"x","useBot":true,"fallback":false}""", "Bot")]
+    [InlineData("""{"type":10,"text":"x","useBot":false,"fallback":true}""", "Broadcaster")]
+    [InlineData("""{"type":560,"text":"x","replyId":"1","useBot":true,"fallback":true}""", "Default")]
+    public void A_message_that_may_fall_back_is_sent_without_a_bot_account_too(string step, string sendAs) => Assert.Equal(sendAs, Steps(step).Single().Parameters["sendAs"]);
+
+    [Fact]
+    public void Things_of_VTube_Studio_keep_their_id_because_names_are_used_twice()
+    {
+        const string id = "0123456789abcdef0123456789abcdef";
+        var steps = Steps($$"""
+            {"type":12003,"index":0,"modelId":"{{id}}","modelName":"Cat","hotkeyId":"{{id}}","hotkeyName":"Wave"},{"type":12003,"index":1,"hotkeyId":"","hotkeyName":"Wave"},
+            {"type":12001,"index":2,"modelId":"{{id}}","modelName":"Cat"},{"type":12001,"index":3,"modelId":null,"modelName":"Cat"}
+            """);
+        Assert.Equal([id, "Wave", id, "Cat"], steps.Select(s => s.Parameters.GetValueOrDefault("hotkey") ?? s.Parameters["model"]));
+    }
+
+    [Fact]
+    public void An_action_goes_on_after_a_message_or_OBS_step_that_fails_and_needs_no_approval_for_it()
+    {
+        var text = $$$"""{"data":{"actions":[{"id":"{{{FollowId}}}","name":"Socials","enabled":true,"triggers":[{"type":101,"enabled":true}],"subActions":[{"type":4001,"index":0,"text":"a"},{"type":99900,"index":1,"name":"G","subActions":[{"type":10,"index":0,"text":"b","useBot":true}]},{"type":"Delay","index":2,"delay":5}]}]}}""";
+        var plan = _env.Service.Preview(text);
+        Assert.False(plan.Items.Single().NeedsReview);
+        var action = BundleImporter.Resolve(plan, TransferTarget.Empty).Actions.Single();
+        Assert.Null(action.Review);
+        Assert.Equal([AfterMiss.NextStep, null, AfterMiss.NextStep, null], TransferReferences.Walk(action.SubActions).Select(s => s.AfterMiss));
+
+        // The same action in a Cuebot file: anybody can have written that, so it is read first.
+        Assert.True(BundleImporter.Preview(plan.Bundle, TransferTarget.Empty).Items.Single().NeedsReview);
+    }
+
     [Fact]
     public void Decodes_the_SBAE_gzip_base64_envelope()
     {

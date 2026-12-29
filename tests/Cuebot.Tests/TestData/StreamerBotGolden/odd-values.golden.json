@@ -24,7 +24,13 @@
             "type":"core.comment", "weight":1
           },
           {"branches":{},"enabled":true,"id":"<id-4>","layout":null,"parameters":{"milliseconds":"true"},"type":"core.delay","weight":4},
-          {"branches":{},"enabled":true,"id":"<id-5>","layout":null,"parameters":{"message":"42","sendAs":"Bot"},"type":"twitch.sendMessage","weight":1},
+          {
+            "afterMiss":"NextStep",
+            "branches":{},
+            "enabled":true, "id":"<id-5>", "layout":null,
+            "parameters":{"message":"42","sendAs":"Bot"},
+            "type":"twitch.sendMessage", "weight":1
+          },
           {"branches":{},"enabled":true,"id":"<id-6>","layout":null,"parameters":{"milliseconds":"1e999"},"type":"core.delay","weight":1},
           {
             "branches":{},

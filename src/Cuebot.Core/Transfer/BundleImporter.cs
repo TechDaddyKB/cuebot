@@ -38,7 +38,7 @@ public static class BundleImporter
         foreach (var queue in bundle.Queues)
             plan.Items.Add(Item(TransferKind.Queue, queue.Id, queue.Name, "", target.Queues.Select(q => (q.Id, q.Name))));
 
-        var review = ImportReview.Reasons(bundle.Actions);
+        var review = ImportReview.Reasons(bundle.Actions, source);
         foreach (var action in bundle.Actions)
         {
             var steps = TransferReferences.Walk(action.SubActions).ToList();
@@ -236,7 +236,7 @@ public static class BundleImporter
             foreach (var step in TransferReferences.Walk(copy.SubActions).Where(s => s.AfterMiss is not null))
             {
                 if (!CarryOnSteps.Types.Contains(step.Type) || !Enum.IsDefined(step.AfterMiss!.Value)) step.AfterMiss = null;
-                else copy.Review ??= new ActionReview();
+                else if (plan.Source != PayloadKind.StreamerBot) copy.Review ??= new ActionReview();   // from there it is Cuebot's own importer that sets it
             }
             if (item.HasConflict && item.Mode == ImportMode.AddAsNew) TransferReferences.RenewIds(copy, d.Id);
             else copy.Id = d.Id;

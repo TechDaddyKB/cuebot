@@ -327,9 +327,10 @@ public sealed partial class StreamerBotMappingTable
         return [("device", ""), ("tag", Str(s, "soundName") ?? ""), ("useFileName", Flag(Bool(s, "useFileNameAsName") ?? false))];
     }
 
-    /// <summary>"useBot" (newer exports) picks the account; "preferredAccount" (older ones) is not decoded, so Default.</summary>
+    /// <summary>"useBot" (newer exports) picks the account; "preferredAccount" (older ones) is not decoded, so Default.
+    /// "fallback" sends with the streamer's account while there is no bot, which is what Default does.</summary>
     private static string SendAs(JsonObject s) =>
-        Bool(s, "useBot", "bot", "sendAsBot") switch { true => "Bot", false => "Broadcaster", _ => "Default" };
+        Bool(s, "useBot", "bot", "sendAsBot") switch { true when Bool(s, "fallback") != true => "Bot", false => "Broadcaster", _ => "Default" };
 
     /// <summary>
     /// A "User Login" field. Older exports sometimes hold a bare argument name ("user"); those become %user%.

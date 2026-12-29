@@ -78,6 +78,12 @@ Settings conventions:
   0 global, 1 the user who ran the action, 2 the target user. If/Else (120) `operation`: 0 Equals, 1 Not Equals,
   2 Contains, 3 Regex Match, 4 Less Than, 5 Greater Than, 6 Does Not Exist, 7/8 Equals / Not Equals ignoring case,
   9 Is Null or Empty (all checked against Streamer.bot 1.0.7's UI text).
+- Streamer.bot goes on after most failed steps, so every mapped step that can fail gets `afterMiss: NextStep`.
+- Twitch messages: `useBot` with `fallback` is `sendAs: Default` (the bot, or the streamer while there is no bot);
+  `useBot` without `fallback` is `Bot`; no `useBot` is `Broadcaster`.
+- Permission groups Moderators, VIPs and Subscribers become Cuebot's `@Moderators`, `@VIPs` and `@Subscribers`; any other
+  name is a user group.
+- VTube Studio models and hotkeys keep their id, and their name where there is no id.
 - Ids (all-zero GUID or null = not set): actions, commands, timers and queues in the export are resolved; rewards
   are passed on (Cuebot takes a reward id); decks, VTube Studio models/hotkeys, Wave Link inputs and the like use
   the name saved next to the id; sub-action, trigger, file tail, group, MIDI device, remote instance and voice

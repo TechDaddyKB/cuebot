@@ -217,6 +217,7 @@
             "type":"core.runAction", "weight":1
           },
           {
+            "afterMiss":"NextStep",
             "branches":{},
             "enabled":true, "id":"<id-46>", "layout":null,
             "parameters":{"message":"Welcome %user% $upper(%user%)$","sendAs":"Bot"},
@@ -272,8 +273,15 @@
             "type":"core.comment", "weight":1
           },
           {"branches":{},"enabled":true,"id":"<id-54>","layout":null,"parameters":{},"type":"core.stop","weight":1},
-          {"branches":{},"enabled":true,"id":"<id-55>","layout":null,"parameters":{"connection":"","scene":"Starting soon"},"type":"obs.setScene","weight":1},
           {
+            "afterMiss":"NextStep",
+            "branches":{},
+            "enabled":true, "id":"<id-55>", "layout":null,
+            "parameters":{"connection":"","scene":"Starting soon"},
+            "type":"obs.setScene", "weight":1
+          },
+          {
+            "afterMiss":"NextStep",
             "branches":{},
             "enabled":true, "id":"<id-56>", "layout":null,
             "parameters":{"device":"","file":"sounds/pop.wav","tag":"","useFileName":"false","volume":"51","wait":"true"},

@@ -15,13 +15,13 @@ internal static class ImportReview
         { "core.runAction", "core.setActionState", "core.setActionGroupState" };
 
     /// <summary>Action → why it needs a review; actions without a reason are left out. Switched-off steps count too.</summary>
-    public static Dictionary<ActionDefinition, string> Reasons(IReadOnlyList<ActionDefinition> actions)
+    public static Dictionary<ActionDefinition, string> Reasons(IReadOnlyList<ActionDefinition> actions, PayloadKind source = PayloadKind.Cuebot)
     {
         var reasons = new Dictionary<ActionDefinition, string>(ReferenceEqualityComparer.Instance);
         // What one action reads, another can send: variables are shared.
         var sends = actions.Any(a => TransferReferences.Walk(a.SubActions).Any(s => Sends(s.Type)));
         foreach (var action in actions)
-            if (OwnReason(action, sends) is { } reason) reasons[action] = reason;
+            if (OwnReason(action, sends, source) is { } reason) reasons[action] = reason;
         if (reasons.Count == 0) return reasons;
 
         for (var changed = true; changed;)
@@ -76,7 +76,7 @@ internal static class ImportReview
     internal static bool ChangesModeration(string type) =>
         type.StartsWith("automod.", StringComparison.OrdinalIgnoreCase) && StepApproval.KindOf(type) is not null;
 
-    private static string? OwnReason(ActionDefinition action, bool importSends)
+    private static string? OwnReason(ActionDefinition action, bool importSends, PayloadKind source)
     {
         foreach (var step in TransferReferences.Walk(action.SubActions))
         {
@@ -94,7 +94,8 @@ internal static class ImportReview
             if (RawRequests.Contains(step.Type)) return "Sends raw requests to another app, which can do anything that app can.";
             if (importSends && Reads.Contains(step.Type)) return "Reads files, the clipboard or your stream key, and the import can send them away.";
         }
-        return TransferReferences.Walk(action.SubActions).Any(s => s.AfterMiss is not null)
+        // Every step of Streamer.bot goes on like this, and Cuebot's importer marked them; in a Cuebot file somebody else may have.
+        return source != PayloadKind.StreamerBot && TransferReferences.Walk(action.SubActions).Any(s => s.AfterMiss is not null)
             ? "Can carry on when a program, file or viewer is missing." : null;
     }
 

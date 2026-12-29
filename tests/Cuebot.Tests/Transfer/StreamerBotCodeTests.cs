@@ -95,7 +95,7 @@ public sealed class StreamerBotCodeTests
             Sub(10, 1, ("text", "b"), ("preferredAccount", 1)),
             Sub(560, 2, ("text", "c"), ("preferredAccount", 0), ("replyId", "%msgId%")),
         ]));
-        Assert.Equal(["Bot", "Default", "Default"], main.SubActions.Select(s => s.Parameters["sendAs"]));
+        Assert.Equal(["Default", "Default", "Default"], main.SubActions.Select(s => s.Parameters["sendAs"]));
         Assert.Equal("twitch.replyToMessage", main.SubActions[2].Type);
         Assert.Equal("%msgId%", main.SubActions[2].Parameters["messageId"]);
     }
@@ -552,7 +552,7 @@ public sealed class StreamerBotCodeTests
 
         Assert.Equal(["!so", "!shoutout"], command.Commands);
         Assert.Equal(["Twitch:Message", "YouTube:Message"], command.Sources);
-        Assert.Equal((ChatPermission.Broadcaster, "Moderators"), (command.MinimumRole, Assert.Single(command.AllowedGroups)));
+        Assert.Equal((ChatPermission.Broadcaster, "@Moderators"), (command.MinimumRole, Assert.Single(command.AllowedGroups)));
         Assert.False(command.IgnoreInternal);
         Assert.Equal(5, command.GlobalCooldownSeconds);
     }

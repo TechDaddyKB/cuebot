@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using Cuebot.Core.Actions;
 using Cuebot.Core.BuiltIn;
 using Cuebot.Core.Commands;
+using Cuebot.Core.Transfer.Profile.Import;
 using static Cuebot.Core.Transfer.StreamerBot.SbJson;
 
 namespace Cuebot.Core.Transfer.StreamerBot;
@@ -278,6 +279,8 @@ public sealed class StreamerBotImporter(StreamerBotMappingTable? table = null)
                 return [Placeholder(node, "sub-action", ": " + ex.Message, children)];
             }
             if (!Has(node, SyntheticGroupKey)) Count(rule, "Sub-action", inferred);
+            // Streamer.bot goes on with the next step when a message cannot be sent or OBS is not connected.
+            CarryOnSteps.Mark([step]);
             if (flat is null) return [step];
 
             switch (step.Type)
@@ -370,7 +373,7 @@ public sealed class StreamerBotImporter(StreamerBotMappingTable? table = null)
             // Permissions: grant type 0 = Allow (only the listed users/groups), 1 = Deny (everyone except them). An
             // empty Allow list allows everyone; an empty Deny list denies everyone (the broadcaster always may).
             var users = Strings(Get(c, "permittedUsers", "allowedUsers"));
-            var groups = Strings(Get(c, "permittedGroups", "allowedGroups"));
+            var groups = Strings(Get(c, "permittedGroups", "allowedGroups")).ConvertAll(GroupName);
             if (Normalize(Str(c, "grantType")) is "1" or "deny")
             {
                 command.DeniedUsers = users;
@@ -385,6 +388,11 @@ public sealed class StreamerBotImporter(StreamerBotMappingTable? table = null)
             }
             return command;
         }
+
+        // Streamer.bot's own groups, by their name in Cuebot. Another name ("Regulars") is a group the streamer made.
+        private static string GroupName(string group) => BuiltInOnes.FirstOrDefault(g => g[1..].Equals(group.Trim(), StringComparison.OrdinalIgnoreCase)) ?? group;
+
+        private static readonly string[] BuiltInOnes = [BuiltInGroups.Moderators, BuiltInGroups.Vips, BuiltInGroups.Subscribers];
 
         /// <summary>
         /// Chat sources. Older exports list their indexes in the documented order ([0, 1] = Twitch Message, YouTube Message; 2 is
