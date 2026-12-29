@@ -64,11 +64,18 @@ internal sealed class WindowsSpeechEngine : ITtsEngine
     [SupportedOSPlatform("windows")]
     private static async Task<SynthesizedAudio> SynthesizeAsyncCore(SynthesisRequest request, CancellationToken ct)
     {
+        using var stream = new MemoryStream();
+        await SpeakToAsync(stream, request, ct).ConfigureAwait(false);
+        return SynthesizedAudio.Wav(stream.ToArray());
+    }
+
+    [SupportedOSPlatform("windows")]
+    internal static async Task SpeakToAsync(Stream stream, SynthesisRequest request, CancellationToken ct)
+    {
         using var synthesizer = new SpeechSynthesizer();
         if (!string.IsNullOrWhiteSpace(request.VoiceId)) synthesizer.SelectVoice(request.VoiceId);
         synthesizer.Rate = Math.Clamp(request.Rate, -10, 10);
         synthesizer.Volume = Math.Clamp(request.Volume, 0, 100);
-        using var stream = new MemoryStream();
         synthesizer.SetOutputToWaveStream(stream);
         var completed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         synthesizer.SpeakCompleted += (_, result) =>
@@ -85,6 +92,5 @@ internal sealed class WindowsSpeechEngine : ITtsEngine
 
         synthesizer.SetOutputToNull(); // finalizes the WAV header
         ct.ThrowIfCancellationRequested();
-        return SynthesizedAudio.Wav(stream.ToArray());
     }
 }
