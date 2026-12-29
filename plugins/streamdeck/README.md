@@ -40,7 +40,7 @@ LAN address), then enter that machine's IP as the host, the port (default 7475) 
 Cuebot's own computer). The token travels in clear text on the LAN (plain `ws://`), so
 only do this on a network you trust.
 
-**Version:** Cuebot's version plus a fourth number (`1.2.0.0` in the manifest). Raise the fourth number with every change to the
+**Version:** Cuebot's version plus a fourth number (`1.2.1.0` in the manifest). Raise the fourth number with every change to the
 plugin: the Stream Deck app ignores a file with the version it already has, without a message.
 
 **From source:** `cd streamdeck && npm ci && npm run pack` writes `dist/io.github.cuebot.streamdeck.streamDeckPlugin`.

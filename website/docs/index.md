@@ -15,7 +15,7 @@ It works with **Twitch, YouTube, Kick and Rumble**, and runs on **Windows, Linux
 
 ![Building an action in Cuebot: the Big entrance action, with three lanes that run at the same time](assets/shots/start/automation-actions.png)
 
-!!! tip "Cuebot 1.2.0 is here: bring your whole setup"
+!!! tip "Cuebot 1.2.1 is here: bring your whole setup"
     Move from another bot with your commands, points and viewers. The menu is easier to find your way in, and the phone
     apps fit every phone and tablet. See [What's new](guides/start/whats-new.md). If something doesn't work the way these
     pages say, please [tell us about it](https://github.com/TechDaddyKB/cuebot/issues/new/choose).
