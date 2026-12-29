@@ -29,7 +29,11 @@ public partial class ImportExportView : UserControl
         };
         ImportPane.AddHandler(DragDrop.DragOverEvent, OnDragOver);
         ImportPane.AddHandler(DragDrop.DropEvent, OnDrop);
-        AttachedToVisualTree += (_, _) => Dispatcher.UIThread.Post(() => _ = Vm?.Folder?.LookAsync());
+        AttachedToVisualTree += (_, _) => Dispatcher.UIThread.Post(() =>
+        {
+            Vm?.ShowWaiting();
+            _ = Vm?.Folder?.LookAsync();
+        });
     }
 
     private void OnDragOver(object? sender, DragEventArgs e)

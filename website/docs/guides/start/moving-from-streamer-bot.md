@@ -42,7 +42,8 @@ changes, so you can go on using Streamer.bot.
    close the review.
 
 **Is Streamer.bot on another computer?** Click **Choose a zip…** and pick one of the backups Streamer.bot made itself, in
-its `backup` folder. Or zip the whole Streamer.bot folder there and pick that zip.
+its `backup` folder. Or zip the whole Streamer.bot folder there and pick that zip. Only the zip of the whole folder also
+has your sounds, pictures and web pages.
 
 You can do this again later, for example on the day you switch. What you already have is not added twice. Choose
 **Use Streamer.bot's** then, so points and counters get their newest values.
@@ -72,6 +73,9 @@ notes say what does not.
 - **Your sign-ins.** Cuebot never opens the file they are in. [Sign in again](#after-the-import) after the import.
 - **Rewards made by Streamer.bot** still start your actions and are counted. But Twitch and Kick let only the app that made
   a reward change it. To edit, pause or refund it from Cuebot, make it again in Cuebot.
+- **Your Twitch bot account.** Until you sign it in again, messages it should send come from your own account. That is so
+  for messages with Streamer.bot's **fallback** on. The others are not sent while the bot account is
+  missing.
 - Files your actions use from other folders stay where they are. A backup zip has no sounds and pictures. On another
   computer, copy the files and [pick the new place](#settle-what-it-needs).
 - Lists Cuebot has no page for, like past raids and hype trains. The notes name each of them.
@@ -166,6 +170,7 @@ While **Settings › Settings › Backups** › **Back up before an import repla
 makes a [backup](../help/backups.md) of your data folder before an import overwrites anything, so you can go back. If
 that backup fails, nothing is imported yet: the card **Import without a backup?** asks first, with **Cancel** and
 **Import without a backup**. A whole Streamer.bot folder always gets a backup first, also when that box is not ticked.
+Cuebot keeps the newest two of those, however many other backups it makes.
 
 An import is all or nothing. If something cannot be saved, for example because the disk is full, Cuebot puts everything
 back as it was and tells you what went wrong.
@@ -189,7 +194,11 @@ runs need.
 
 <!-- SHOT-NEEDED: Enable imported items list, and the "Switch on only the ready ones" question -->
 
-Click **Switch on ticked**, or **Leave all off** to do it later on the Actions, Commands and Timers pages.
+A command only does something when its action is on too. So a command cannot be ticked while its action is off. Tick the
+action, and Cuebot ticks its command with it.
+
+Click **Switch on ticked**, or **Leave all off** to do it later on the Actions, Commands and Timers pages. You do not have
+to do it all at once: what is still off is listed again on the **Import** tab, also after you restart Cuebot.
 
 ### Read the import report
 

@@ -258,7 +258,7 @@ public sealed class ImportExportViewModel : PageViewModel
         if (plan is not null) ShowItems(plan);
         if (folder is not null)
         {
-            PreviewHeader = (folder.Source.Root is null ? "From your Streamer.bot zip" : "From your Streamer.bot folder")
+            PreviewHeader = (folder.Source.IsZip ? "From your Streamer.bot zip" : "From your Streamer.bot folder")
                 + (folder.Source.SavedAt is { } saved ? $" · last saved {saved.ToLocalTime():d MMMM yyyy}" : "");
             if (folder.Parts.Count > 0) ImportStatus = (plan is null ? "" : ImportStatus + " ") + "Look at Also in this folder, too.";
         }
@@ -321,16 +321,7 @@ public sealed class ImportExportViewModel : PageViewModel
             else if (withoutBackup) ResultLines.Add("No backup was made before this import.");
             _imported = changes;
             foreach (var item in changes.Unresolved) UnresolvedLines.Add(Line(item));
-            foreach (var item in changes.SwitchedOff)
-            {
-                var row = new EnableItemViewModel(item);
-                row.PropertyChanged += (_, e) =>
-                {
-                    if (e.PropertyName == nameof(EnableItemViewModel.IsSelected)) EnableProblem = null;   // it asked about other ticks
-                    EnableCommand.NotifyCanExecuteChanged();
-                };
-                EnableItems.Add(row);
-            }
+            ShowEnableItems(changes.SwitchedOff);
             if (HasEnableItems) ImportStatus += " Everything that starts by itself is switched off. Pick what to switch on under Enable imported items.";
         }
         catch (ImportBackupException ex)
@@ -354,6 +345,60 @@ public sealed class ImportExportViewModel : PageViewModel
         }
     }
 
+    private void ShowEnableItems(IReadOnlyCollection<ImportedOffItem> items)
+    {
+        EnableItems.Clear();
+        var rows = items.Select(i => new EnableItemViewModel(i)).ToList();
+        var starts = _transfer.StartedBy(items);
+        foreach (var row in rows)
+        {
+            row.Starts = [.. rows.Where(r => r.Item.Kind == TransferKind.Action && starts[row.Item.Id].Contains(r.Item.Id))];
+            // A command that starts something Cuebot cannot do yet would only be silent in chat.
+            if (row.StartsNothing) row.IsSelected = false;
+        }
+        foreach (var row in rows)
+        {
+            row.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName != nameof(EnableItemViewModel.IsSelected)) return;
+                EnableProblem = null;   // it asked about other ticks
+                foreach (var starter in EnableItems.Where(r => r.Starts.Contains(row)))
+                {
+                    if (row.IsSelected && starter.CanTickItself) starter.IsSelected = true;
+                    else if (starter.StartsNothing) starter.IsSelected = false;
+                    starter.RaiseNote();
+                }
+                EnableCommand.NotifyCanExecuteChanged();
+            };
+            EnableItems.Add(row);
+        }
+    }
+
+    /// <summary>The page is shown: what an earlier import left off is offered again, until it is on or the user leaves it off.</summary>
+    public void ShowWaiting()
+    {
+        if (HasReport || HasEnableItems || _importing) return;
+        var waiting = _transfer.Waiting();
+        if (waiting.Count == 0) return;
+        var needs = _transfer.Recheck(waiting);
+        ShowEnableItems([.. waiting]);
+        ShowNeeds(needs);
+        RaisePlanChanged();
+    }
+
+    private void ShowNeeds(IReadOnlyList<ImportUnresolvedItem> now)
+    {
+        UnresolvedLines.Clear();
+        foreach (var item in now) UnresolvedLines.Add(Line(item));
+        foreach (var row in EnableItems)
+        {
+            var before = row.HasNeeds;
+            row.Needs = now.FirstOrDefault(u => u.Id == row.Item.Id)?.Needs ?? [];
+            if (row.HasNeeds && !before) row.IsSelected = false;
+            else if (!row.HasNeeds && before && row.CanTickItself && !row.StartsNothing) row.IsSelected = true;   // it only waited for this
+        }
+    }
+
     private void CancelImport()
     {
         BackupProblem = null;
@@ -374,6 +419,9 @@ public sealed class ImportExportViewModel : PageViewModel
             {
                 var waiting = _transfer.Recheck(picked).Select(u => u.Id).ToHashSet();
                 picked.RemoveAll(i => waiting.Contains(i.Id));
+                // Nor what only starts one that stays off.
+                var on = picked.Select(i => i.Id).ToHashSet();
+                picked.RemoveAll(i => EnableItems.First(r => r.Item == i).Starts is { Count: > 0 } starts && starts.All(s => EnableItems.Contains(s) && !on.Contains(s.Item.Id)));
             }
             if (picked.Count == 0)
             {
@@ -396,7 +444,12 @@ public sealed class ImportExportViewModel : PageViewModel
             return;
         }
         ResultLines.Add(ImportStatus);
-        foreach (var row in EnableItems.Where(i => picked.Contains(i.Item)).ToList()) EnableItems.Remove(row);
+        foreach (var row in EnableItems.Where(i => picked.Contains(i.Item)).ToList())
+        {
+            EnableItems.Remove(row);
+            row.IsOn = true;
+        }
+        foreach (var row in EnableItems) row.RaiseNote();
         RaisePlanChanged();
     }
 
@@ -410,12 +463,9 @@ public sealed class ImportExportViewModel : PageViewModel
         {
             RefreshNeeds();
         }
-        else if (_imported is { } imported)
+        else
         {
-            var now = _transfer.Recheck(imported);
-            UnresolvedLines.Clear();
-            foreach (var item in now) UnresolvedLines.Add(Line(item));
-            foreach (var row in EnableItems) row.Needs = now.FirstOrDefault(u => u.Id == row.Item.Id)?.Needs ?? [];
+            ShowNeeds(_imported is { } imported ? _transfer.Recheck(imported) : _transfer.Recheck([.. EnableItems.Select(r => r.Item)]));
         }
         RaisePlanChanged();
     }
@@ -463,6 +513,7 @@ public sealed class ImportExportViewModel : PageViewModel
 
     private void LeaveOff()
     {
+        _transfer.LeaveOff(EnableItems.Select(r => r.Item));
         EnableItems.Clear();
         EnableProblem = null;
         ImportStatus = "Left switched off. You can switch them on later on the Actions, Commands and Timers pages.";
@@ -830,14 +881,38 @@ public sealed class EnableItemViewModel(ImportedOffItem item) : ObservableObject
 {
     // Code, programs and the like need the user's own tick; so does what its author had switched off, or misses something.
     private bool _isSelected = item.WasOn && !item.NeedsReview && item.Unresolved.Count == 0;
+    private bool _isOn;
     private IReadOnlyList<ImportDependency> _needs = item.Unresolved;
 
     public ImportedOffItem Item { get; } = item;
     public string Text { get; } = $"{item.Name} ({item.Kind.ToString().ToLowerInvariant()})";
     public bool NeedsReview => Item.NeedsReview;
 
-    public string Note { get; } = item.NeedsReview ? item.ReviewReason + " Tick it only after you have read it on the Actions page."
-        : item.WasOn ? "" : "Was switched off in the import.";
+    /// <summary>For a command or timer: the actions it starts that came in switched off, too.</summary>
+    public IReadOnlyList<EnableItemViewModel> Starts { get; internal set; } = [];
+
+    /// <summary>It was switched on from the list.</summary>
+    internal bool IsOn
+    {
+        get => _isOn;
+        set => _isOn = value;
+    }
+
+    /// <summary>Nothing speaks against switching it on once what it needs is there.</summary>
+    internal bool CanTickItself => Item is { WasOn: true, NeedsReview: false };
+
+    /// <summary>Everything it starts is off and not ticked.</summary>
+    internal bool StartsNothing => Starts.Count > 0 && Starts.All(s => !s.IsOn && !s.IsSelected);
+
+    internal void RaiseNote()
+    {
+        OnPropertyChanged(nameof(Note));
+        OnPropertyChanged(nameof(HasNote));
+    }
+
+    public string Note => Item.NeedsReview ? Item.ReviewReason + " Tick it only after you have read it on the Actions page."
+        : StartsNothing ? $"Does nothing until you also switch on {string.Join(" or ", Starts.Take(3).Select(s => s.Item.Name))}."
+        : Item.WasOn ? "" : "Was switched off in the import.";
     public bool HasNote => Note.Length > 0;
 
     /// <summary>What it needs that is missing or was not checked; switching it on asks first.</summary>

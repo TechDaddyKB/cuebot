@@ -52,6 +52,10 @@ public sealed class BackupService
     /// <summary>The reason of the backup of what a newer version had written, made when its update was undone: pinned as well.</summary>
     public const string UndoneUpdateReason = "undone-update";
 
+    /// <summary>The reason of the backup before everything from another bot came in. The newest <see cref="KeepBeforeMove"/> stay, whatever "keep the newest" says.</summary>
+    public const string BeforeMoveReason = "before-move";
+    private const int KeepBeforeMove = 2;
+
     /// <summary>In a zip's comment: the files that were there but could not be read, so a restore leaves them alone.</summary>
     private const string SkippedComment = "cuebot-skipped:";
 
@@ -291,7 +295,10 @@ public sealed class BackupService
     {
         var keep = Math.Max(1, Keep());
         var pending = PendingRestore;
-        foreach (var old in List().Where(b => !b.IsPinned).Skip(keep).Where(b => !MustKeep(b, pending)))
+        var all = List();
+        // A few starts must not push out the only way back to how it was before a move.
+        var moves = all.Where(b => b.Reason == BeforeMoveReason).Take(KeepBeforeMove).ToHashSet();
+        foreach (var old in all.Where(b => !b.IsPinned).Skip(keep).Where(b => !moves.Contains(b) && !MustKeep(b, pending)))
         {
             try { File.Delete(old.Path); }
             catch (IOException) { }

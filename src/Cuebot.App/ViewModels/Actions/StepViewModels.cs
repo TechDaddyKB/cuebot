@@ -376,6 +376,7 @@ internal static class Summaries
             .Where(d => d.Kind != ParameterKind.Code)
             .Select(d => (d, value: values.TryGetValue(d.Key, out var v) ? v : d.DefaultValue))
             .Where(x => !string.IsNullOrWhiteSpace(x.value))
+            .Select(x => x with { value = x.d.NameOf?.Invoke(x.value) ?? x.value })
             .Select(x => x.d.Kind == ParameterKind.Boolean ? (x.value == "true" ? x.d.Label : null) : withLabels ? $"{x.d.Label}: {x.value}" : x.value)
             .OfType<string>()
             .Select(v => v.ReplaceLineEndings(" "))

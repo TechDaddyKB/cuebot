@@ -53,8 +53,13 @@ public sealed partial class TopSpendersViewModel : PageViewModel
         _loading = false;
         _now = today ?? (() => DateTime.Today);
         _today = _now();
-        ledger.Changed += () => OnUi(Refresh);
+        ledger.Changed += () => OnUi(() =>
+        {
+            Refresh();
+            ShowHistory();
+        });
         Refresh();
+        ShowHistory();
     }
 
     public ObservableCollection<TopSpenderRowViewModel> Rows { get; } = [];
@@ -210,6 +215,12 @@ public sealed partial class TopSpendersViewModel : PageViewModel
             s.IgnoredUsers = IgnoredUsers.Split([',', ';', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
                 .Select(u => u.TrimStart('@')).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         });
+    }
+
+    /// <summary>After an import there is history, but no stream yet: an empty page would look like a failed import.</summary>
+    private void ShowHistory()
+    {
+        if (IsEmpty && _ledger.CurrentSession is null && _ledger.Platforms().Any() && Period == SpendingPeriods.Choices[0]) Period = SpendingPeriods.Choices[^1];
     }
 
     internal void Refresh()

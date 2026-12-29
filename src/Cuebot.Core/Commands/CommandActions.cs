@@ -33,6 +33,7 @@ public sealed class CommandTriggers(CommandStore store) : ITriggerProvider
                 new ParameterDescriptor("command", "Command")
                 {
                     Suggestions = () => store.Snapshot.Select(c => c.Name),
+                    NameOf = id => Guid.TryParse(id, out var known) ? store.Get(known)?.Name : null,
                     Help = "Command name (or id); leave empty for every command",
                 },
             ],

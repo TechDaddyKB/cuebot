@@ -177,6 +177,50 @@ public sealed class StreamerBotFolderPageTests : IAsyncDisposable
     }
 
     [AvaloniaFact]
+    public async Task What_stays_off_is_offered_again_and_a_command_waits_for_its_action()
+    {
+        MakeFolder();
+        // "Hi" starts an action that needs Twitch, "Bye" one that needs nothing.
+        File.WriteAllText(Path.Combine(Sb, "data", "actions.json"), """
+            {"version":24,"queues":[],"actions":[
+            {"id":"11111111-1111-1111-1111-111111111111","enabled":true,"name":"Greet","triggers":[{"id":"33333333-3333-3333-3333-333333333331","type":401,"enabled":true,"commandId":"22222222-2222-2222-2222-222222222222"}],
+             "subActions":[{"id":"33333333-3333-3333-3333-333333333341","type":10,"enabled":true,"index":0,"text":"hi","useBot":true,"fallback":true}]},
+            {"id":"11111111-1111-1111-1111-111111111112","enabled":true,"name":"Wave","triggers":[{"id":"33333333-3333-3333-3333-333333333332","type":401,"enabled":true,"commandId":"22222222-2222-2222-2222-222222222223"}],"subActions":[]}]}
+            """);
+        File.WriteAllText(Path.Combine(Sb, "data", "commands.json"), """
+            {"version":7,"commands":[{"id":"22222222-2222-2222-2222-222222222222","name":"Hi","enabled":true,"command":"!hi","sources":1},{"id":"22222222-2222-2222-2222-222222222223","name":"Bye","enabled":true,"command":"!bye","sources":1}]}
+            """);
+        await Folder.ChooseAsync(Sb);
+        await _vm.ImportCommand.ExecuteAsync(null);
+        EnableItemViewModel Row(string name) => _vm.EnableItems.Single(i => i.Item.Name == name);
+        Assert.True(Row("Greet").HasNeeds);
+        Assert.Equal(["Bye", "Wave"], _vm.EnableItems.Where(i => i.IsSelected).Select(i => i.Item.Name).Order(StringComparer.Ordinal));
+        Assert.Contains("Greet", Row("Hi").Note);
+
+        Row("Greet").IsSelected = true;   // its command comes along
+        Assert.True(Row("Hi").IsSelected);
+        Assert.False(Row("Hi").HasNote);
+        await _vm.EnableCommand.ExecuteAsync(null);
+        Assert.True(_vm.HasEnableProblem);
+        await _vm.EnableReadyCommand.ExecuteAsync(null);
+        Assert.Equal(["Greet", "Hi"], _vm.EnableItems.Select(i => i.Item.Name).Order(StringComparer.Ordinal));
+        Assert.False(Get<CommandStore>().Snapshot.Single(c => c.Name == "Hi").Enabled);
+
+        // Another day.
+        _vm.ClearImportCommand.Execute(null);
+        Assert.False(_vm.HasEnableItems);
+        var later = new ImportExportViewModel(Get<TransferService>(), Get<ProfileService>(), Get<CommandStore>(), Get<GlobalVariables>(), _clipboard, null, Folder);
+        later.ShowWaiting();
+        Assert.Equal(["Greet", "Hi"], later.EnableItems.Select(i => i.Item.Name).Order(StringComparer.Ordinal));
+        Assert.True(later.HasUnresolved);
+        Assert.DoesNotContain(later.EnableItems, i => i.IsSelected);
+        later.LeaveOffCommand.Execute(null);
+        later.ClearImportCommand.Execute(null);
+        later.ShowWaiting();
+        Assert.False(later.HasEnableItems);
+    }
+
+    [AvaloniaFact]
     public async Task A_folder_with_only_other_data_and_one_without_it_both_work()
     {
         var part = new FakePart("viewers", 20, "Viewers", "2 viewers.");

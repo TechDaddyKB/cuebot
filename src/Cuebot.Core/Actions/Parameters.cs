@@ -42,6 +42,9 @@ public sealed record ParameterDescriptor(string Key, string Label, ParameterKind
     /// <summary>Live suggestions for text fields (e.g. OBS scene names, voice aliases).</summary>
     public Func<IEnumerable<string>>? Suggestions { get; init; }
 
+    /// <summary>The name of what an id stands for, for the summary on a card (imports store ids, so a new name changes nothing). Null for anything else.</summary>
+    public Func<string, string?>? NameOf { get; init; }
+
     /// <summary>Syntax for <see cref="ParameterKind.Code"/>: "csharp" or "python".</summary>
     public string? Language { get; init; }
 

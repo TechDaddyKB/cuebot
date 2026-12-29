@@ -19,6 +19,36 @@ public sealed class TransferService(ProfileService profile, CommandStore command
     public const string MappingFileName = "streamerbot-mapping.json";
 
     private readonly SemaphoreSlim _applying = new(1, 1);
+    private readonly ImportWaiting _waiting = new(paths, log);
+
+    /// <summary>What earlier imports brought in that is still switched off, also after a restart. Ones that are on or gone by now are forgotten.</summary>
+    public IReadOnlyList<ImportedOffItem> Waiting()
+    {
+        var all = _waiting.Items(ActiveProfile?.Invoke().Id);
+        if (all.Count == 0) return all;
+        var now = profile.Snapshot;
+        var off = now.Actions.Where(a => !a.Enabled).Select(a => a.Id).Concat(now.Timers.Where(t => !t.Enabled).Select(t => t.Id))
+            .Concat((now.TimerGroups ?? []).Where(g => !g.Enabled).Select(g => g.Id)).Concat(commands.Snapshot.Where(c => !c.Enabled).Select(c => c.Id)).ToHashSet();
+        _waiting.Remove(all.Where(i => !off.Contains(i.Id)).Select(i => i.Id));
+        return [.. all.Where(i => off.Contains(i.Id))];
+    }
+
+    /// <summary>The user wants these to stay off, so they are not offered again.</summary>
+    public void LeaveOff(IEnumerable<ImportedOffItem> items) => _waiting.Remove(items.Select(i => i.Id));
+
+    /// <summary>The actions a command or timer starts, by its id: without one of them switched on it does nothing.</summary>
+    public ILookup<Guid, Guid> StartedBy(IReadOnlyCollection<ImportedOffItem> items)
+    {
+        var starters = items.Where(i => i.Kind is TransferKind.Command or TransferKind.Timer).ToList();
+        return (from action in profile.Snapshot.Actions
+                from trigger in action.Triggers
+                where trigger.Enabled && TransferReferences.TriggerRefs.ContainsKey(trigger.Type)
+                let reference = TransferReferences.TriggerRefs[trigger.Type]
+                let value = trigger.Settings.GetValueOrDefault(reference.Key)?.Trim() ?? ""
+                from starter in starters
+                where starter.Kind == reference.Kind && (Guid.TryParse(value, out var id) ? id == starter.Id : value.Equals(starter.Name, StringComparison.OrdinalIgnoreCase))
+                select (starter.Id, Action: action.Id)).Distinct().ToLookup(s => s.Id, s => s.Action);
+    }
 
     public TransferBundle Export(ExportSelection selection) =>
         BundleExporter.Create(profile.Snapshot, commands.Snapshot, globals.Snapshot(), selection);
@@ -146,6 +176,7 @@ public sealed class TransferService(ProfileService profile, CommandStore command
     {
         var ids = changes.Actions.Select(a => a.Id).ToHashSet();
         foreach (var item in changes.SwitchedOff) (item.ImportedActions, item.ProfileId) = (ids, profileId);
+        _waiting.Add(changes.SwitchedOff);
         try
         {
             changes.Unresolved = Check(ids);

@@ -206,6 +206,7 @@
               <Border x:Name="EnableCard" Classes="card" IsVisible="{Binding HasEnableItems}">
                 <StackPanel Spacing="8">
                   <TextBlock Classes="h2" Text="Enable imported items" />
+                  <TextBlock Classes="muted" TextWrapping="Wrap" Text="You do not have to do everything now: this list is here again the next time you open this page." />
                   <TextBlock Classes="muted" TextWrapping="Wrap" Text="These came in switched off. Ticked ones are switched on when you press the button. Read anything with code or programs before you tick it." />
                   <ItemsControl x:Name="EnableList" ItemsSource="{Binding EnableItems}">
                     <ItemsControl.ItemTemplate>

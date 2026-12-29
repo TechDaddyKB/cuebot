@@ -276,6 +276,19 @@ public sealed class BackupServiceTests : IDisposable
     }
 
     [Fact]
+    public void The_way_back_to_before_a_move_outlasts_many_starts()
+    {
+        _keep = 3;
+        var service = Service();
+        foreach (var reason in (string[])[BackupService.BeforeMoveReason, BackupService.BeforeMoveReason, BackupService.BeforeMoveReason, .. Enumerable.Repeat("startup", 5)])
+        {
+            service.Create(reason);
+            _now = _now.AddMinutes(1);
+        }
+        Assert.Equal(["startup", "startup", "startup", BackupService.BeforeMoveReason, BackupService.BeforeMoveReason], service.List().Select(b => b.Reason));
+    }
+
+    [Fact]
     public void Two_backups_in_the_same_second_do_not_collide()
     {
         var service = Service();
