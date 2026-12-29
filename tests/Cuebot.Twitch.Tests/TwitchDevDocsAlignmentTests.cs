@@ -249,6 +249,20 @@ public sealed class TwitchDevDocsAlignmentTests
             new TwitchEventRouter(TimeProvider.System, () => "1337", () => "", new SentMessageTracker()), new EventBus(log), log,
             (state, message) => { lock (states) states.Add((state, message)); });
 
+    /// <summary>Twitch closes a session that has no subscription after 10 seconds, and the watched channels need requests of their own.</summary>
+    [Fact]
+    public async Task The_accounts_own_events_are_subscribed_before_the_watched_channels_are_worked_out()
+    {
+        var subscribed = 0;
+        var before = -1;
+        var http = new FakeHttpHandler(_ => { subscribed++; return FakeHttpHandler.Json(HttpStatusCode.Accepted, "{}"); });
+        var listener = Listener(http, new AppLog(), [], more: _ => { before = subscribed; return Task.FromResult<IReadOnlyList<EventSubSubscriptionSpec>>([]); });
+
+        await listener.OnSessionStartedAsync("s1", default);
+
+        Assert.Equal(2, before);
+    }
+
     [Fact]
     public async Task A_revoked_subscription_becomes_unavailable_and_a_withdrawn_sign_in_is_an_error()
     {

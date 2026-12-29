@@ -80,6 +80,21 @@ public sealed class GiveawayAndStoreTests : IDisposable
     }
 
     [Fact]
+    public void Joining_and_buying_work_in_a_reply()
+    {
+        _points.Add("Twitch", "ann-id", "Ann", 100);
+        using var giveaways = Giveaways();
+        giveaways.Open(new GiveawayOptions { Title = "A game" });
+        _bus.Publish(Commands.Chat.Reply("!join", "Ann", "ann-id"));
+        Assert.Equal(["Ann"], giveaways.Entrants.Select(e => e.UserName));
+
+        using var store = new PointsStore(null, _log, _bus, _points, _feed, _clock);
+        store.Add(new StoreItem { Name = "Song", Cost = 100 });
+        _bus.Publish(Commands.Chat.Reply("!redeem song", "Ann", "ann-id"));
+        Assert.Equal(0, Balance("Twitch", "Ann"));
+    }
+
+    [Fact]
     public void Draws_are_weighted_unique_and_can_add_one_more()
     {
         using var giveaways = Giveaways(seed: 7);

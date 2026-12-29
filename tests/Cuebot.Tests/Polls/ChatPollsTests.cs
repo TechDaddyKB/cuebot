@@ -110,6 +110,21 @@ public sealed class ChatPollsTests : IDisposable
     }
 
     [Fact]
+    public void The_vote_command_counts_in_a_reply_and_a_bare_number_does_not()
+    {
+        var (tracker, polls) = Create();
+        using (tracker)
+        using (polls)
+        {
+            polls.SetCommands("!vote", null, numbersVote: true);
+            polls.StartPoll("Snack?", ["Chips", "Fruit"], 30);
+            _bus.Publish(Commands.Chat.Reply("!vote 2", "Ann", "ann-id"));
+            _bus.Publish(Commands.Chat.Reply("1", "Bob", "bob-id"));   // answers the person, not the poll
+            Assert.Equal([0L, 1], Votes(tracker.Current.Single()));
+        }
+    }
+
+    [Fact]
     public void A_poll_ends_when_its_time_is_up_and_numbers_can_vote()
     {
         var (tracker, polls) = Create();

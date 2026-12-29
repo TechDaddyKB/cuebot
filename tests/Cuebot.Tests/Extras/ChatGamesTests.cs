@@ -57,9 +57,10 @@ public sealed class ChatGamesTests
         }
 
         public void Say(string text, string id = "a", string platform = "twitch", ChatRoles role = ChatRoles.None,
-            string? name = null, string? message = null, int age = 0, bool bot = false)
+            string? name = null, string? message = null, int age = 0, bool bot = false, bool reply = false)
         {
-            var args = Chat.Message(text, name ?? id, id, platform, role).Args.ToDictionary();
+            var args = (reply ? Chat.Reply(text, name ?? id, id) : Chat.Message(text, name ?? id, id, platform, role)).Args.ToDictionary();
+            text = (string)args["message"]!;
             args["isBot"] = bot;
             Bus.Publish(new BotEvent(ChatHub.MessageEvent, args)
             {
@@ -98,6 +99,17 @@ public sealed class ChatGamesTests
         t.Say("!spin 50");
         Assert.Equal(100, t.Balance());
         Assert.Empty(t.Said);
+    }
+
+    [Fact]
+    public void A_game_command_sent_as_a_reply_plays()
+    {
+        using var t = new Table();
+        t.Fund();
+        t.Add(ChatGameKind.Spin);
+        t.Say("!spin 50", reply: true);
+        Assert.NotEqual(100, t.Balance());
+        Assert.Single(t.Said);
     }
 
     [Fact]
