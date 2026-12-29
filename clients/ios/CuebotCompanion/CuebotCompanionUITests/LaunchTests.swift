@@ -117,14 +117,7 @@ final class LaunchTests: XCTestCase {
             }
         }
         XCTAssertTrue(stable, "Feedback field never settled in the visible part of the form")
-        // An open keyboard is not enough: it can still belong to the field before this one.
-        func hasKeyboard() -> Bool { field.value(forKey: "hasKeyboardFocus") as? Bool ?? false }
-        for _ in 0..<3 where !hasKeyboard() {
-            field.tap()
-            let deadline = Date().addingTimeInterval(5)
-            while !hasKeyboard() && Date() < deadline { try await Task.sleep(for: .milliseconds(200)) }
-        }
-        XCTAssertTrue(hasKeyboard(), "Feedback field did not receive keyboard focus")
+        field.tapUntilItHasTheKeyboard()
     }
 
     @MainActor
@@ -158,11 +151,11 @@ final class LaunchTests: XCTestCase {
         if app.buttons["Enter the details instead"].waitForExistence(timeout: 3) { app.buttons["Enter the details instead"].tap() }
         let host = app.textFields["pair-host"]
         XCTAssertTrue(host.waitForExistence(timeout: wait))
-        host.tap()
+        host.tapUntilItHasTheKeyboard()
         host.typeText("127.0.0.1")
         let token = app.secureTextFields["pair-token"]
         if !token.isHittable { host.swipeUp() }
-        token.tap()
+        token.tapUntilItHasTheKeyboard()
         token.typeText("test-token")
         app.buttons["pair-confirm"].tap()
         let row = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "127.0.0.1:7475")).firstMatch
@@ -205,5 +198,20 @@ enum SideMenuHelper {
     static func waitUntilGone(_ element: XCUIElement, timeout: TimeInterval) -> Bool {
         let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: element)
         return XCTWaiter.wait(for: [gone], timeout: timeout) == .completed
+    }
+}
+
+extension XCUIElement {
+    /// Taps a field until it can be typed in. A slow simulator can swallow the first tap, for example while a menu closes,
+    /// and an open keyboard is not enough: it can still belong to another field.
+    @MainActor
+    func tapUntilItHasTheKeyboard(file: StaticString = #filePath, line: UInt = #line) {
+        func hasKeyboard() -> Bool { value(forKey: "hasKeyboardFocus") as? Bool ?? false }
+        for _ in 0..<3 where !hasKeyboard() {
+            tap()
+            let deadline = Date().addingTimeInterval(5)
+            while !hasKeyboard() && Date() < deadline { RunLoop.current.run(until: Date().addingTimeInterval(0.2)) }
+        }
+        XCTAssertTrue(hasKeyboard(), "The field did not get the keyboard", file: file, line: line)
     }
 }
