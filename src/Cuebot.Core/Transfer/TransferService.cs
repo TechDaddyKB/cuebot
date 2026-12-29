@@ -45,7 +45,22 @@ public sealed class TransferService(ProfileService profile, CommandStore command
         {
             (bundle, report) = new StreamerBotImporter(MappingTable()).Convert(payload.Json);
         }
-        var plan = BundleImporter.Preview(bundle, CurrentTarget(), payload.Kind, report);
+        return Preview(bundle, payload.Kind, report);
+    }
+
+    /// <summary>The same for the JSON of a Streamer.bot folder.</summary>
+    internal ImportPlan PreviewStreamerBot(string json)
+    {
+        var (bundle, report) = new StreamerBotImporter(MappingTable()).Convert(json);
+        return Preview(bundle, PayloadKind.StreamerBot, report);
+    }
+
+    /// <summary>A plan without items, for an import that only has other data.</summary>
+    internal ImportPlan Empty() => Preview(new TransferBundle(), PayloadKind.StreamerBot, new ImportReport());
+
+    private ImportPlan Preview(TransferBundle bundle, PayloadKind kind, ImportReport report)
+    {
+        var plan = BundleImporter.Preview(bundle, CurrentTarget(), kind, report);
         if (registry?.Invoke() is { } known) FlagUnknownTypes(plan, known);
         plan.ProfileId = ActiveProfile?.Invoke().Id;
         return plan;
@@ -111,11 +126,11 @@ public sealed class TransferService(ProfileService profile, CommandStore command
         {
             ThrowIfOtherProfile(plan.ProfileId);
             var replaces = plan.Items.Any(i => i.Include && i.HasConflict && i.Mode == ImportMode.Overwrite);
-            var backup = replaces && options?.ContinueWithoutBackup != true ? await BackUpAsync().ConfigureAwait(false) : null;
+            var backup = (replaces || options?.Backup is not null) && options?.ContinueWithoutBackup != true ? await BackUpAsync(options?.Backup ?? BackupBeforeReplace).ConfigureAwait(false) : null;
             var changes = BundleImporter.Resolve(plan, CurrentTarget());   // after the backup, which can take a while
             changes.Backup = backup;
             ThrowIfOtherProfile(plan.ProfileId);   // the backup can take a while
-            await WriteAsync(changes).ConfigureAwait(false);
+            await WriteAsync(changes, options?.Also).ConfigureAwait(false);
             ReportUnresolved(changes, plan.ProfileId);
             log?.Info("Import", $"Imported '{plan.Bundle.Header.Name}': {changes.Summary}");
             return changes;
@@ -181,9 +196,9 @@ public sealed class TransferService(ProfileService profile, CommandStore command
         return count;
     }
 
-    private async Task<string?> BackUpAsync()
+    private async Task<string?> BackUpAsync(Func<string?>? make)
     {
-        if (BackupBeforeReplace is not { } backup) return null;
+        if (make is not { } backup) return null;
         try
         {
             return await Task.Run(() =>
@@ -204,7 +219,7 @@ public sealed class TransferService(ProfileService profile, CommandStore command
     /// Commands, then globals, then the profile (whose actions use them), each saved to disk before the next. When one
     /// fails, that one and the earlier ones are put back.
     /// </summary>
-    private async Task WriteAsync(ImportChanges changes)
+    private async Task WriteAsync(ImportChanges changes, Func<ImportChanges, Task>? also)
     {
         var undo = new Stack<(string Store, Func<Task<Exception?>> Undo)>();
         var store = "";
@@ -255,10 +270,14 @@ public sealed class TransferService(ProfileService profile, CommandStore command
                 }).ConfigureAwait(false);
                 ThrowIfUnsaved(profile.TrySave());
             }
+
+            store = "viewers, counters and settings";
+            if (also is not null) await also(changes).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
             var kept = new List<string>();
+            if (ex is StreamerBot.Folder.ImportPartsNotPutBackException) kept.Add(store);
             var saving = "";
             while (undo.TryPop(out var step))
             {

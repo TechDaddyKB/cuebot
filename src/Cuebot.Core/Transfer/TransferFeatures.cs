@@ -34,6 +34,8 @@ public static class TransferFeatures
         });
         services.AddSingleton(sp => new Profile.SourceProfileReader(sp.GetRequiredService<AppPaths>(), sp.GetService<AppLog>()));
         services.AddProfileImport();
+        services.AddSingleton(sp => new StreamerBot.Folder.StreamerBotFolderImport(sp.GetRequiredService<TransferService>(),
+            sp.GetServices<StreamerBot.Folder.IStreamerBotPart>, sp.GetRequiredService<AppLog>()));
         services.AddSingleton<IImportDependencySource>(sp => new CoreDependencySource(sp.GetServices<ImportAccount>, sp.GetServices<IConnectionStatus>,
             sp.GetService<OverlayStore>, sp.GetService<ElementStore>));
         services.AddSingleton<IScriptFunctionProvider>(sp => new TransferScriptFunctions(sp.GetRequiredService<TransferService>(),

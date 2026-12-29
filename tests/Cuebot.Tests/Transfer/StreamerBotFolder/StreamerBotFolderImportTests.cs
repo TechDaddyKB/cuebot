@@ -1,0 +1,148 @@
+using Cuebot.Core.Transfer;
+using Cuebot.Core.Transfer.StreamerBot.Folder;
+using LiteDB;
+
+namespace Cuebot.Tests.Transfer.StreamerBotFolder;
+
+public sealed class StreamerBotFolderImportTests : IDisposable
+{
+    private readonly SbFolder _folder = new();
+    private readonly TransferTestEnv _env = new();
+    private readonly List<IStreamerBotPart> _parts = [];
+
+    private StreamerBotFolderImport Import(Func<string?>? backup = null) => new(_env.Service, () => _parts, _env.Log) { Backup = backup };
+
+    public void Dispose()
+    {
+        _env.Dispose();
+        _folder.Dispose();
+    }
+
+    [Theory]
+    [InlineData("folder")]
+    [InlineData("data")]
+    [InlineData("program")]
+    [InlineData("backup zip")]
+    [InlineData("folder zip")]
+    public void Every_way_to_point_at_it_reads_the_same(string kind)
+    {
+        _folder.Basics().Table("globals.db", "globals", new BsonDocument { ["_id"] = "deaths", ["value"] = 12, ["lastWrite"] = DateTime.UtcNow });
+        File.WriteAllText(Path.Combine(_folder.Root, "Streamer.bot.exe"), "");
+        var source = StreamerBotSource.Open(kind switch
+        {
+            "folder" => _folder.Root,
+            "data" => _folder.Data,
+            "program" => Path.Combine(_folder.Root, "Streamer.bot.exe"),
+            "backup zip" => _folder.Zip(""),
+            _ => _folder.Zip("My bot/data/"),
+        });
+
+        Assert.Equal("1.0.7", source.Version);
+        Assert.Equal(new DateTimeOffset(2026, 3, 4, 5, 6, 7, TimeSpan.Zero), source.SavedAt);
+        var row = Assert.Single(source.Table(StreamerBotSource.GlobalsDb, "globals"));
+        Assert.Equal(("deaths", 12L), (row.Text("_id"), row.Number("value")));
+        Assert.Equal(kind.EndsWith("zip", StringComparison.Ordinal) ? null : _folder.Root, source.Root);
+    }
+
+    [Fact]
+    public void The_sign_ins_are_never_opened_and_the_folder_is_not_changed()
+    {
+        _folder.Basics().File("auth.db", "not a database: opening it would fail").Table("globals.db", "globals", new BsonDocument { ["_id"] = "a", ["value"] = 1 });
+        var before = Directory.GetFiles(_folder.Data).Order().Select(f => (f, Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(f))))).ToList();
+        StreamerBotSource.Open(_folder.Root);
+        Assert.Equal(before, Directory.GetFiles(_folder.Data).Order().Select(f => (f, Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(f))))));
+        Assert.DoesNotContain(StreamerBotSource.Files, f => f.Contains("auth", StringComparison.OrdinalIgnoreCase) || f.Contains("webview", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void Another_folder_or_a_broken_file_is_said_plainly()
+    {
+        Assert.Contains("not a Streamer.bot folder", Assert.Throws<StreamerBotFolderException>(() => StreamerBotSource.Open(_folder.Root)).Message);
+        _folder.Basics().File("globals.db", new string('x', 9000));
+        Assert.Contains("globals.db", Assert.Throws<StreamerBotFolderException>(() => StreamerBotSource.Open(_folder.Root)).Message);
+    }
+
+    [Fact]
+    public async Task Items_and_parts_come_over_together_and_a_reward_gets_its_name()
+    {
+        _folder.Basics();
+        StreamerBotWrite? got = null;
+        _parts.Add(new FakePart("b", 20, w => got = w));
+        _parts.Add(new FakePart("a", 10));
+        var import = Import(() => "backup.zip");
+        var plan = import.Open(_folder.Root);
+        Assert.Equal(["a", "b"], plan.Parts.Select(p => p.PartId));
+
+        var result = await import.ApplyAsync(plan);
+
+        Assert.Equal("backup.zip", result.Items.Backup);
+        Assert.Equal(["a done", "b done"], result.Lines);
+        var action = Assert.Single(_env.Profile.Profile.Actions);
+        Assert.Contains("Hydrate", TransferTestEnv.Canon(action.Triggers));
+        Assert.Equal(action.Id, got!.Ids[Guid.Parse(SbFolder.ActionId)]);
+        Assert.Equal(Assert.Single(_env.Commands.Snapshot).Id, got.Ids[Guid.Parse(SbFolder.CommandId)]);
+    }
+
+    [Fact]
+    public async Task The_same_folder_twice_gives_no_copies()
+    {
+        _folder.Basics();
+        var import = Import();
+        await import.ApplyAsync(import.Open(_folder.Root));
+        StreamerBotWrite? got = null;
+        _parts.Add(new FakePart("a", 10, w => got = w));
+        await import.ApplyAsync(import.Open(_folder.Root));
+
+        Assert.Single(_env.Profile.Profile.Actions);
+        Assert.Single(_env.Commands.Snapshot);
+        Assert.Equal(_env.Commands.Snapshot[0].Id, got!.Ids[Guid.Parse(SbFolder.CommandId)]);
+    }
+
+    [Fact]
+    public async Task A_part_that_fails_puts_everything_back()
+    {
+        _folder.Basics();
+        var first = new FakePart("a", 10);
+        _parts.Add(first);
+        _parts.Add(new FakePart("b", 20, _ => throw new IOException("disk full")));
+        var import = Import();
+        await Assert.ThrowsAsync<ImportFailedException>(() => import.ApplyAsync(import.Open(_folder.Root)));
+        Assert.True(first.Undone);
+        Assert.Empty(_env.Profile.Profile.Actions);
+        Assert.Empty(_env.Commands.Snapshot);
+    }
+
+    [Fact]
+    public async Task Without_a_backup_nothing_is_changed_unless_the_user_says_so()
+    {
+        _folder.Basics();
+        var part = new FakePart("a", 10);
+        _parts.Add(part);
+        var import = Import(() => throw new IOException("no room"));
+        var plan = import.Open(_folder.Root);
+        await Assert.ThrowsAsync<ImportBackupException>(() => import.ApplyAsync(plan));
+        Assert.False(part.Written);
+        Assert.Empty(_env.Profile.Profile.Actions);
+        await import.ApplyAsync(plan, new ImportOptions { ContinueWithoutBackup = true });
+        Assert.True(part.Written);
+    }
+
+    private sealed class FakePart(string id, int order, Action<StreamerBotWrite>? write = null) : IStreamerBotPart
+    {
+        public string Id => id;
+        public int Order => order;
+        public bool Written { get; private set; }
+        public bool Undone { get; private set; }
+
+        public StreamerBotPartPlan Plan(StreamerBotSource source) => new()
+        {
+            Title = id, Text = id,
+            Write = w =>
+            {
+                write?.Invoke(w);
+                Written = true;
+                return Task.FromResult(new StreamerBotPartDone([id + " done"], () => { Undone = true; return Task.CompletedTask; }));
+            },
+        };
+    }
+}

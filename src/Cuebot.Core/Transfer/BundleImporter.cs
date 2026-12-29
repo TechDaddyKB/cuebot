@@ -135,6 +135,7 @@ public static class BundleImporter
                 {
                     map[(item.Kind, sourceId.ToString())] = existing.ToString();
                     map[(item.Kind, name)] = item.ConflictTargetName;
+                    changes.Ids[sourceId] = existing;
                 }
                 return null;
             }
@@ -160,6 +161,7 @@ public static class BundleImporter
             taken[item.Kind].Add(finalName);
             map[(item.Kind, sourceId.ToString())] = id.ToString();
             map[(item.Kind, name)] = finalName;
+            changes.Ids[sourceId] = id;
             return (id, finalName);
         }
 
