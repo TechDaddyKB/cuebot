@@ -40,6 +40,10 @@ account; the page tells you, and **Open my Google connections** opens the
 [Google page](https://myaccount.google.com/connections) where you can remove it. Removing it there can also sign out the
 others. When you sign out the last one, Cuebot ends its access at Google too, also for Cuebot on your other computers.
 
+Cuebot uses YouTube's own service for apps, so the
+[YouTube Terms of Service](https://www.youtube.com/t/terms) and the
+[Google Privacy Policy](https://policies.google.com/privacy) apply. Both links are also on the **Accounts** card.
+
 **Check it:** open **Send a test message**, type a **Message to the live chat** and click **Send**. It needs a live
 stream, and real viewers see it.
 
@@ -53,7 +57,7 @@ live and while waiting. Checking less often makes the allowance last longer, but
 
 | Setting | What it does | Default |
 | --- | --- | --- |
-| **Stream live chat (messages arrive as they are posted, for about half the quota)** | Gets chat as it is posted. It uses about half the units of asking again and again. Leave it ticked unless chat stops working. | on |
+| **Stream live chat (about half the quota of asking again and again)** | Lets YouTube send new messages to Cuebot. YouTube closes the connection every few seconds, so a message can take about 8 seconds. It uses about half the units of asking again and again. Leave it ticked unless chat stops working. | on |
 | **Minimum seconds between chat polls** | The shortest wait before asking for new chat again (also the wait between two chat streams). | 8 (2–120) |
 | **Seconds between checks for a live broadcast** | How often Cuebot looks to see if you are live. | 120 (30–3600) |
 | **Seconds between viewer statistics updates** | How often viewer numbers update while live. | 60 (15–3600) |

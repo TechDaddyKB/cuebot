@@ -70,7 +70,9 @@ exponentially (5 s up to 5 min). `rateLimitExceeded` (polling too fast) is treat
   ends when it leaves the active list, its video reports an end time, or its chat ends. Actions without a broadcast id
   use the **latest** monitored broadcast.
 - **Chat**: by default Cuebot holds `liveChatMessages.streamList` open over gRPC (`youtube.googleapis.com:443`), so
-  messages arrive as they are posted. When YouTube closes the stream Cuebot reconnects from the last `nextPageToken`
+  messages arrive as they are posted while it is open. YouTube closes it after about 10 seconds, so
+  with the default 8 second wait some messages come up to about 8 seconds late. Cuebot then reconnects from the last
+  `nextPageToken`
   (after a pause if it closed within 30 s). If the stream cannot be opened three times in a row before any page
   arrived, that chat is polled with `liveChatMessages.list` instead. Turning *Stream live chat* off always polls.
   History is not replayed: the first page, and streamed items published before the stream opened, only seed the
@@ -101,6 +103,7 @@ exponentially (5 s up to 5 min). `rateLimitExceeded` (polling too fast) is treat
   the current session; the mod log keeps the ids for longer. Lift others in YouTube Studio.
 - YouTube cannot lift a timeout ("Temporary bans can't be removed with this method"), so Cuebot refuses without a call.
   A timeout is at most 24 hours (86,400 seconds).
+- A poll question is at most 100 characters, an option 35.
 - New Subscriber only sees subscribers whose subscriptions are public.
 - Google does not say whether `jewelsAmount` in a combo is one gift's value or the total. A value that stays the same
   while the count grows is read as one gift's, a growing value as the total.

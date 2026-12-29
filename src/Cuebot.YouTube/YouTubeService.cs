@@ -27,6 +27,8 @@ public sealed class YouTubeService : IConnectable, IAsyncDisposable, Cuebot.Core
 
     internal const string TimeoutsEndThemselves = "YouTube cannot end a timeout early. It ends by itself when its time is up.";
 
+    private const int MaxPollQuestion = 100, MaxPollOption = 35;
+
     private readonly JsonFile<YouTubeSettings> _settings;
 
     /// <summary>The folder every profile shares, where other Google sign-ins are looked for (<see cref="GoogleSignIns"/>).</summary>
@@ -484,6 +486,10 @@ public sealed class YouTubeService : IConnectable, IAsyncDisposable, Cuebot.Core
         var choices = options.Select(o => o.Trim()).Where(o => o.Length > 0).ToArray();
         if (question.Trim().Length == 0) throw new ArgumentException("The poll needs a question.");
         if (choices.Length is < 2 or > 4) throw new ArgumentException("A YouTube poll needs 2 to 4 options.");
+        if (question.Trim().Length > MaxPollQuestion)
+            throw new ArgumentException($"The question is too long. YouTube allows {MaxPollQuestion} characters; this one has {question.Trim().Length}.");
+        if (choices.FirstOrDefault(c => c.Length > MaxPollOption) is { } tooLong)
+            throw new ArgumentException($"The option \"{tooLong}\" is too long. YouTube allows {MaxPollOption} characters; this one has {tooLong.Length}.");
         var id = await _api.CreatePollAsync(_broadcaster, chat, question.Trim(), choices, ct).ConfigureAwait(false);
         _activePollMessageId = id;
         return id;

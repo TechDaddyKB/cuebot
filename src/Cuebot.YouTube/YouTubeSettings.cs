@@ -30,7 +30,7 @@ public sealed class YouTubeSettings
     public YouTubeAccount Bot { get; set; } = new();
 
     /// <summary>
-    /// Receive live chat as a stream (liveChatMessages.streamList): messages arrive as they are posted, for one quota
+    /// Receive live chat as a stream (liveChatMessages.streamList): messages arrive soon after they are posted, for one quota
     /// charge per connection. Off, or when the stream cannot be opened, chat is polled instead.
     /// </summary>
     public bool StreamChat { get; set; } = true;

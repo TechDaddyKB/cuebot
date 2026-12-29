@@ -452,8 +452,8 @@
     "youtube.createPoll": {
       "description": "Starts a poll in your YouTube live chat. Viewers vote right in the chat. Needs a live stream.",
       "fields": {
-        "question": "The poll question, like \"Which game next?\".",
-        "options": "The answers, one per line. You need 2 to 4.",
+        "question": "The poll question, like \"Which game next?\". Up to 100 characters.",
+        "options": "The answers, one per line. You need 2 to 4, each up to 35 characters.",
         "broadcastId": "Leave empty to use your latest live (or about to be live) broadcast. Or type the broadcast's ID to pick another one."
       },
       "variables": {

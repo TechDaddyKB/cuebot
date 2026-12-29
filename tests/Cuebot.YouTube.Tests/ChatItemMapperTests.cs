@@ -68,13 +68,14 @@ public sealed class ChatItemMapperTests
     public void Super_sticker_carries_sticker_and_amount()
     {
         var e = Single(Item("ss1", "superStickerEvent", """
-            "superStickerDetails":{"superStickerMetadata":{"stickerId":"st_1","altText":"Dancing cat","language":"en"},
+            "superStickerDetails":{"superStickerMetadata":{"stickerId":"st_1","altText":"Dancing cat","altTextLanguage":"en"},
                                    "amountMicros":2000000,"currency":"EUR","amountDisplayString":"€2.00","tier":1}
             """), YouTubeEventTypes.SuperSticker);
         Assert.Equal(2.0, e.Args["amount"]);
         Assert.Equal("EUR", e.Args["currency"]);
         Assert.Equal("st_1", e.Args["stickerId"]);
         Assert.Equal("Dancing cat", e.Args["stickerAltText"]);
+        Assert.Equal("en", e.Args["stickerLanguage"]);
         Assert.Equal("Dancing cat", e.Args["message"]);
     }
 

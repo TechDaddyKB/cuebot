@@ -267,7 +267,10 @@ public sealed class ChatStreamTests
     [InlineData(StatusCode.NotFound, "", "liveChatNotFound")]
     [InlineData(StatusCode.FailedPrecondition, "", "liveChatDisabled")]
     [InlineData(StatusCode.ResourceExhausted, "Quota exceeded for quota metric 'Queries'", "quotaExceeded")]
+    [InlineData(StatusCode.ResourceExhausted, "Quota exceeded for quota metric 'Queries' and limit 'Queries per minute per user'", "rateLimitExceeded")]
     [InlineData(StatusCode.ResourceExhausted, "slow down", "rateLimitExceeded")]
+    [InlineData(StatusCode.PermissionDenied, "The request was sent too quickly after the previous request.", "rateLimitExceeded")]
+    [InlineData(StatusCode.PermissionDenied, "", "forbidden")]
     [InlineData(StatusCode.Unavailable, "", "")]
     public void Grpc_errors_become_rest_reasons(StatusCode code, string detail, string reason) =>
         Assert.Equal(reason, GrpcChatStream.ToApiException(new RpcException(new Status(code, detail))).Reason);

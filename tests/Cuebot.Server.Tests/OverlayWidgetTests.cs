@@ -285,4 +285,19 @@ public sealed class OverlayWidgetTests : IAsyncLifetime
         _bot.WidgetCode.Write(_layer.ElementId!.Value, new WidgetCode("<p>new</p>", "", "", "{}", "{}"));
         Assert.Equal("reload", (await client.NextAsync(m => m["type"]?.GetValue<string>() == "command"))["command"]!.GetValue<string>());
     }
+
+    [Fact]
+    public async Task Only_the_media_player_tells_youtube_which_page_it_is_on_and_never_its_key()
+    {
+        var player = _bot.Widgets.AddBuiltIn(_overlay.Id, "media")!;
+        using var media = await _widgets.GetAsync(WidgetPath(player.Id));
+        Assert.Equal("strict-origin-when-cross-origin", media.Headers.GetValues("Referrer-Policy").Single());
+        var html = await media.Content.ReadAsStringAsync();
+        Assert.Contains("<meta name=\"referrer\" content=\"strict-origin-when-cross-origin\">", html);
+        Assert.Contains("origin: window.location.origin", html);
+
+        using var other = await _widgets.GetAsync(WidgetPath(_layer.Id));
+        Assert.Equal("no-referrer", other.Headers.GetValues("Referrer-Policy").Single());
+        Assert.Contains("<meta name=\"referrer\" content=\"no-referrer\">", await other.Content.ReadAsStringAsync());
+    }
 }

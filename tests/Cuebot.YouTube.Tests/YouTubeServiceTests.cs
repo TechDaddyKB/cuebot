@@ -501,6 +501,20 @@ public sealed class YouTubeServiceTests : IAsyncLifetime
         Assert.NotNull(new YouTubeChatModerator(_service).Capability(Cuebot.Core.Chat.Moderation.ModerationAction.Unban).WhyTimeoutsStay);
 
     [Fact]
+    public async Task Poll_texts_that_are_too_long_are_refused_before_calling_youtube()
+    {
+        await ConnectLiveAsync();
+        var question = await Assert.ThrowsAsync<ArgumentException>(() => _service.CreatePollAsync(new string('q', 101), ["a", "b"]));
+        Assert.Contains("100 characters", question.Message);
+        var option = await Assert.ThrowsAsync<ArgumentException>(() => _service.CreatePollAsync("Which?", ["a", new string('o', 36)]));
+        Assert.Contains("35 characters", option.Message);
+        Assert.DoesNotContain(_http.To("/liveChat/messages"), r => r.Method == HttpMethod.Post);
+
+        await _service.CreatePollAsync(new string('q', 100), ["a", new string('o', 35)]);
+        Assert.Single(_http.To("/liveChat/messages"), r => r.Method == HttpMethod.Post);
+    }
+
+    [Fact]
     public async Task Expired_tokens_refresh_before_connecting()
     {
         _settings.Value.Broadcaster.AccessTokenExpiresAt = DateTimeOffset.UtcNow.AddMinutes(-1);

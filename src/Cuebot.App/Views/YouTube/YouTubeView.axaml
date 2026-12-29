@@ -70,6 +70,10 @@
               </StackPanel>
               <TextBlock Classes="muted" TextWrapping="Wrap"
                          Text="When Google asks, pick the channel you stream on (a brand account if you have one). The bot is a second Google account that can write in your chat. Moderation and title changes always use your own (broadcaster) account." />
+              <WrapPanel>
+                <Button x:Name="YouTubeTerms" Classes="link" Content="YouTube Terms of Service" Command="{Binding OpenYouTubeTermsCommand}" Margin="0,0,16,0" ToolTip.Tip="Opens YouTube's terms in your web browser. They apply when you use YouTube through Cuebot." />
+                <Button x:Name="GooglePrivacy" Classes="link" Content="Google Privacy Policy" Command="{Binding OpenGooglePrivacyPolicyCommand}" ToolTip.Tip="Opens Google's privacy policy in your web browser." />
+              </WrapPanel>
 
               <StackPanel Spacing="8" IsVisible="{Binding IsShowingCode}">
                 <TextBlock TextWrapping="Wrap">
@@ -106,8 +110,8 @@
             <StackPanel Spacing="8">
               <TextBlock Classes="muted" TextWrapping="Wrap"
                          Text="Every time Cuebot asks YouTube for something, it uses up part of a daily allowance (quota). Cuebot checks for broadcasts, viewer numbers and new subscribers again and again. Checking less often makes the allowance last longer, but events arrive later." />
-              <CheckBox Content="Stream live chat (messages arrive as they are posted, for about half the quota)" IsChecked="{Binding StreamChat}"
-                        ToolTip.Tip="Gets chat messages as they are posted. It uses about half as much of your daily allowance as asking again and again. Leave it ticked unless chat stops working." />
+              <CheckBox Content="Stream live chat (about half the quota of asking again and again)" IsChecked="{Binding StreamChat}"
+                        ToolTip.Tip="Lets YouTube send new chat messages to Cuebot. YouTube closes the connection every few seconds, so a message can take about 8 seconds (the wait below). It uses about half as much of your daily allowance as asking again and again. Leave it ticked unless chat stops working." />
               <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="6">
                 <TextBlock Text="Minimum seconds between chat polls" VerticalAlignment="Center" />
                 <NumericUpDown Grid.Column="1" Value="{Binding MinimumChatPollSeconds}" Minimum="2" Maximum="120" Increment="1" FormatString="0" Width="140" ToolTip.Tip="The shortest wait, in seconds, before Cuebot asks YouTube for new chat messages again. Lower is quicker but uses more allowance." />

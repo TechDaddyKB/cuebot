@@ -141,7 +141,7 @@ internal static class ChatItemMapper
                 var args = Base(item, ctx);
                 args["stickerId"] = meta.Str("stickerId");
                 args["stickerAltText"] = meta.Str("altText");
-                args["stickerLanguage"] = meta.Str("language");
+                args["stickerLanguage"] = meta.Str("altTextLanguage");
                 args["message"] = meta.Str("altText");
                 AddMoney(args, d);
                 return One(YouTubeEventTypes.SuperSticker, args);
@@ -389,10 +389,12 @@ internal static class ChatItemMapper
         args["amount"] = jewels;
         args["giftName"] = details.Str("giftName") is { Length: > 0 } giftName ? giftName : details.Str("altText");
         args["comboCount"] = combo;
-        // Streamer.bot's gift.* fields, when the details carry them under the same name.
-        foreach (var field in (string[])["url", "altText", "altTextLanguage"])
-            if (details.Str(field) is { Length: > 0 } value) args["gift." + field] = value;
-        if (details.Prop("durationInSeconds").Exists()) args["gift.durationInSeconds"] = details.Int("durationInSeconds");
+        // Streamer.bot's gift.* names for YouTube's fields.
+        foreach (var (field, name) in ((string, string)[])[("giftUrl", "url"), ("altText", "altText"), ("language", "altTextLanguage")])
+            if (details.Str(field) is { Length: > 0 } value) args["gift." + name] = value;
+        // "3.5s"; Streamer.bot's field is a whole number of seconds.
+        if (double.TryParse(details.Str("giftDuration").TrimEnd('s'), NumberStyles.Float, CultureInfo.InvariantCulture, out var seconds))
+            args["gift.durationInSeconds"] = (int)Math.Round(seconds, MidpointRounding.AwayFromZero);
         if (details.Prop("hasVisualEffect").Exists()) args["gift.hasVisualEffect"] = details.Bool("hasVisualEffect");
         args["message"] = snippet.Str("displayMessage");
         return args;

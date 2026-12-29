@@ -109,7 +109,7 @@ public sealed class StreamerBotVariableTests
     public void Jewels_gift_has_gift_names()
     {
         var e = Map(Item("j1", "giftEvent",
-            """ "giftDetails":{"jewelsAmount":50,"giftName":"Rose","comboCount":3,"altText":"A rose","altTextLanguage":"en","hasVisualEffect":true} """));
+            """ "giftDetails":{"jewelsAmount":50,"giftName":"Rose","comboCount":3,"altText":"A rose","language":"en","giftUrl":"https://yt3.test/rose.png","giftDuration":"3.5s","hasVisualEffect":true} """));
 
         Assert.Equal(50, e.Args["gift.jewelsAmount"]);   // Streamer.bot: Int32
         Assert.Equal("Rose", e.Args["gift.name"]);
@@ -117,6 +117,8 @@ public sealed class StreamerBotVariableTests
         Assert.Equal(true, e.Args["gift.isCombo"]);
         Assert.Equal("A rose", e.Args["gift.altText"]);
         Assert.Equal("en", e.Args["gift.altTextLanguage"]);
+        Assert.Equal("https://yt3.test/rose.png", e.Args["gift.url"]);
+        Assert.Equal(4, e.Args["gift.durationInSeconds"]);
         Assert.Equal(true, e.Args["gift.hasVisualEffect"]);
     }
 
@@ -142,7 +144,7 @@ public sealed class StreamerBotVariableTests
         foreach (var name in (string[])["likeCount", "dislikeCount", "viewCount", "favoriteCount", "commentCount"])
             Assert.IsType<int>(stats.Args[name]);
 
-        var jewels = Map(Item("j2", "giftEvent", """ "giftDetails":{"jewelsAmount":42,"giftName":"Rose","durationInSeconds":10} """));
+        var jewels = Map(Item("j2", "giftEvent", """ "giftDetails":{"jewelsAmount":42,"giftName":"Rose","giftDuration":"10s"} """));
         Assert.Equal((42, 10), (jewels.Args["gift.jewelsAmount"], jewels.Args["gift.durationInSeconds"]));
         Assert.Equal(("", "", "", false, 0), (jewels.Args["gift.url"], jewels.Args["gift.altText"], jewels.Args["gift.altTextLanguage"],
             jewels.Args["gift.hasVisualEffect"], jewels.Args["tier"]));

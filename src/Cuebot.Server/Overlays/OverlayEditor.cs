@@ -34,11 +34,11 @@ internal sealed class OverlayEditor(Func<ServerSettings> settings, ServerService
     private static readonly TimeSpan DraftLifetime = TimeSpan.FromMinutes(10);
     private const int MaxDrafts = 50;
 
-    private readonly ConcurrentDictionary<string, (string Html, DateTimeOffset Expires)> _drafts = new();
+    private readonly ConcurrentDictionary<string, (string Html, string ReferrerPolicy, DateTimeOffset Expires)> _drafts = new();
 
     /// <summary>A draft preview document by id, or null when unknown or expired.</summary>
-    public string? Draft(string id) =>
-        _drafts.TryGetValue(id, out var draft) && draft.Expires > DateTimeOffset.UtcNow ? draft.Html : null;
+    public (string Html, string ReferrerPolicy)? Draft(string id) =>
+        _drafts.TryGetValue(id, out var draft) && draft.Expires > DateTimeOffset.UtcNow ? (draft.Html, draft.ReferrerPolicy) : null;
 
     public async Task<bool> TryHandleAsync(HttpContext context, string[] segments)
     {
@@ -291,8 +291,10 @@ internal sealed class OverlayEditor(Func<ServerSettings> settings, ServerService
         while (_drafts.Count >= MaxDrafts && _drafts.Keys.FirstOrDefault() is { } oldest) _drafts.TryRemove(oldest, out _);
 
         var id = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(24));
-        _drafts[id] = (OverlayWidgetHost.Document(code), now + DraftLifetime);
-        var json = OverlayWidgetHost.Settings(code, BuiltInWidgets.IsAlertBox(layer.ElementId is { } element ? services.Elements?.Get(element) : null));
+        var element = layer.ElementId is { } elementId ? services.Elements?.Get(elementId) : null;
+        var policy = OverlayWidgetHost.ReferrerPolicy(element);
+        _drafts[id] = (OverlayWidgetHost.Document(code, policy), policy, now + DraftLifetime);
+        var json = OverlayWidgetHost.Settings(code, BuiltInWidgets.IsAlertBox(element));
         json["src"] = "/p/" + id;
         json["session"] = services.SessionData?.Snapshot() ?? new JsonObject();
         json["recents"] = services.SessionData?.Recents() ?? new JsonArray();

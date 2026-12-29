@@ -222,7 +222,8 @@ internal sealed class YouTubeApi(YouTubeApiClient client)
     internal static Dictionary<string, object?> BuildStatus(JsonElement status, string privacy)
     {
         var result = new Dictionary<string, object?> { ["privacyStatus"] = privacy };
-        foreach (var key in (string[])["license", "publishAt"])
+        // YouTube takes a release time only for a private video.
+        foreach (var key in privacy == "private" ? (string[])["license", "publishAt"] : ["license"])
             if (status.Str(key) is { Length: > 0 } value) result[key] = value;
         foreach (var key in (string[])["embeddable", "publicStatsViewable", "selfDeclaredMadeForKids"])
             if (status.Prop(key).ValueKind is JsonValueKind.True or JsonValueKind.False) result[key] = status.Bool(key);

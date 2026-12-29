@@ -11,7 +11,7 @@ using Cuebot.YouTube;
 
 namespace Cuebot.UiTests;
 
-/// <summary>The YouTube page's Accounts card: what a sign-out left at Google.</summary>
+/// <summary>The YouTube page's Accounts card: the links YouTube asks for, and what a sign-out left at Google.</summary>
 public sealed class YouTubePageTests : IAsyncDisposable
 {
     private readonly string _dataDir = Directory.CreateTempSubdirectory("cuebot-ui-youtube-").FullName;
@@ -26,7 +26,7 @@ public sealed class YouTubePageTests : IAsyncDisposable
     }
 
     [AvaloniaFact]
-    public async Task Says_when_a_sign_out_left_cuebot_listed_at_google()
+    public async Task Shows_the_terms_and_says_when_a_sign_out_left_cuebot_listed_at_google()
     {
         var youtube = _host.Get<YouTubeService>();
         youtube.Settings.Broadcaster.RefreshToken = "streamer";
@@ -42,6 +42,8 @@ public sealed class YouTubePageTests : IAsyncDisposable
             foreach (var card in window.GetVisualDescendants().OfType<Cuebot.App.Controls.CollapsibleCard>().Where(c => c.CardId == "youtube.accounts"))
                 card.IsExpanded = true;
             Dispatcher.UIThread.RunJobs();
+            Assert.Contains(window.GetVisualDescendants().OfType<Button>(), b => b.Name == "YouTubeTerms" && b.IsEffectivelyVisible);
+            Assert.Contains(window.GetVisualDescendants().OfType<Button>(), b => b.Name == "GooglePrivacy" && b.IsEffectivelyVisible);
             TextBlock? Note() => window.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault(t => t.Name == "SignOutNote" && t.IsEffectivelyVisible);
             Assert.Null(Note());
 

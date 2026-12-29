@@ -217,6 +217,13 @@ public sealed partial class YouTubeViewModel : PageViewModel
         if (VerificationUrl is not null) Cuebot.App.Shell.UrlLauncher.Open(VerificationUrl);
     }
 
+    /// <summary>YouTube's rules ask every app that uses its API to link to these terms.</summary>
+    [RelayCommand]
+    private static void OpenYouTubeTerms() => Cuebot.App.Shell.UrlLauncher.Open("https://www.youtube.com/t/terms");
+
+    [RelayCommand]
+    private static void OpenGooglePrivacyPolicy() => Cuebot.App.Shell.UrlLauncher.Open("https://policies.google.com/privacy");
+
     [RelayCommand]
     private static void OpenGoogleConnections() => Cuebot.App.Shell.UrlLauncher.Open(Cuebot.Core.Auth.GoogleSignIns.ConnectionsPage);
 

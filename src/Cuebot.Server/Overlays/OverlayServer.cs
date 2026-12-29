@@ -279,14 +279,17 @@ public sealed partial class OverlayServer : IAsyncDisposable
         switch (segments)
         {
             case ["p", var draftId] when _editor.Draft(draftId) is { } draft:
+                response.Headers["Referrer-Policy"] = draft.ReferrerPolicy;
                 response.ContentType = "text/html; charset=utf-8";
                 response.Headers.CacheControl = "no-store";
-                await response.WriteAsync(draft, context.RequestAborted).ConfigureAwait(false);
+                await response.WriteAsync(draft.Html, context.RequestAborted).ConfigureAwait(false);
                 return;
             case ["w", var id, var layerId] when WidgetLayer(id, layerId, request.Query["key"].ToString()) is { } layer && CodeToRun(layer) is { } code:
                 response.ContentType = "text/html; charset=utf-8";
                 response.Headers.CacheControl = "no-store";
-                await response.WriteAsync(OverlayWidgetHost.Document(code), context.RequestAborted).ConfigureAwait(false);
+                var policy = OverlayWidgetHost.ReferrerPolicy(layer.ElementId is { } elementId ? _services.Elements?.Get(elementId) : null);
+                response.Headers["Referrer-Policy"] = policy;
+                await response.WriteAsync(OverlayWidgetHost.Document(code, policy), context.RequestAborted).ConfigureAwait(false);
                 return;
             case ["runtime", var file] when RuntimeFiles.Contains(file):
                 await WriteRuntimeAsync(context, file).ConfigureAwait(false);
