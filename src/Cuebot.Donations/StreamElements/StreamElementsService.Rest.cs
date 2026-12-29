@@ -234,14 +234,26 @@ public sealed partial class StreamElementsService
     }
 
     /// <summary>
-    /// start, close, refund or winner on the given contest (empty: the active one, never another: a refund or a winner
-    /// may not be undone). The winner is an option's title, number (1, 2, ...) or id.
+    /// With nothing active, the one contest or giveaway that is closed and still waits for its winner or refund: closing
+    /// first and picking the winner later is the usual order. Null when there is none, or more than one to choose from.
+    /// </summary>
+    private static T? Awaiting<T>(IEnumerable<T> all, string action, Func<T, string> state) where T : class
+    {
+        if (action is not ("winner" or "refund" or "complete" or "reopen")) return null;
+        var closed = all.Where(x => state(x) is "closed" or "ended").Take(2).ToArray();
+        return closed.Length == 1 ? closed[0] : null;
+    }
+
+    /// <summary>
+    /// start, close, refund or winner on the given contest (empty: the active one, or the only closed one for a winner
+    /// or refund; never a guess, because those may not be undone). The winner is an option's title, number (1, 2, ...) or id.
     /// </summary>
     public async Task<StreamElementsContest> ContestActionAsync(string action, string contestId, string winner, CancellationToken ct = default)
     {
         var channel = await Channel(ct).ConfigureAwait(false);
         var (active, all) = await _api.GetContestsAsync(Jwt, channel, ct).ConfigureAwait(false);
         var id = contestId.Trim().Length > 0 ? contestId.Trim() : active?.Id
+            ?? Awaiting(all, action, c => c.State)?.Id
             ?? throw new StreamElementsApiException($"No StreamElements contest is active, so nothing was done. To {action} another contest, enter its Contest id");
         var contest = all.FirstOrDefault(c => c.Id == id);
         var optionId = "";
@@ -257,17 +269,23 @@ public sealed partial class StreamElementsService
         return contest ?? new StreamElementsContest(id, "", "", 0, 0, []);
     }
 
-    public async Task<StreamElementsGiveaway?> GetGiveawayAsync(CancellationToken ct = default) =>
-        await _api.GetGiveawayAsync(Jwt, await Channel(ct).ConfigureAwait(false), activeOnly: false, ct).ConfigureAwait(false);
+    public async Task<StreamElementsGiveaway?> GetGiveawayAsync(CancellationToken ct = default)
+    {
+        var (active, all) = await _api.GetGiveawaysAsync(Jwt, await Channel(ct).ConfigureAwait(false), ct).ConfigureAwait(false);
+        return active ?? all.FirstOrDefault();
+    }
 
-    /// <summary>start, close, winner, complete, reopen or refund on the given giveaway (empty: the active one, never another).</summary>
+    /// <summary>start, close, winner, complete, reopen or refund on the given giveaway (empty: the active one, or the only closed one).</summary>
     public async Task<string> GiveawayActionAsync(string action, string giveawayId, CancellationToken ct = default)
     {
         var channel = await Channel(ct).ConfigureAwait(false);
         var id = giveawayId.Trim();
         if (id.Length == 0)
-            id = (await _api.GetGiveawayAsync(Jwt, channel, activeOnly: true, ct).ConfigureAwait(false))?.Id
+        {
+            var (active, all) = await _api.GetGiveawaysAsync(Jwt, channel, ct).ConfigureAwait(false);
+            id = active?.Id ?? Awaiting(all, action, g => g.State)?.Id
                  ?? throw new StreamElementsApiException("No StreamElements giveaway is active, so nothing was done. To use another giveaway, enter its Giveaway id");
+        }
         await _api.GiveawayActionAsync(Jwt, channel, id, action, ct).ConfigureAwait(false);
         return id;
     }

@@ -402,15 +402,11 @@ internal sealed partial class StreamElementsApi
 
     // ---- giveaways (kappa/v3) ----
 
-    /// <summary>
-    /// <c>GET giveaways/{channel}</c> (v3) → <c>{active, giveaways: [...]}</c>, <c>active</c> being an id or null: the active
-    /// one, else (unless <paramref name="activeOnly"/>) the first one listed.
-    /// </summary>
-    public async Task<StreamElementsGiveaway?> GetGiveawayAsync(string jwt, string channel, bool activeOnly, CancellationToken ct)
+    /// <summary><c>GET giveaways/{channel}</c> (v3) → <c>{active, giveaways: [...]}</c>, <c>active</c> being an id or null.</summary>
+    public async Task<(StreamElementsGiveaway? Active, IReadOnlyList<StreamElementsGiveaway> All)> GetGiveawaysAsync(string jwt, string channel, CancellationToken ct)
     {
         var json = await SendAsync(HttpMethod.Get, $"giveaways/{Seg(channel)}", jwt, ct, version: 3).ConfigureAwait(false);
-        if (Active(json, "giveaways") is { } active) return Giveaway(active);
-        return activeOnly ? null : json.Items("giveaways").Select(Giveaway).FirstOrDefault();
+        return (Active(json, "giveaways") is { } active ? Giveaway(active) : null, json.Items("giveaways").Select(Giveaway).ToArray());
     }
 
     /// <summary>start/winner/complete/reopen (PUT) or close/refund (DELETE) on <c>giveaways/{channel}/{id}/…</c> (v3).</summary>

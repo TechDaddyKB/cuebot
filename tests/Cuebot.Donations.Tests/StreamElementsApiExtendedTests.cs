@@ -220,7 +220,7 @@ public sealed class StreamElementsApiExtendedTests
         Assert.Equal("o1", Body(Last).GetProperty("winnerId").GetString());
         await _api.ContestActionAsync(Jwt, C, "k1", "close", "", default);
 
-        Assert.Equal("g1", (await _api.GetGiveawayAsync(Jwt, C, true, default))!.Id);
+        Assert.Equal("g1", (await _api.GetGiveawaysAsync(Jwt, C, default)).Active!.Id);
         await _api.GiveawayActionAsync(Jwt, C, "g1", "winner", default);
         Assert.Equal(("PUT", "/kappa/v3/giveaways/" + C + "/g1/winner"), (Last.Method.Method, Last.Uri.AbsolutePath));
         await _api.GiveawayActionAsync(Jwt, C, "g1", "refund", default);

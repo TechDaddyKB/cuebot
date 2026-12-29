@@ -3185,7 +3185,7 @@
       "fields": {
         "action": "start opens betting, close stops it, winner pays out, refund gives every bet back.",
         "winner": "For winner: the winning answer's name or number, like \"Yes\" or 1.",
-        "contestId": "Leave empty for the active contest. When none is active, the step does nothing and says so. To start a contest you just made, leave it empty after Create contest in the same action, or use %seContestId%."
+        "contestId": "Leave empty for the active contest. For winner and refund, a contest that is already closed also works when it is the only one. Otherwise the step does nothing and says so. To start a contest you just made, leave it empty after Create contest in the same action, or use %seContestId%."
       },
       "variables": {
         "seContestId": "The contest's id"
@@ -3207,7 +3207,7 @@
       "description": "Starts, closes, draws a winner for, completes, reopens or refunds a StreamElements giveaway.",
       "fields": {
         "action": "What to do with the giveaway.",
-        "giveawayId": "Leave empty for the active giveaway. When none is active, the step does nothing and says so."
+        "giveawayId": "Leave empty for the active giveaway. After closing it you can also leave this empty, when it is the only closed one. Otherwise the step does nothing and says so."
       },
       "variables": {
         "seGiveawayId": "The giveaway's id"

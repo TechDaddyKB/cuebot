@@ -502,6 +502,25 @@ public sealed class StreamElementsFeatureTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_winner_or_refund_after_closing_goes_to_the_only_closed_one()
+    {
+        var contests = $"/kappa/v2/contests/{ChannelId}";
+        var giveaways = $"/kappa/v3/giveaways/{ChannelId}";
+        _responses[$"PUT {contests}/shut/winner"] = _responses[$"DELETE {contests}/shut/close"] = "Created";
+        _responses[$"PUT {giveaways}/shut/winner"] = "Created";
+        const string one = """{"_id":"done","state":"completed"},{"_id":"shut","state":"closed","options":[{"_id":"o1","title":"Yes"}]}""";
+        _responses["GET " + contests] = "{\"active\":null,\"contests\":[" + one + "]}";
+        _responses["GET " + giveaways] = "{\"active\":null,\"giveaways\":[" + one + "]}";
+        Assert.Equal("shut", (await _service.ContestActionAsync("winner", "", "Yes")).Id);
+        Assert.Equal("shut", await _service.GiveawayActionAsync("winner", ""));
+        await Assert.ThrowsAsync<StreamElementsApiException>(() => _service.ContestActionAsync("close", "", ""));
+
+        // Two are waiting: which one is meant is not known.
+        _responses["GET " + contests] = "{\"active\":null,\"contests\":[" + one + ",{\"_id\":\"other\",\"state\":\"ended\"}]}";
+        await Assert.ThrowsAsync<StreamElementsApiException>(() => _service.ContestActionAsync("winner", "", "Yes"));
+    }
+
+    [Fact]
     public async Task Without_an_id_contest_and_giveaway_steps_only_touch_the_active_one()
     {
         var contests = $"/kappa/v2/contests/{ChannelId}";

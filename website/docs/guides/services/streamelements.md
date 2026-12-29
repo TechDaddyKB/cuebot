@@ -181,7 +181,8 @@ All of them are under **StreamElements** in the step list and need the JWT. See 
   out of the trigger; then list the pending redemptions first and use `%seRedemption0Id%`.
 - **Contests and giveaways:** create a contest, start, close, pick the winner or refund it; start, close, draw,
   complete, reopen or refund a giveaway. Without an id these steps only touch the **active** contest or giveaway. When
-  none is active they do nothing and say so: fill in the id (`%contestId%` from the contest triggers, `%giveawayId%`
+  none is active, picking a winner or refunding also works for one you already closed, if it is the only closed one.
+  Otherwise they do nothing and say so: fill in the id (`%contestId%` from the contest triggers, `%giveawayId%`
   from **Giveaway state changed**).
 - **Song requests:** play or pause, what is playing or next, the queue, add or remove a song.
 
