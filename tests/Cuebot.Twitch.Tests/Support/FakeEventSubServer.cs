@@ -68,6 +68,10 @@ public sealed class FakeEventSubServer : IAsyncDisposable
             {
                 return;   // the test ended while a client was just connecting
             }
+            catch (Exception ex) when (ex is ObjectDisposedException or HttpListenerException or WebSocketException)
+            {
+                continue;   // that client hung up while it was connecting; the next one can still come
+            }
             var connection = new FakeEventSubConnection(context.Request.Url!.AbsolutePath, socket.WebSocket);
             lock (_all) _all.Add(connection);
             _connections.Writer.TryWrite(connection);
