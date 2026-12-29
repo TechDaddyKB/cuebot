@@ -94,10 +94,12 @@
     {
       "id": "meld",
       "name": "Meld Studio",
-      "maturity": "untested",
+      "maturity": "partly",
       "pages": ["OBS & Stream Apps > Meld & PolyPop"],
       "types": ["meldstudio."],
-      "note": "Built from Meld's own instructions. Not tried with a real Meld Studio yet."
+      "lastVerified": "2026-12-28",
+      "evidence": "src/Cuebot.StreamApps/PROTOCOL.md",
+      "note": "Works with a real Meld Studio. Going live from Cuebot and the virtual camera were not tried yet."
     },
     {
       "id": "polypop",
@@ -933,9 +935,8 @@
       "covers": ["meld"],
       "feature": "[Meld Studio](../apps/meld-studio.md)",
       "where": "**Connect > OBS & Stream Apps**, sub-page **Meld & PolyPop**",
-      "checked": "Cuebot's tests, built from Meld's own instructions",
-      "notChecked": "A real Meld Studio",
-      "try": "Connect, switch a scene, show and hide a layer"
+      "checked": "Meld Studio 0.10.10 on Windows: scenes, layers, effects, sound, media, a widget, recording, clips, replay and screenshots",
+      "notChecked": "Starting and stopping a stream (and its two triggers), and the virtual camera"
     },
     {
       "covers": ["polypop"],

@@ -113,7 +113,7 @@ public sealed class MeldStudioTests : IAsyncLifetime
         Assert.Equal("CONFETTIPOP_TRIGGER", confetti[0].GetString());
         Assert.Equal(JsonValueKind.False, confetti[1].ValueKind);
 
-        await _meld.MediaAsync("", "Spoilers", "Seek", 12);
+        await _meld.MediaAsync("Gaming", "Camera", "Seek", 12);
         (_, args) = await fake.NextCallAsync("callFunctionWithArgs");
         Assert.Equal("seekTo", args[1].GetString());
 
@@ -277,14 +277,30 @@ public sealed class MeldStudioTests : IAsyncLifetime
         var (_, args) = await fake.NextCallAsync("setProperty");
         Assert.Equal([image, "source", "https://cuebot.example/frame.png"], args.EnumerateArray().Select(a => a.GetString()));
 
-        var file = Path.Combine(Path.GetTempPath(), "cuebot clip.mp4");
-        await _meld.SetLayerSourceAsync("", "background", file);
+        // Meld would show "Unable to open image" on the stream.
+        var file = Path.Combine(Path.GetTempPath(), $"cuebot clip {Guid.NewGuid():N}.mp4");
+        Assert.Equal($"The file '{file}' does not exist.",
+            (await Assert.ThrowsAsync<StreamAppRequestException>(() => _meld.SetLayerSourceAsync("", "background", file))).Message);
+        await File.WriteAllTextAsync(file, "");
+        try
+        {
+            await _meld.SetLayerSourceAsync("", "background", file);
+        }
+        finally
+        {
+            File.Delete(file);
+        }
         await Wait.UntilAsync(() => fake.CallCount("setProperty") == 2);
         var last = fake.Calls.Last(c => c.Method == "setProperty").Args;
         Assert.Equal("mediaSource", last[1].GetString());
         Assert.Equal(new Uri(file).AbsoluteUri, last[2].GetString());
         Assert.StartsWith("file:///", last[2].GetString());
 
+        // Meld says nothing when a call does not fit the kind of layer, so Cuebot does.
+        await _meld.MediaAsync("", "background", "Pause", 0);
+        await Assert.ThrowsAsync<StreamAppRequestException>(() => _meld.MediaAsync("", "Camera Frame", "Play", 0));
+        await Assert.ThrowsAsync<StreamAppRequestException>(() => _meld.MediaAsync("", "Spoilers", "Play", 0));
+        await Assert.ThrowsAsync<StreamAppRequestException>(() => _meld.SetBrowserLayerUrlAsync("", "Camera Frame", "https://x"));
         // A browser layer has neither property.
         await Assert.ThrowsAsync<StreamAppRequestException>(() => _meld.SetLayerSourceAsync("", "Spoilers", "x.png"));
     }

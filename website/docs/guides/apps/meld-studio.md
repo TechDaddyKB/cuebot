@@ -107,10 +107,10 @@ layer's id works as well as its name.
 | **Set image/media layer source** | Swaps the picture or video in an image or media layer. |
 | **Media layer control** | Play, Pause, or Seek (jump to a time) in a video or sound layer. |
 | **Streaming** / **Recording** | Start, Stop or Toggle. |
-| **Record clip** | Saves the last moments as a clip, up to 90 seconds. Leave **Length** empty (or 0) for the longest clip Meld can make. |
+| **Record clip** | Saves the last moments as a clip, up to 90 seconds. Leave **Length** empty (or 0) for the longest clip Meld can make. Clipping must be on in Meld (see [below](#something-wrong)). |
 | **Replay** | Shows or dismisses Meld's instant replay. |
 | **Take screenshot** | Meld takes a picture and saves it itself. **Orientation** is Horizontal or Vertical. |
-| **Take vertical screenshot** | The same, always vertical. |
+| **Take vertical screenshot** | The same, always vertical. Needs Meld's Multi Canvas. |
 | **Toggle virtual camera** | Turns Meld's virtual camera on or off. |
 | **Widget event** | Presses a button on a Meld widget, like `CONFETTIPOP_TRIGGER`, or adds time to a subathon timer. |
 | **Get status** | Keeps `%meldStudio.isConnected%`, `%meldStudio.isStreaming%` and `%meldStudio.isRecording%`. |
@@ -164,11 +164,15 @@ two scenes.
 | **This Meld Studio version does not offer '...'. Update Meld Studio.** | Your Meld is too old for that step. Update Meld. |
 | **Meld Studio has no scene '...'.** (or layer, effect, audio track) | Check the spelling. Type names as Meld shows them. |
 | **Meld Studio cannot stage the vertical scene '...'.** | Cuebot does not stage vertical scenes. Use **Show scene** instead. |
+| **Layer '...' is not a browser layer.** (or media layer) | The step does not fit this kind of layer. Pick another layer. |
+| **The file '...' does not exist.** | Check the path in **File**. |
+| **Record clip** says Completed, but there is no clip | Clipping is off in Meld. In Meld open **Settings › General › Clipping**, click **Edit** next to **Clipping Output** and switch on **Enable Clipping**. |
+| A vertical screenshot is not saved | Meld makes one only with its Multi Canvas. |
 | **Meld Studio is not connected.** | Click **Connect** on the card first. |
 
-!!! warning "Experimental"
-    Meld Studio support is built from Meld's own instructions and checked by Cuebot's tests, but not yet with a real
-    Meld Studio. See [What's experimental](../help/experimental.md).
+!!! warning "Partly tested"
+    Cuebot was tried with Meld Studio 0.10.10 on Windows. Going live from Cuebot, its two triggers and the virtual camera
+    were not tried yet. See [What's experimental](../help/experimental.md).
 
 ## How it works (for the curious)
 

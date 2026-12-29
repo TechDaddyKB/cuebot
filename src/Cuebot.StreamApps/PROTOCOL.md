@@ -107,8 +107,11 @@ events and generic `setProperty`; state sub-actions never toggle when the item i
 
 ### Not covered / untested
 
-- Not yet run against a real Meld Studio (unit tests use an in-memory WebChannel server built from the docs; the
-  live test `CUEBOT_LIVE_MELD=1` is ready).
+- Tried 2026-12-28 with Meld Studio 0.10.10.0 on Windows: 23 of 25 steps and 12 of 14 triggers, each seen in Meld, and
+  reconnecting. Not tried: streaming (with its two triggers) and the virtual camera, which needs a driver first.
+- Meld gives no error for: a clip while clipping is off, a file it cannot open, a call for a layer of another kind, and a
+  vertical screenshot without Multi Canvas. Cuebot checks the layer's kind, and the file when Meld is on this computer;
+  the help tells about the other two.
 - Meld has no authentication: anyone who can reach port 13376 controls Meld. Keep "Allow remote connections" to
   trusted networks. Meld's own docs only mention 127.0.0.1; the checkbox comes from Streamer.bot's setup guide.
 

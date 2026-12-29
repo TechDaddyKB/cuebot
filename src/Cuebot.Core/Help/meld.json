@@ -207,17 +207,17 @@
     "meldstudio.takeScreenshot": {
       "description": "Takes a screenshot in Meld Studio. Meld saves the picture itself.",
       "fields": {
-        "orientation": "Horizontal is the normal wide picture, Vertical is the tall (phone) one."
+        "orientation": "Horizontal is the normal wide picture, Vertical is the tall (phone) one and needs Meld's Multi Canvas."
       },
       "variables": {
-        "screenshotSuccess": "True if Meld took the screenshot"
+        "screenshotSuccess": "True if Meld accepted the request"
       }
     },
     "meldstudio.takeVerticalScreenshot": {
-      "description": "Takes a tall (phone-shaped) screenshot in Meld Studio.",
+      "description": "Takes a tall (phone-shaped) screenshot in Meld Studio. Needs Meld's Multi Canvas: without it Meld saves nothing and does not say so.",
       "fields": {},
       "variables": {
-        "screenshotSuccess": "True if Meld took the screenshot"
+        "screenshotSuccess": "True if Meld accepted the request"
       }
     },
     "meldstudio.setLayerVisibility": {
@@ -313,7 +313,7 @@
       "variables": {}
     },
     "meldstudio.recordClip": {
-      "description": "Saves a short clip of the last moments in Meld Studio.",
+      "description": "Saves a short clip of the last moments in Meld Studio. Clipping must be switched on in Meld (Settings, General, Clipping): Cuebot cannot see when it is off.",
       "fields": {
         "seconds": "How many seconds to save, 1 to 90. Leave empty or 0 for the longest Meld can do."
       },

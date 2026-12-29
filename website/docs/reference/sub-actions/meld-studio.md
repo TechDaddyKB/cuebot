@@ -58,7 +58,7 @@ Plays, pauses or jumps within a video or sound layer in Meld Studio.
 
 ## Record clip
 
-Saves a short clip of the last moments in Meld Studio.
+Saves a short clip of the last moments in Meld Studio. Clipping must be switched on in Meld (Settings, General, Clipping): Cuebot cannot see when it is off.
 
 | Setting | What to put in |
 | --- | --- |
@@ -292,25 +292,25 @@ Takes a screenshot in Meld Studio. Meld saves the picture itself.
 
 | Setting | What to put in |
 | --- | --- |
-| **Orientation** | Horizontal is the normal wide picture, Vertical is the tall (phone) one. Options: Horizontal, Vertical. Starts as: `Horizontal`. |
+| **Orientation** | Horizontal is the normal wide picture, Vertical is the tall (phone) one and needs Meld's Multi Canvas. Options: Horizontal, Vertical. Starts as: `Horizontal`. |
 
 **Variables it adds**
 
 | Variable | What it holds |
 | --- | --- |
-| `%screenshotSuccess%` | True if Meld took the screenshot |
+| `%screenshotSuccess%` | True if Meld accepted the request |
 
 <small>Type id: `meldstudio.takeScreenshot`</small>
 
 ## Take vertical screenshot
 
-Takes a tall (phone-shaped) screenshot in Meld Studio.
+Takes a tall (phone-shaped) screenshot in Meld Studio. Needs Meld's Multi Canvas: without it Meld saves nothing and does not say so.
 
 **Variables it adds**
 
 | Variable | What it holds |
 | --- | --- |
-| `%screenshotSuccess%` | True if Meld took the screenshot |
+| `%screenshotSuccess%` | True if Meld accepted the request |
 
 <small>Type id: `meldstudio.takeVerticalScreenshot`</small>
 
