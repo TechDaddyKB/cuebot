@@ -21,8 +21,8 @@ internal sealed record EventSubAccount(
 /// connection progress.
 /// <para>
 /// After a lost connection Twitch still counts the dead session's subscriptions and connection for a while (up to 3
-/// connections per account and app, one subscription per type and condition), so a quick resubscribe can be refused
-/// with 429 for every event type. Refused ones are retried in the background after deleting this app's subscriptions
+/// connections per account and app, 3 subscriptions with the same type and condition), so a quick resubscribe can be refused
+/// with 429 for every event type. Refused ones, and those a network or Twitch problem stopped, are retried in the background after deleting this app's subscriptions
 /// from earlier sessions (Twitch's documented way: find them by session id), and the status says "Connecting" until
 /// every event type is back, instead of "Connected" with alerts silently missing.
 /// </para>
@@ -66,20 +66,10 @@ internal sealed class TwitchEventSubListener(
         var missingScopes = new SortedSet<string>(StringComparer.Ordinal);
         var refused = new List<EventSubSubscriptionSpec>();
         _revocationsLogged.Clear();
-        foreach (var spec in account.Subscriptions.Concat(await MoreSubscriptionsAsync(ct).ConfigureAwait(false)))
-        {
-            if (spec.MissingScope(granted) is { } missing)
-            {
-                unavailable.Add(spec.Name);
-                missingScopes.Add(missing);
-                continue;
-            }
-            switch (await TrySubscribeAsync(spec, sessionId, ct).ConfigureAwait(false))
-            {
-                case SubscribeResult.Refused: refused.Add(spec); break;
-                case SubscribeResult.Failed: unavailable.Add(spec.Name); break;
-            }
-        }
+        // The account's own events first: Twitch closes a session without a subscription after 10 seconds, and working
+        // out the watched channels needs requests of its own.
+        await SubscribeAsync(account.Subscriptions).ConfigureAwait(false);
+        await SubscribeAsync(await MoreSubscriptionsAsync(ct).ConfigureAwait(false)).ConfigureAwait(false);
         if (missingScopes.Count > 0)
             log.Warn("Twitch", $"{account.Label}: skipped {unavailable.Count} event types because these scopes were not granted: "
                                + $"{string.Join(", ", missingScopes)}. Enable them on the Twitch Settings tab and sign in again.");
@@ -92,7 +82,7 @@ internal sealed class TwitchEventSubListener(
             {
                 await onSubscribed(ct).ConfigureAwait(false);
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
+            catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
             {
                 log.Warn("Twitch", $"{account.Label}: {ex.Message}");
             }
@@ -100,14 +90,32 @@ internal sealed class TwitchEventSubListener(
 
         if (refused.Count > 0)
         {
-            log.Warn("Twitch", $"{account.Label}: Twitch refused {refused.Count} event types for now (too many connections or leftover "
-                               + "subscriptions from the lost connection); cleaning up and retrying");
+            log.Warn("Twitch", $"{account.Label}: {refused.Count} event types are not subscribed yet: Twitch refused them for now (too many "
+                               + "connections or leftover subscriptions from the lost connection) or could not be reached; cleaning up and retrying");
             reportStatus(ConnectionState.Connecting, Waiting(refused.Count));
             var retries = _retries = CancellationTokenSource.CreateLinkedTokenSource(ct);
             Retrying = RetryAsync(sessionId, refused, unavailable, retries.Token);
             return;
         }
         ReportConnected(unavailable);
+
+        async Task SubscribeAsync(IReadOnlyList<EventSubSubscriptionSpec> specs)
+        {
+            foreach (var spec in specs)
+            {
+                if (spec.MissingScope(granted) is { } missing)
+                {
+                    unavailable.Add(spec.Name);
+                    missingScopes.Add(missing);
+                    continue;
+                }
+                switch (await TrySubscribeAsync(spec, sessionId, ct).ConfigureAwait(false))
+                {
+                    case SubscribeResult.Refused: refused.Add(spec); break;
+                    case SubscribeResult.Failed: unavailable.Add(spec.Name); break;
+                }
+            }
+        }
     }
 
     /// <summary>Extra subscriptions worked out per session (the watched channels); a failure only costs those.</summary>
@@ -118,7 +126,7 @@ internal sealed class TwitchEventSubListener(
         {
             return await account.MoreSubscriptions(ct).ConfigureAwait(false);
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
         {
             log.Warn("Twitch", $"{account.Label}: {ex.Message}");
             return [];
@@ -127,7 +135,10 @@ internal sealed class TwitchEventSubListener(
 
     private enum SubscribeResult { Done, Refused, Failed }
 
-    /// <summary>One subscription; 429 (Twitch's limits, usually leftovers of a lost connection) is worth retrying.</summary>
+    /// <summary>
+    /// One subscription. 429 (Twitch's limits, usually leftovers of a lost connection), a Twitch problem (5xx), a network
+    /// error and a timeout are worth retrying.
+    /// </summary>
     private async Task<SubscribeResult> TrySubscribeAsync(EventSubSubscriptionSpec spec, string sessionId, CancellationToken ct)
     {
         try
@@ -149,12 +160,22 @@ internal sealed class TwitchEventSubListener(
                 + "permission it needs; it stays unavailable. Signing in again will not change this.");
             return SubscribeResult.Failed;
         }
+        catch (Exception ex) when (IsTemporary(ex, ct))
+        {
+            log.Debug("Twitch", $"{account.Label}: subscribing to {spec.Name} did not work for now: {ex.Message}");
+            return SubscribeResult.Refused;
+        }
         catch (TwitchApiException ex)
         {
             log.Warn("Twitch", ex.Message);
             return SubscribeResult.Failed;
         }
     }
+
+    /// <summary>Whether another try can help: Twitch has a problem, or it could not be reached or did not answer in time.</summary>
+    private static bool IsTemporary(Exception ex, CancellationToken ct) =>
+        ex is TwitchApiException { StatusCode: >= 500 } or HttpRequestException or IOException
+        || ex is OperationCanceledException && !ct.IsCancellationRequested;
 
     private async Task RetryAsync(string sessionId, List<EventSubSubscriptionSpec> refused, List<string> unavailable, CancellationToken ct)
     {
@@ -183,8 +204,9 @@ internal sealed class TwitchEventSubListener(
                 }
                 reportStatus(ConnectionState.Connecting, Waiting(refused.Count));
             }
-            log.Error("Twitch", $"{account.Label}: Twitch still refuses {refused.Count} event types ({string.Join(", ", refused.Select(s => s.Name))}). "
-                                + "Alerts for them will not fire. Close other copies of Cuebot signed in as this account, then reconnect.");
+            log.Error("Twitch", $"{account.Label}: {refused.Count} event types could not be subscribed ({string.Join(", ", refused.Select(s => s.Name))}): "
+                                + "Twitch still refuses them or cannot be reached. Alerts for them will not fire. Check your internet connection. "
+                                + "Close other copies of Cuebot signed in as this account, then reconnect.");
             reportStatus(ConnectionState.Error, $"Connected as {account.Login()}, but {refused.Count} event types are not working (see log)");
         }
         catch (OperationCanceledException)
@@ -209,7 +231,7 @@ internal sealed class TwitchEventSubListener(
                 await helix.DeleteEventSubSubscriptionAsync(subscription.Id, ct).ConfigureAwait(false);
             if (stale.Count > 0) log.Info("Twitch", $"{account.Label}: removed {stale.Count} subscriptions left over from the lost connection");
         }
-        catch (TwitchApiException ex)
+        catch (Exception ex) when (ex is TwitchApiException || IsTemporary(ex, ct))
         {
             log.Debug("Twitch", $"Could not clean up old EventSub subscriptions: {ex.Message}");
         }

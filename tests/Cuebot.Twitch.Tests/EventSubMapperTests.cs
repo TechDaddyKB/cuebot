@@ -41,6 +41,23 @@ public sealed class EventSubMapperTests
         Assert.Equal("#00FF7F", e.Args["color"]);
     }
 
+    /// <summary>Twitch marks /me in the text only; the fragments hold just the message, so emote positions count from there.</summary>
+    [Fact]
+    public void ChatMessage_sent_with_me_loses_the_wrapper_and_is_an_action()
+    {
+        var e = Map("channel.chat.message",
+            """
+            {"broadcaster_user_id":"1337","chatter_user_id":"1","chatter_user_login":"a","chatter_user_name":"A","message_id":"m1",
+             "message":{"text":"\u0001ACTION waves Kappa\u0001","fragments":[{"type":"text","text":"waves "},{"type":"emote","text":"Kappa","emote":{"id":"25"}}]}}
+            """);
+
+        Assert.Equal("waves Kappa", e.Args["message"]);
+        Assert.Equal("waves Kappa", e.Args["rawInput"]);
+        Assert.Equal(true, e.Args["isAction"]);
+        Assert.Equal("25:6-10", e.Args["emotes"]);
+        Assert.Equal(false, Map("channel.chat.message", ChatMessage).Args["isAction"]);
+    }
+
     [Fact]
     public void ChatMessage_from_broadcaster_without_cheer()
     {

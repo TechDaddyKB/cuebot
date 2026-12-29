@@ -47,6 +47,10 @@ internal sealed class TwitchTokenManager(
         settings.ScheduleSave();
     }
 
+    /// <summary>
+    /// False when the sign-in is over (no refresh token, or Twitch refuses it). Throws when Twitch cannot be reached or
+    /// has a problem of its own: the sign-in may still be fine, so the caller tries again later.
+    /// </summary>
     public async Task<bool> TryRefreshAsync(string rejectedToken, CancellationToken ct)
     {
         await _refreshGate.WaitAsync(ct).ConfigureAwait(false);
@@ -59,10 +63,17 @@ internal sealed class TwitchTokenManager(
             log.Info("Twitch", $"{label} access token refreshed");
             return true;
         }
-        catch (TwitchApiException ex)
+        catch (TwitchApiException ex) when (ex.StatusCode is 400 or 401)
         {
+            // Twitch's answers for a refresh token that no longer works: the user has to sign in again.
             log.Warn("Twitch", ex.Message);
             return false;
+        }
+        catch (TwitchApiException ex)
+        {
+            // Anything else (an outage, a rate limit) says nothing about the sign-in, which stays as it is.
+            throw new TwitchApiException($"Twitch cannot renew the {label} sign-in right now, so this did not work. You are still signed in; "
+                                         + $"try again shortly. ({ex.Message})", ex.StatusCode);
         }
         finally
         {
@@ -72,7 +83,7 @@ internal sealed class TwitchTokenManager(
 
     /// <summary>
     /// Validates the current token (refreshing it once if Twitch rejects it) and records the account it belongs to.
-    /// Throws <see cref="TwitchApiException"/> when the user must sign in again.
+    /// Throws <see cref="TwitchApiException"/> with status 401 when the user must sign in again; every other error is temporary.
     /// </summary>
     public async Task<TokenValidation> ValidateAsync(CancellationToken ct)
     {

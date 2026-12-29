@@ -1074,7 +1074,7 @@
       "description": "Changes your Twitch Guest Star settings. Anything left at its default stays as it is. Fails when Twitch is not connected.",
       "parameters": {
         "slotCount": "Optional. How many guest slots, 1 to 6. Leave it out (or 0) to keep it.",
-        "layout": "Optional. \"TILED_LAYOUT\", \"SCREENSHARE_LAYOUT\", \"HORIZONTAL_LAYOUT\", \"VERTICAL_LAYOUT\" or \"Keep\" (the default).",
+        "layout": "Optional. \"TILED_LAYOUT\", \"SCREENSHARE_LAYOUT\" or \"Keep\" (the default).",
         "moderatorSendLive": "Optional. Whether moderators can send guests live: \"On\", \"Off\" or \"Keep\" (the default).",
         "browserSourceAudio": "Optional. Whether the browser sources play audio: \"On\", \"Off\" or \"Keep\" (the default).",
         "regenerateBrowserSources": "Optional. true makes new browser source links; the old ones stop working. Leave it out for false."

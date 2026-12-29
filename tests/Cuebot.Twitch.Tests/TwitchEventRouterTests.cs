@@ -297,6 +297,40 @@ public sealed class TwitchEventSubListenerTests
         Assert.Contains(log.Recent(), e => e.Message.Contains("removed 2 subscriptions left over"));
     }
 
+    /// <summary>A network error, a timeout or a Twitch problem for one event type neither stops the others nor gives that one up.</summary>
+    [Theory]
+    [InlineData("network")]
+    [InlineData("timeout")]
+    [InlineData("server")]
+    public async Task A_subscription_that_could_not_be_sent_is_retried_and_does_not_stop_the_others(string problem)
+    {
+        var failed = 0;
+        var http = new FakeHttpHandler(r =>
+        {
+            if (r.Method == HttpMethod.Get) return problem == "network" ? throw new HttpRequestException("no network") : FakeHttpHandler.Json(System.Net.HttpStatusCode.OK, "{}");
+            var type = JsonSerializer.Deserialize<JsonElement>(r.Body).GetProperty("type").GetString();
+            if (type != "channel.follow" || ++failed > 2) return FakeHttpHandler.Json(System.Net.HttpStatusCode.Accepted, "{}");
+            return problem switch
+            {
+                "network" => throw new HttpRequestException("no network"),
+                "timeout" => throw new TaskCanceledException("The request timed out"),
+                _ => FakeHttpHandler.Json(System.Net.HttpStatusCode.BadGateway, ""),
+            };
+        });
+        var log = new AppLog();
+        var states = new List<(ConnectionState State, string Message)>();
+        var listener = Listener(http, log, states);
+
+        await listener.OnSessionStartedAsync("s1", default);
+        Assert.Equal(["channel.follow"], listener.Unavailable);   // the other two are subscribed
+        Assert.Equal(ConnectionState.Connecting, states[^1].State);
+        await listener.Retrying.WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.Equal(3, failed);
+        Assert.Empty(listener.Unavailable);
+        Assert.Equal(ConnectionState.Connected, states[^1].State);
+    }
+
     [Fact]
     public async Task Subscriptions_Twitch_keeps_refusing_end_in_an_error_that_explains_why()
     {

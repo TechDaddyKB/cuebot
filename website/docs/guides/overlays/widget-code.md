@@ -376,7 +376,8 @@ These are the `listener` names that come with `onEventReceived`.
 - `renderedText` is the message as safe HTML, with emotes as pictures.
 - `tags.emotes` is only filled for Twitch; the `emotes` list works for every platform. Each emote's `urls` has a small
   (`1`), medium (`2`) and big (`4`) picture where the emote site has them.
-- `isAction` is always `false`.
+- `isAction` is `true` for a Twitch message sent with `/me`. `text` holds only the message itself. On other platforms
+  it is always `false`.
 - `source` is only there for Twitch shared chat.
 - A chatter without a name colour gets one of Twitch's usual colours. The same chatter always gets the same one.
 

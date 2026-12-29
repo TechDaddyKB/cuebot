@@ -176,6 +176,9 @@ public sealed class YouTubeMemberEmoteTests : IDisposable
         Assert.Equal("partner", source["login"]!.GetValue<string>());
         Assert.Equal("https://example.test/p.png", source["avatar"]!.GetValue<string>());
 
+        var action = new Dictionary<string, object?> { ["isAction"] = true };
+        Assert.True(OverlayChatMessage.Build(Args("waves", "Twitch"), action, [], [], "twitch", DateTimeOffset.UnixEpoch)["data"]!["isAction"]!.GetValue<bool>());
+
         var own = OverlayChatMessage.Build(Args("hi", "Twitch"), new Dictionary<string, object?> { ["isSharedChat"] = false }, [], [], "twitch", DateTimeOffset.UnixEpoch);
         Assert.Null(own["data"]!["source"]);
     }

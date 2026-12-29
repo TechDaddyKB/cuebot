@@ -136,7 +136,7 @@ what it found. Streamer.bot's names are **added** next to Cuebot's own, so exist
     `multiMonthTenure` (0, also Resubscription); Gift Subscription recipient `cumulativeMonths` (0); Gift Bomb and shared
     Community Sub Gift `bonusGifts` (false); Stream Online `tagCount` (0), `tags` (empty list), `tagsDelimited` ("");
     Shoutout Created `shoutoutId` (""); Shared Chat Session
-    `host.isSubscribed`/`isModerator`/`isVip` (false); TwitchChat `isAction` (false); TwitchSharedChatSource
+    `host.isSubscribed`/`isModerator`/`isVip` (false); TwitchSharedChatSource
     `source.isSubscribed`/`isModerator`/`isVip` (false); TwitchUser `subscriptionTier` ("0"), `userGroups` (""),
     `userPreviousActive`; Get User Info `targetLastActive`, `targetPreviousActive`.
   - Now real instead: Stream Online `game`/`gameId` (last known category), TwitchChat `inSharedChat` (shared chat

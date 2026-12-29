@@ -1000,12 +1000,20 @@ public sealed partial class TwitchApi
         if (update.IsModeratorSendLiveEnabled is { } sendLive) body["is_moderator_send_live_enabled"] = sendLive;
         if (update.SlotCount is { } slots) body["slot_count"] = Math.Clamp(slots, 1, 6);
         if (update.IsBrowserSourceAudioEnabled is { } audio) body["is_browser_source_audio_enabled"] = audio;
-        if (update.GroupLayout is { Length: > 0 } layout) body["group_layout"] = layout.Trim().ToUpperInvariant();
+        if (update.GroupLayout is { Length: > 0 } layout) body["group_layout"] = GuestStarLayout(layout);
         if (update.RegenerateBrowserSources is true) body["regenerate_browser_sources"] = true;
         if (body.Count == 0) return Task.CompletedTask;
-        return _helix.RequestAsync(HttpMethod.Put, "guest_star/channel_settings", Q(("broadcaster_id", BroadcasterId)), body,
+        return _helix.RequestAsync(HttpMethod.Patch, "guest_star/channel_settings", Q(("broadcaster_id", BroadcasterId)), body,
             "Updating Guest Star settings", ct);
     }
+
+    /// <summary>Twitch's name for a layout. Cuebot's saved steps and Streamer.bot use the older names that end in _LAYOUT.</summary>
+    private static string GuestStarLayout(string layout) => layout.Trim().ToUpperInvariant() switch
+    {
+        "TILED" or "TILED_LAYOUT" => "TILED",
+        "SCREENSHARE" or "SCREENSHARE_LAYOUT" => "SCREENSHARE",
+        _ => throw new ArgumentException($"Twitch has no Guest Star layout \"{layout.Trim()}\" any more. Choose Tiled or Screen share."),
+    };
 
     /// <summary>The active Guest Star session; null when there is none.</summary>
     public async Task<TwitchGuestStarSession?> GetGuestStarSessionAsync(CancellationToken ct = default)
@@ -1013,7 +1021,30 @@ public sealed partial class TwitchApi
         Require(TwitchScopes.ManageGuestStar);
         var json = await _helix.RequestAsync(HttpMethod.Get, "guest_star/session", Q(("broadcaster_id", BroadcasterId), ("moderator_id", BroadcasterId)),
             null, "Getting Guest Star session", ct).ConfigureAwait(false);
-        return json.Items("data").Select(GuestStarSession).FirstOrDefault(s => s.Id.Length > 0);
+        return await WithGuestNamesAsync(json.Items("data").Select(GuestStarSession).FirstOrDefault(s => s.Id.Length > 0), ct).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Twitch lists a session's guests by user id only, so their names are looked up. A guest whose name cannot be
+    /// found keeps the id as the name; the session itself is still right.
+    /// </summary>
+    private async Task<TwitchGuestStarSession?> WithGuestNamesAsync(TwitchGuestStarSession? session, CancellationToken ct)
+    {
+        if (session is null || session.Guests.Count == 0) return session;
+        Dictionary<string, TwitchUser> users;
+        try
+        {
+            users = (await GetUsersByIdAsync(session.Guests.Select(g => g.UserId), ct).ConfigureAwait(false)).ToDictionary(u => u.Id, StringComparer.Ordinal);
+        }
+        catch (Exception ex) when (ex is TwitchApiException or HttpRequestException)
+        {
+            users = [];
+        }
+        return session with
+        {
+            Guests = session.Guests.Select(g => users.TryGetValue(g.UserId, out var user)
+                ? g with { UserLogin = user.Login, UserDisplayName = user.DisplayName } : g).ToArray(),
+        };
     }
 
     public async Task<TwitchGuestStarSession> CreateGuestStarSessionAsync(CancellationToken ct = default)
@@ -1021,7 +1052,7 @@ public sealed partial class TwitchApi
         Require(TwitchScopes.ManageGuestStar);
         var json = await _helix.RequestAsync(HttpMethod.Post, "guest_star/session", Q(("broadcaster_id", BroadcasterId)), null,
             "Creating Guest Star session", ct).ConfigureAwait(false);
-        return GuestStarSession(json.Items("data").FirstOrDefault());
+        return (await WithGuestNamesAsync(GuestStarSession(json.Items("data").FirstOrDefault()), ct).ConfigureAwait(false))!;
     }
 
     /// <summary>Ends <paramref name="sessionId"/>, or the active session when it is empty.</summary>
@@ -1095,9 +1126,9 @@ public sealed partial class TwitchApi
     }
 
     private static TwitchGuestStarSession GuestStarSession(JsonElement s) => new(s.Str("id"), s.Items("guests").Select(g =>
-        new TwitchGuestStarGuest(g.Str("slot_id"), g.Bool("is_live"), g.Str("user_id"), g.Str("user_login"), g.Str("user_display_name"),
-            g.Int("volume"), (g.Child("audio_settings") ?? default).Bool("is_guest_enabled"),
-            (g.Child("video_settings") ?? default).Bool("is_guest_enabled"))).ToArray());
+        new TwitchGuestStarGuest(g.Str("slot_id"), g.Bool("is_live"), g.Str("user_id"), "", g.Str("user_id"),
+            g.Int("volume"), (g.Child("audio") ?? default).Bool("is_guest_enabled"),
+            (g.Child("video") ?? default).Bool("is_guest_enabled"))).ToArray());
 
     // ---------------------------------------------------------------- helpers
 

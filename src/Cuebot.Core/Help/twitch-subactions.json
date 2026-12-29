@@ -940,7 +940,7 @@
       "description": "Changes your Guest Star settings, like the number of slots and the layout. Anything set to Keep stays as it is.",
       "fields": {
         "slotCount": "How many guest slots, from 1 to 6. 0 keeps the current number.",
-        "layout": "How guests are arranged on screen. Keep leaves it as it is.",
+        "layout": "How guests are arranged on screen. Tiled gives everyone the same size. Screen share does too, but shows a shared screen larger. Keep leaves it as it is. Twitch no longer has the Side by side and Stacked layouts: a step that still uses one fails, so choose another.",
         "moderatorSendLive": "Whether moderators may send guests live. Keep leaves it as it is. On or Off changes it.",
         "browserSourceAudio": "Whether the browser source plays guest audio. Keep leaves it as it is. On or Off changes it.",
         "regenerateBrowserSources": "Tick to make new browser source links. The old links stop working, so update them in your streaming software."

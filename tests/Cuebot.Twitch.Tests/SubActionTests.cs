@@ -55,12 +55,12 @@ public sealed class SubActionTests : IDisposable
     private const string GuestStarSession =
         """
         {"data":[{"id":"s1","guests":[
-          {"slot_id":"0","is_live":true,"user_id":"1337","user_display_name":"Streamer","user_login":"streamer","volume":100,
-           "audio_settings":{"is_host_enabled":true,"is_guest_enabled":true,"is_available":true},
-           "video_settings":{"is_host_enabled":true,"is_guest_enabled":true,"is_available":true}},
-          {"slot_id":"1","is_live":false,"user_id":"55","user_display_name":"Guest","user_login":"guest","volume":70,
-           "audio_settings":{"is_host_enabled":true,"is_guest_enabled":false,"is_available":true},
-           "video_settings":{"is_host_enabled":true,"is_guest_enabled":true,"is_available":true}}]}]}
+          {"slot_id":"0","is_live":true,"user_id":"1337","volume":100,"assigned_at":"2026-01-01T12:00:00Z",
+           "audio":{"is_host_enabled":true,"is_guest_enabled":true,"is_available":true},
+           "video":{"is_host_enabled":true,"is_guest_enabled":true,"is_available":true}},
+          {"slot_id":"1","is_live":false,"user_id":"55","volume":70,"assigned_at":"2026-01-01T12:00:00Z",
+           "audio":{"is_host_enabled":true,"is_guest_enabled":false,"is_available":true},
+           "video":{"is_host_enabled":true,"is_guest_enabled":true,"is_available":true}}]}]}
         """;
 
     public void Dispose()
@@ -259,8 +259,8 @@ public sealed class SubActionTests : IDisposable
 
         // Guest Star
         { "twitch.getGuestStarSettings", "", "GET", "/helix/guest_star/channel_settings", "broadcaster_id=1337&moderator_id=1337", "" },
-        { "twitch.updateGuestStarSettings", "slotCount=4;layout=TILED_LAYOUT;moderatorSendLive=On", "PUT", "/helix/guest_star/channel_settings",
-            "broadcaster_id=1337", "slot_count=4;group_layout=\"TILED_LAYOUT\";is_moderator_send_live_enabled=true;!is_browser_source_audio_enabled;!regenerate_browser_sources" },
+        { "twitch.updateGuestStarSettings", "slotCount=4;layout=TILED_LAYOUT;moderatorSendLive=On", "PATCH", "/helix/guest_star/channel_settings",
+            "broadcaster_id=1337", "slot_count=4;group_layout=\"TILED\";is_moderator_send_live_enabled=true;!is_browser_source_audio_enabled;!regenerate_browser_sources" },
         { "twitch.getGuestStarSession", "", "GET", "/helix/guest_star/session", "broadcaster_id=1337&moderator_id=1337", "" },
         { "twitch.createGuestStarSession", "", "POST", "/helix/guest_star/session", "broadcaster_id=1337", "" },
         { "twitch.endGuestStarSession", "", "DELETE", "/helix/guest_star/session", "broadcaster_id=1337&session_id=s1", "" },
@@ -404,7 +404,8 @@ public sealed class SubActionTests : IDisposable
         var (ok, _, log) = await RunAsync(type, Parse(parameters));
 
         Assert.True(ok, string.Join(" | ", log.Recent().Select(e => e.Message)));
-        var request = _h.Last;
+        // The names of Guest Star guests are looked up after the session.
+        var request = path == "/helix/guest_star/session" ? _h.Http.Requests.Last(r => r.Path == path) : _h.Last;
         Assert.Equal(method, request.Method.Method);
         Assert.Equal(path, request.Path);
         Assert.Equal(query, request.Query);
@@ -597,6 +598,39 @@ public sealed class SubActionTests : IDisposable
         Assert.Equal("Cozy,English", user["tagsDelimited"]);
     }
 
+    /// <summary>Twitch's documented names; the old ones of saved steps and imports keep working where Twitch still has the layout.</summary>
+    [Theory]
+    [InlineData("SCREENSHARE_LAYOUT", "SCREENSHARE")]
+    [InlineData("tiled", "TILED")]
+    [InlineData("HORIZONTAL_LAYOUT", null)]
+    [InlineData("VERTICAL_LAYOUT", null)]
+    public async Task Guest_Star_layouts_use_Twitchs_names_and_a_removed_one_says_so(string saved, string? sent)
+    {
+        var (ok, _, log) = await RunAsync("twitch.updateGuestStarSettings", new() { ["layout"] = saved });
+
+        Assert.Equal(sent is not null, ok);
+        if (sent is not null) Assert.Equal(sent, _h.LastBody.GetProperty("group_layout").GetString());
+        else
+        {
+            Assert.Empty(_h.Http.Requests);
+            Assert.Contains(log.Recent(), e => e.Message.Contains("Choose Tiled or Screen share", StringComparison.Ordinal));
+        }
+    }
+
+    [Fact]
+    public async Task Stream_markers_have_their_link()
+    {
+        // Helix "Get Stream Markers" example response: the field really is upper case.
+        _h.On("GET /helix/streams/markers", """
+            {"data":[{"user_id":"1337","user_name":"Streamer","user_login":"streamer","videos":[{"video_id":"456","markers":[
+              {"id":"m1","created_at":"2026-01-01T12:00:00Z","description":"hello","position_seconds":244,"URL":"https://twitch.tv/streamer/manager/highlighter/456?t=0h4m06s"}]}]}],"pagination":{}}
+            """);
+
+        var marker = Assert.Single(await _h.Api.GetStreamMarkersAsync());
+
+        Assert.Equal("https://twitch.tv/streamer/manager/highlighter/456?t=0h4m06s", marker.Url);
+    }
+
     [Fact]
     public async Task New_get_actions_write_results_into_arguments()
     {
@@ -607,12 +641,18 @@ public sealed class SubActionTests : IDisposable
         Assert.Equal("Target", pinned["pinnedUser"]);
         Assert.Equal("", pinned["pinnedUntil"]);
 
+        _h.On("GET /helix/users", """{"data":[{"id":"55","login":"guest","display_name":"Guest"}]}""");
         var session = (await RunAsync("twitch.getGuestStarSession")).Args;
+        Assert.Equal("id=1337&id=55", _h.Last.Query);
         Assert.Equal("s1", session["guestStarSessionId"]);
         Assert.Equal(2, session["guestStarGuestCount"]);
         Assert.Equal("Guest", session["guestStarGuest1"]);
         Assert.Equal("1", session["guestStarGuest1Slot"]);
+        Assert.Equal("guest", session["guestStarGuest1UserName"]);
         Assert.Equal(70, session["guestStarGuest1Volume"]);
+        Assert.Equal("1337", session["guestStarGuest0"]);   // Twitch did not give this name: the id is better than nothing
+        var guests = (await _h.Api.GetGuestStarSessionAsync())!.Guests;
+        Assert.Equal((false, true), (guests[1].AudioEnabled, guests[1].VideoEnabled));
 
         _h.On("GET /helix/guest_star/invites", """{"data":[{"user_id":"55","invited_at":"2026-01-01T12:00:00Z","status":"READY","is_video_enabled":true}]}""");
         var invites = (await RunAsync("twitch.getGuestStarInvites")).Args;

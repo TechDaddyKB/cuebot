@@ -87,7 +87,7 @@ public sealed partial class TwitchApi
             Q(("user_id", BroadcasterId), ("first", Math.Clamp(count, 1, 100).ToString(CultureInfo.InvariantCulture))), null,
             "Getting stream markers", ct).ConfigureAwait(false);
         return json.Items("data").SelectMany(u => u.Items("videos")).SelectMany(v => v.Items("markers").Select(m =>
-            new TwitchStreamMarker(m.Str("id"), m.Str("description"), m.Int("position_seconds"), HelixParse.Time(m, "created_at"), m.Str("url"),
+            new TwitchStreamMarker(m.Str("id"), m.Str("description"), m.Int("position_seconds"), HelixParse.Time(m, "created_at"), m.Str("URL"),
                 v.Str("video_id")))).OrderBy(m => m.PositionSeconds).ToArray();
     }
 

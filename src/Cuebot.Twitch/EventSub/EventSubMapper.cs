@@ -186,6 +186,7 @@ internal static class EventSubMapper
         var text = Text(e);
         args["message"] = text;
         args["rawInput"] = text;
+        args["isAction"] = IsAction(e);
         args["messageId"] = e.Str("message_id");
         args["messageKind"] = "Message";
         Roles(args, e, "badges");
@@ -1107,7 +1108,6 @@ internal static class EventSubMapper
         return new BotEvent(type, args);
     }
 
-    /// <summary>The text of a <c>message</c> field that is either an object with <c>text</c> or a plain string.</summary>
     private static readonly (string Field, string Arg)[] AutomodCategories =
     [
         ("disability", "disability"), ("aggression", "aggression"), ("sexuality_sex_or_gender", "sexualitySexOrGender"),
@@ -1130,7 +1130,16 @@ internal static class EventSubMapper
         a["isBlockedTerm"] = terms.Length > 0;
     }
 
-    private static string Text(JsonElement e) => e.Child("message") switch
+    private const string ActionStart = "\u0001ACTION ";
+
+    /// <summary>A message sent with /me: Twitch puts its text between "\u0001ACTION " and "\u0001" (but not the fragments').</summary>
+    private static bool IsAction(JsonElement e) => RawText(e).StartsWith(ActionStart, StringComparison.Ordinal);
+
+    /// <summary>What was written in the <c>message</c> field, without the /me wrapper.</summary>
+    private static string Text(JsonElement e) => IsAction(e) ? RawText(e)[ActionStart.Length..].TrimEnd('\u0001') : RawText(e);
+
+    /// <summary>The text of a <c>message</c> field that is either an object with <c>text</c> or a plain string.</summary>
+    private static string RawText(JsonElement e) => e.Child("message") switch
     {
         { ValueKind: JsonValueKind.Object } message => message.Str("text"),
         { ValueKind: JsonValueKind.String } text => text.GetString() ?? "",

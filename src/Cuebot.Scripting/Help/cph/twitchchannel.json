@@ -211,7 +211,7 @@
       "example": "var settings = CPH.TwitchGetChannelGuestStarSettings();\nCPH.LogInfo($\"Guest Star slots: {settings?.SlotCount}\");"
     },
     "TwitchUpdateChannelGuestStarSettings": {
-      "description": "Changes your Guest Star settings. Leave a value out to keep it. Layout is a Twitch name like \"TILED_LAYOUT\". regeneratgeBrowserSource true makes new browser source links (old ones stop working).",
+      "description": "Changes your Guest Star settings. Leave a value out to keep it. Layout is \"TILED_LAYOUT\" or \"SCREENSHARE_LAYOUT\" (Twitch no longer has other layouts). regeneratgeBrowserSource true makes new browser source links (old ones stop working).",
       "returns": "true when it worked. When Twitch refuses or is not signed in, it gives back false and writes a warning to the log.",
       "example": "bool ok = CPH.TwitchUpdateChannelGuestStarSettings(slotCount: 4, groupLayout: \"TILED_LAYOUT\");\nCPH.LogInfo($\"Settings changed: {ok}\");"
     },

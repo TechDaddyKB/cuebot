@@ -99,7 +99,7 @@ public static class OverlayChatMessage
                 ["displayColor"] = color,
                 ["channel"] = "",
                 ["text"] = text,
-                ["isAction"] = false,
+                ["isAction"] = OverlayAlerts.Bool(platformArgs, "isAction"),
                 ["msgId"] = msgId,
                 ["badges"] = badgeArray,
                 ["emotes"] = emoteArray,

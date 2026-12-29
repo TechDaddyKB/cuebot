@@ -111,7 +111,7 @@ public sealed class TwitchDevDocsAlignmentTests
         var specs = EventSubSubscriptions.All.ToDictionary(s => s.Type + (s.Type == "channel.raid" ? s.BuildCondition("1").Keys.First() : ""), s => s);
         Assert.Equal("2", specs["automod.message.hold"].Version);
         Assert.Equal("2", specs["automod.message.update"].Version);
-        Assert.Equal(TwitchScopes.ManageAutomodSettings, specs["automod.settings.update"].Scopes.Single());
+        Assert.Equal(TwitchScopes.ReadAutomodSettings, specs["automod.settings.update"].Scopes.Single());
         Assert.Equal(TwitchScopes.ReadSubscriptions, specs["channel.subscription.end"].Scopes.Single());
         Assert.Equal(new Dictionary<string, string> { ["broadcaster_user_id"] = "1337", ["user_id"] = "1337" },
             specs["channel.chat.user_message_hold"].BuildCondition("1337"));

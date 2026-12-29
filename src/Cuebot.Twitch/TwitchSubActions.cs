@@ -773,11 +773,10 @@ internal static partial class TwitchSubActions
                 Number("slotCount", "Slots (1 to 6, 0 = keep)", "0"),
                 new("layout", "Layout", ParameterKind.Choice)
                 {
-                    DefaultValue = "Keep", Choices = ["Keep", "TILED_LAYOUT", "SCREENSHARE_LAYOUT", "HORIZONTAL_LAYOUT", "VERTICAL_LAYOUT"],
+                    DefaultValue = "Keep", Choices = ["Keep", "TILED_LAYOUT", "SCREENSHARE_LAYOUT"],
                     ChoiceLabels = new Dictionary<string, string>
                     {
                         ["Keep"] = "Keep as it is", ["TILED_LAYOUT"] = "Tiled", ["SCREENSHARE_LAYOUT"] = "Screen share",
-                        ["HORIZONTAL_LAYOUT"] = "Side by side", ["VERTICAL_LAYOUT"] = "Stacked",
                     },
                 },
                 Keep("moderatorSendLive", "Moderators can send guests live"),

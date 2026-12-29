@@ -296,6 +296,44 @@ public sealed class TwitchServiceTests : IAsyncLifetime
         Assert.DoesNotContain(_log.Recent(), e => e.Message.Contains("retrying", StringComparison.Ordinal));
     }
 
+    /// <summary>Only 400 and 401 from the token endpoint mean the sign-in is over; anything else is tried again.</summary>
+    [Theory]
+    [InlineData(HttpStatusCode.InternalServerError)]
+    [InlineData(HttpStatusCode.TooManyRequests)]
+    [InlineData(null)]   // no connection
+    public async Task Twitch_having_a_problem_while_the_sign_in_is_renewed_does_not_end_the_sign_in(HttpStatusCode? problem)
+    {
+        var renewals = 0;
+        var http = new FakeHttpHandler(r => r.Path != "/oauth2/token" || Interlocked.Increment(ref renewals) > 1 ? Respond(r)
+            : problem is { } status ? FakeHttpHandler.Json(status, """{"message":"oops"}""") : throw new HttpRequestException("no network"));
+        await using var service = ServiceWithShortRetries(http);
+        var messages = new ConcurrentQueue<string>();
+        service.StatusChanged += () => messages.Enqueue(service.StatusMessage);
+
+        await service.StartAsync();
+        Assert.NotNull(service.AutoConnectRetrying);
+        await service.AutoConnectRetrying!.WaitAsync(FakeEventSubServer.Timeout);
+
+        Assert.Equal("streamer", service.ConnectedLogin);
+        Assert.DoesNotContain(messages, m => m.Contains("sign in again", StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain(_log.Recent(), e => e.Message.Contains("sign in again", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.BadRequest)]
+    [InlineData(HttpStatusCode.Unauthorized)]
+    public async Task A_refresh_token_Twitch_refuses_needs_a_new_sign_in(HttpStatusCode status)
+    {
+        var http = new FakeHttpHandler(r => r.Path == "/oauth2/token"
+            ? FakeHttpHandler.Json(status, """{"message":"Invalid refresh token"}""") : Respond(r));
+        await using var service = ServiceWithShortRetries(http);
+
+        await service.StartAsync();
+
+        Assert.Null(service.AutoConnectRetrying);
+        Assert.Contains("sign in again", service.StatusMessage);
+    }
+
     [Fact]
     public void SignOut_forgets_tokens_and_account()
     {
