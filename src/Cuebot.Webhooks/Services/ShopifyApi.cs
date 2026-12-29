@@ -116,6 +116,25 @@ public sealed class ShopifyApi(HttpClient http, Func<ShopifyOptions> options, Ti
     }
 
     /// <summary>
+    /// An inventory item's available stock per location id, or null when Shopify does not know the item or it has more
+    /// locations than fit in one answer (then the total is unknown).
+    /// </summary>
+    public async Task<IReadOnlyDictionary<string, int>?> StockAsync(string inventoryItemId, CancellationToken ct)
+    {
+        const string query = """
+            query($id: ID!) { inventoryItem(id: $id) { inventoryLevels(first: 250) { pageInfo { hasNextPage }
+              nodes { location { legacyResourceId } quantities(names: ["available"]) { quantity } } } } }
+            """;
+        var data = await QueryAsync(query, new JsonObject { ["id"] = $"gid://shopify/InventoryItem/{inventoryItemId}" }, ct).ConfigureAwait(false);
+        if (data.Child("inventoryItem").Child("inventoryLevels") is not { ValueKind: JsonValueKind.Object } levels) return null;
+        if (levels.Path("pageInfo.hasNextPage") is { ValueKind: JsonValueKind.True }) return null;
+        var stock = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var level in levels.Items("nodes"))
+            stock[level.PathStr("location.legacyResourceId")] = (int)level.Items("quantities").Sum(q => q.Number("quantity"));
+        return stock;
+    }
+
+    /// <summary>
     /// Orders matching a Shopify search <paramref name="search"/> (like <c>financial_status:paid updated_at:&gt;'2026-11-11T00:00:00Z'</c>),
     /// newest first, at most <paramref name="max"/> (pages of 50, up to 250), each turned into the shape of the order
     /// webhook's payload so it reads exactly like a delivery.
@@ -197,6 +216,15 @@ public sealed class ShopifyApi(HttpClient http, Func<ShopifyOptions> options, Ti
 
     // ---- plumbing ----
 
+    /// <summary>Where the app gets the access that order queries need.</summary>
+    internal const string CustomerDataHint =
+        "In the Shopify Dev Dashboard open Apps, your app, Settings, Access requests, and request Protected customer data access (orders and names).";
+
+    /// <summary>True when Shopify left the buyers' names out of the last orders it sent (no protected customer data access).</summary>
+    public bool CustomerNamesHidden { get; private set; }
+
+    private static bool IsCustomerField(JsonElement error) => error.Items("path").Any(p => p.ValueKind == JsonValueKind.String && p.GetString() == "customer");
+
     /// <summary>Runs a GraphQL query and returns its <c>data</c>; GraphQL errors throw <see cref="HttpRequestException"/>.</summary>
     internal async Task<JsonElement> QueryAsync(string query, JsonObject? variables, CancellationToken ct)
     {
@@ -235,9 +263,16 @@ public sealed class ShopifyApi(HttpClient http, Func<ShopifyOptions> options, Ti
             if (throttled) throw new HttpRequestException("Shopify is rate limiting Cuebot (too many requests); try again in a minute.");
             if (!response.IsSuccessStatusCode) throw new HttpRequestException($"Shopify answered {(int)response.StatusCode} {response.ReasonPhrase}");
             if (json is not { ValueKind: JsonValueKind.Object } root) throw new HttpRequestException("Shopify sent an answer Cuebot could not read.");
-            if (root.Items("errors").FirstOrDefault() is { ValueKind: JsonValueKind.Object } error)
+            // An app without access to protected customer data gets the orders with an empty customer and an error for each:
+            // the orders are still good, only the buyer's name is missing.
+            var errors = root.Items("errors").Where(e => e.ValueKind == JsonValueKind.Object).ToArray();
+            CustomerNamesHidden = errors.Any(IsCustomerField) || (CustomerNamesHidden && !query.Contains("customer {", StringComparison.Ordinal));
+            if (errors.FirstOrDefault(e => !IsCustomerField(e)) is { ValueKind: JsonValueKind.Object } error)
             {
                 var code = error.PathStr("extensions.code");
+                // Not a problem with the credentials or scopes: products and stock still work, only orders need this access.
+                if (error.Str("message").Contains("not approved", StringComparison.OrdinalIgnoreCase))
+                    throw new HttpRequestException($"Shopify: {error.Str("message")} {CustomerDataHint}");
                 if (code == "ACCESS_DENIED")
                     throw new ShopifyAuthException($"Shopify refused the query: {error.Str("message")} (the app may be missing a scope).");
                 throw new HttpRequestException($"Shopify: {error.Str("message")}{(code.Length > 0 ? $" ({code})" : "")}");

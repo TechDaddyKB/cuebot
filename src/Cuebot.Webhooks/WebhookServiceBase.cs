@@ -63,6 +63,12 @@ public abstract class WebhookServiceBase : IWebhookHandler
     /// <summary>True when the delivery's signature / token matches the configured secret.</summary>
     private protected abstract bool Verify(WebhookDelivery delivery);
 
+    /// <summary>
+    /// Looks up what <see cref="Map"/> needs to decide which event a verified delivery is (e.g. Shopify's stock at the
+    /// other locations). May throw only on malformed bodies.
+    /// </summary>
+    private protected virtual Task BeforeMapAsync(WebhookDelivery delivery, CancellationToken ct) => Task.CompletedTask;
+
     /// <summary>Turns a verified delivery into events (none for types Cuebot ignores). May throw on malformed bodies.</summary>
     private protected abstract IReadOnlyList<WebhookEvent> Map(WebhookDelivery delivery);
 
@@ -111,6 +117,7 @@ public abstract class WebhookServiceBase : IWebhookHandler
         IReadOnlyList<WebhookEvent> events;
         try
         {
+            await BeforeMapAsync(delivery, ct).ConfigureAwait(false);
             events = Map(delivery);
         }
         catch (Exception ex) when (ex is FormatException or System.Text.Json.JsonException or InvalidOperationException)

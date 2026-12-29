@@ -41,7 +41,7 @@ public sealed class HandlerTests : IDisposable
         Assert.Equal(2, _h.Published.Count);
 
         var fw = new FourthwallWebhookHandler(_h.Settings, _h.Bus, _h.Log) { Settings = { Secret = "f" } };
-        var fwBody = Harness.Data("fourthwall-donation.json");
+        var fwBody = Harness.Data("fourthwall-donation.json").Replace("\"testMode\": true", "\"testMode\": false", StringComparison.Ordinal);
         var sig = new Dictionary<string, string> { ["X-Fourthwall-Hmac-SHA256"] = WebhookVerification.HmacSha256Base64("f", Encoding.UTF8.GetBytes(fwBody)) };
         Assert.Equal(WebhookOutcome.Handled, fw.Handle(Harness.Delivery("fourthwall", fwBody, sig)));
         Assert.Equal(WebhookOutcome.Ignored, fw.Handle(Harness.Delivery("fourthwall", fwBody, sig)));

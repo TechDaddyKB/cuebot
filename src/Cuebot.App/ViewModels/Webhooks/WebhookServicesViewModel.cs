@@ -789,15 +789,36 @@ public sealed partial class FourthwallOptionsViewModel : ObservableObject
         }
     }
 
-    public string GiftingNote => Options.RunGiftDraws && Tracker.GiftingPlatform is { Length: > 0 } p && p != "OPEN_API"
-        ? $"Fourthwall's stream gifting is run by {p}, not Open API, so Fourthwall will not wait for Cuebot's draw. Change it in Fourthwall's gifting settings."
-        : "";
+    /// <summary>What stops Cuebot from running gift draws: another platform has the shop's only place for it, or the last draw failed.</summary>
+    public string GiftingNote
+    {
+        get
+        {
+            var owner = Options.RunGiftDraws && Tracker.GiftingPlatform is { Length: > 0 } p && p != "OPEN_API"
+                ? (p == "NOT_SELECTED" ? "No tool runs this shop's gift draws yet, so Cuebot cannot run them."
+                    : $"{FourthwallTracker.GiftingOwner(p)} runs this shop's gift draws, so Cuebot cannot.") + " Press \"Let Cuebot run gift draws\" to change that."
+                : "";
+            return string.Join(" ", new[] { owner, Tracker.DrawProblem }.Where(x => x.Length > 0));
+        }
+    }
+
+    /// <summary>Who has the shop's gifting slot, "" until it was read.</summary>
+    public string GiftingOwner => Tracker.HasCredentials && Tracker.GiftingPlatform is { Length: > 0 } p
+        ? $"Gift draws in this shop are run by: {FourthwallTracker.GiftingOwner(p)}." : "";
+
+    private string _giftingPlatform = "";
+
+    /// <summary>What to confirm before Cuebot takes the gifting slot; "" while nothing is asked.</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(AsksGifting))] private string _giftingQuestion = "";
+
+    public bool AsksGifting => GiftingQuestion.Length > 0;
 
     internal void Refresh()
     {
         OnPropertyChanged(nameof(Status));
         OnPropertyChanged(nameof(WebhookHealth));
         OnPropertyChanged(nameof(GiftingNote));
+        OnPropertyChanged(nameof(GiftingOwner));
         OnPropertyChanged(nameof(SavedCredentials));
         OnPropertyChanged(nameof(ApiUser));
         OnPropertyChanged(nameof(ApiPassword));
@@ -837,10 +858,37 @@ public sealed partial class FourthwallOptionsViewModel : ObservableObject
     [RelayCommand]
     private Task CatchUp() => Run(() => Tracker.CatchUpAsync());
 
+    /// <summary>Asks before anything changes: the shop's gifting slot may belong to another platform.</summary>
+    [RelayCommand]
+    private Task AskGifting() => Run(async () =>
+    {
+        GiftingQuestion = "";
+        var (question, platform) = await Tracker.AskGiftingSlotAsync();
+        _giftingPlatform = platform;
+        GiftingQuestion = question;
+        return question.Length > 0 ? "" : "Cuebot already runs this shop's gift draws. Nothing was changed.";
+    });
+
+    [RelayCommand]
+    private Task TakeGifting()
+    {
+        if (!AsksGifting) return Task.CompletedTask;
+        GiftingQuestion = "";
+        return Run(() => Tracker.TakeGiftingSlotAsync(_giftingPlatform));
+    }
+
+    [RelayCommand]
+    private void CancelGifting()
+    {
+        GiftingQuestion = "";
+        Info = "Nothing was changed.";
+    }
+
     [RelayCommand]
     private void Disconnect()
     {
         Tracker.Disconnect();
+        GiftingQuestion = "";
         Info = "Disconnected: the API user was removed. Webhooks keep working.";
         Refresh();
     }
@@ -1026,6 +1074,7 @@ public sealed partial class ShopifyOptionsViewModel : ObservableObject
             var shop = Tracker.ShopName is { Length: > 0 } n ? n : "your store";
             var catchUp = Tracker.LastCatchUp is { At: { } c } last ? $"; last catch-up {c.ToLocalTime():t} ({last.Count} order(s) run)" : "";
             return $"{shop}: {Tracker.Products().Count} product(s) for the showcase{catchUp}."
+                + (Tracker.NamesNote is { Length: > 0 } names ? " " + names : "")
                 + (Tracker.LastError.Length > 0 ? " Last problem: " + Tracker.LastError : "");
         }
     }

@@ -418,6 +418,32 @@ public sealed class PatreonFeatureTests : IDisposable
     }
 
     [Fact]
+    public async Task The_previous_pledge_is_monthly_and_in_the_campaigns_currency()
+    {
+        _patreon.Options.AccessToken = "creator-access";
+        await _patreon.Tracker.ConnectAsync();
+
+        // The history has a yearly pledge's whole payment: 36 a year was 3 a month.
+        _api.PreviousCents = 3600;
+        Send("members:pledge:update", Edit(Pledge, member: m =>
+        {
+            m["pledge_cadence"] = 12;
+            m["currently_entitled_amount_cents"] = 12000;
+        }));
+        var yearly = Last(PatreonEventTypes.PledgeUpdated);
+        Assert.Equal(("upgrade", 3m, 10m), (yearly.Args["direction"], yearly.Args["previousAmount"], yearly.Args["amount"]));
+
+        // A patron who pays in euros: that number is not dollars, so the member list's amount stays.
+        _api.PreviousCurrency = "EUR";
+        Send("members:pledge:update", Edit(Pledge, member: m =>
+        {
+            m["pledge_cadence"] = 12;
+            m["currently_entitled_amount_cents"] = 24000;
+        }));
+        Assert.Equal((10m, 20m), (Last(PatreonEventTypes.PledgeUpdated).Args["previousAmount"], Last(PatreonEventTypes.PledgeUpdated).Args["amount"]));
+    }
+
+    [Fact]
     public async Task Posts_say_whether_they_are_for_paying_patrons()
     {
         _patreon.Options.AccessToken = "creator-access";
@@ -543,6 +569,8 @@ public sealed class PatreonFeatureTests : IDisposable
         public string ValidToken { get; set; } = "creator-access";
         public bool RefreshRefused { get; set; }
         public bool Paused { get; set; }
+        public int PreviousCents { get; set; } = 300;
+        public string PreviousCurrency { get; set; } = "USD";
         private bool _created;
 
         public Member[] Members { get; set; } =
@@ -580,7 +608,7 @@ public sealed class PatreonFeatureTests : IDisposable
                     {"data":{"id":"x","type":"member"},"included":[
                       {"id":"e1","type":"pledge-event","attributes":{"type":"pledge_start","amount_cents":300,"currency_code":"USD","tier_title":"Fan","date":"2026-01-01T00:00:00.000+00:00"}},
                       {"id":"e2","type":"pledge-event","attributes":{"type":"pledge_upgrade","amount_cents":1000,"currency_code":"USD","tier_title":"Gold","date":"2026-10-27T12:59:00.000+00:00"}}]}
-                    """),
+                    """.Replace("\"amount_cents\":300,\"currency_code\":\"USD\"", $"\"amount_cents\":{PreviousCents},\"currency_code\":\"{PreviousCurrency}\"", StringComparison.Ordinal)),
                 ("GET", "/api/oauth2/v2/posts/77") => Json(HttpStatusCode.OK,
                     """{"data":{"id":"77","type":"post","attributes":{"title":"Behind the scenes","url":"/posts/bts-77","is_paid":true,"is_public":false,"tiers":["2222222"]}}}"""),
                 ("GET", "/api/oauth2/v2/webhooks") => Json(HttpStatusCode.OK, _created ? "{\"data\":[" + Hook() + "]}" : """{"data":[]}"""),

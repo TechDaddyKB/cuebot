@@ -72,13 +72,21 @@ Webhooks alone work. Connecting the Admin API adds names in stock alerts, your p
 totals from Shopify, catch-up of paid orders that never arrived, and the steps **Get Shopify sales totals**, **Get
 Shopify products**, **Refresh Shopify products** and **Catch up on Shopify orders**.
 
-1. In the Shopify **Dev Dashboard**, create an app for your own store (custom distribution) with the scopes
-   `read_orders`, `read_products` and `read_inventory`, and install it on the store. The app and the store must be in
-   the same Shopify organization, or Cuebot cannot get a token with them.
-2. Open **Shopify extras**, type the store's address (`your-store.myshopify.com`) and paste the app's **Client id** and
+1. In the Shopify [Dev Dashboard](https://dev.shopify.com/dashboard/), create an app with the scopes `read_orders`,
+   `read_products` and `read_inventory`. The app and the store must be in the same Shopify organization, or Cuebot
+   cannot get a token with them.
+2. Ask for the buyers' names, or Shopify keeps orders or their names from Cuebot. In the Dev Dashboard click **Apps**,
+   open your app, then **Settings** and **Access requests**. Find **Protected customer data access** and click
+   **Manage**. Select the customer data you need, with **Name**, and click **Request access**. For an app for your own
+   store Shopify gives it right away; if it says **Included by default**, there is nothing to do.
+3. Install the app on your store.
+4. Open **Shopify extras**, type the store's address (`your-store.myshopify.com`) and paste the app's **Client id** and
    **Client secret**. Already have an older custom app with an Admin API access token (`shpat_...`)? Paste that into
    **Or: Admin API access token (shpat_…)** instead.
-3. Click **Connect**. Cuebot shows your store and products.
+5. Click **Connect**. Cuebot shows your store and products.
+
+An older custom app made in the Shopify admin gets buyers' names only on Shopify plans that include them. Without the
+names, the orders Cuebot reads itself (catch-up) say "Someone"; the webhooks are not changed by this.
 
 Cuebot gets a token with the client id and secret (it lasts 24 hours and Cuebot renews it) and only reads. The secret
 and tokens are hidden as dots, stored with your other secrets and never written to the log. If Shopify refuses them,
@@ -198,7 +206,10 @@ Top spenders and the credits are not changed by a cancellation or refund: Cuebot
 
 With the **Inventory level update** webhook, Cuebot follows each item's stock across your locations: **Low Stock** runs
 once when it falls to **Low stock at** or below ("Only 3 left!"), **Sold Out** once when none are left, and
-**Restocked** when it comes back. Shopify's stock message only has the item's id. With the API connected, `%item%`,
+**Restocked** when it comes back. Shopify's stock message only names the location that changed. With the API connected,
+Cuebot asks once for the item's stock at every location. Without it, Cuebot waits until it has seen the item's stock
+everywhere it knows of, so the first message about an item runs nothing, and a location that never sent a message
+cannot be counted: connect the API if you have more than one location. The message also only has the item's id. With the API connected, `%item%`,
 `%productName%`, `%variantName%` and `%sku%` name it; without it, filter on the inventory item id.
 
 ## Catch-up
@@ -233,6 +244,8 @@ Look at the **Last delivery** line on the Shopify card, or **Recent deliveries**
 | The card warns about the API version | Edit the webhook in Shopify, pick the newest **Webhook API version**, and check your actions. |
 | Deliveries stopped after you changed your own relay | Shopify deleted the failing webhook. Create it again with the new address. |
 | Stock alerts say a number instead of a name | Connect the Shopify API, or filter on the SKU or inventory item id. |
+| "This app is not approved to access the Customer object" or the Order object, or buyers are called "Someone" | Request **Protected customer data access** for the app (step 2 of [Connect the Shopify API](#connect-the-shopify-api-optional)). |
+| Sold Out did not run | Cuebot does not know the item's stock at every location (the log says so). Connect the Shopify API. |
 | An alert played for an order nobody paid | You used **Order Created**. Use **Order Paid**. |
 
 ## Not checked with a real store yet

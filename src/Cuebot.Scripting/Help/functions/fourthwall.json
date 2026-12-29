@@ -3,7 +3,7 @@
     "fourthwall.shop": {
       "description": "Reads the Fourthwall shop Cuebot knows (the API connection is on the Webhooks page).",
       "parameters": {},
-      "returns": "name, address (for gift links), connected, giftingPlatform (who runs stream gift draws), lastCatchUp and lastError.",
+      "returns": "name, address (the shop's web address), connected, giftingPlatform (who runs stream gift draws), lastCatchUp and lastError.",
       "example": {}
     },
     "fourthwall.tiers": {

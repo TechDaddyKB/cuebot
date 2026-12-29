@@ -90,6 +90,8 @@ internal sealed class WebhookChatAdapter(string platform, string prefix) : IChat
             FourthwallEventTypes.Donation when !Flag(a, "isCompleted", true) => null,
             FourthwallEventTypes.Donation => Item(FeedKind.Tip, $"{user} donated {amount} on Fourthwall", amount, spend: "Donation"),
             FourthwallEventTypes.SubscriptionPurchased => Item(FeedKind.Subscription, $"{user} became a member on Fourthwall{tierText}", paid, spend: "Membership"),
+            // A redone draw sends the gift purchase again: nobody paid a second time.
+            FourthwallEventTypes.GiftPurchase when Flag(a, "fw.isRepeatGift", false) => null,
             FourthwallEventTypes.GiftPurchase =>
                 Item(FeedKind.Other, $"{user} gifted {Get(a, "fw.quantity")} x {Get(a, "fw.offer.name")} ({amount})", amount, spend: "Gift"),
 

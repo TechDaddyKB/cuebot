@@ -53,6 +53,7 @@ internal sealed class WebhookOverlayAdapter(string platform, string service, IRe
         if (e.Type == FourthwallEventTypes.Donation && e.Args.TryGetValue("isCompleted", out var completed) && completed is false) return null;
         if (e.Type == FourthwallEventTypes.GiftPurchase)
         {
+            if (Bool(e.Args, "fw.isRepeatGift")) return null;   // a redone draw: nobody paid again
             // Stream gifts bought for viewers: a merch alert with gift = true and how many.
             var quantity = Number(e.Args, "fw.quantity");
             var what = $"{quantity:0} x {Str(e.Args, "fw.offer.name")} (gift)";

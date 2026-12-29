@@ -329,12 +329,14 @@ public sealed class PatreonTracker : ISessionDataSource, IPeriodicService, IDisp
             var memberId = WebhookFilters.Text(a, "id");
             double? previous = null;
             var previousTier = "";
+            var cadence = Math.Max(1, (int)WebhookFilters.Number(a, "pledgeCadence"));
             lock (_gate)
             {
                 if (Data.Members.TryGetValue(memberId, out var known))
                 {
                     previous = known.Monthly;
                     previousTier = known.Tier;
+                    cadence = Math.Max(1, known.Cadence);
                 }
             }
             var direction = "";
@@ -355,7 +357,11 @@ public sealed class PatreonTracker : ISessionDataSource, IPeriodicService, IDisp
                         };
                         if (history.Count > 1)
                         {
-                            previous = history[1].AmountCents / 100.0;
+                            // The history has the whole payment (a year's for a yearly pledge) in the currency the patron paid
+                            // in, so it is only comparable when that is the campaign's; else the member list's amount stays.
+                            var currency = WebhookFilters.Text(a, "currency");
+                            if (currency.Length > 0 && string.Equals(history[1].Currency, currency, StringComparison.OrdinalIgnoreCase))
+                                previous = history[1].AmountCents / 100.0 / cadence;
                             previousTier = history[1].TierTitle;
                         }
                     }

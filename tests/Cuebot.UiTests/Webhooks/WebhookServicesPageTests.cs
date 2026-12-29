@@ -139,6 +139,19 @@ public sealed class WebhookServicesPageTests : IAsyncDisposable
             Assert.All(fwBoxes, b => Assert.Equal('•', b.PasswordChar));
             Assert.DoesNotContain(window.GetVisualDescendants().OfType<TextBlock>(), t => (t.Text ?? "").Contains("fw-password", StringComparison.Ordinal));
             Assert.Contains("port 443", vm.Services.Single(c => c.Route == "fourthwall").Help, StringComparison.Ordinal);
+
+            // Taking the shop's gifting slot is always asked first.
+            var take = window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "FourthwallTakeGifting");
+            Assert.Contains(window.GetVisualDescendants().OfType<Button>(), b => b.Name == "FourthwallAskGifting" && b.IsEffectivelyVisible);
+            Assert.False(take.IsEffectivelyVisible);
+            fourthwall.GiftingQuestion = "StreamElements runs this shop's gift draws now.";
+            UiPump.Pump();
+            Assert.True(take.IsEffectivelyVisible);
+            fourthwall.CancelGiftingCommand.Execute(null);
+            UiPump.Pump();
+            Assert.False(take.IsEffectivelyVisible);
+            Assert.Equal("Nothing was changed.", fourthwall.Info);
+
             fourthwall.DisconnectCommand.Execute(null);
             Assert.Equal("", services.Fourthwall.Options.ApiPassword);
             Assert.StartsWith("Not connected", fourthwall.Status, StringComparison.Ordinal);

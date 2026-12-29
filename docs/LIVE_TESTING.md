@@ -67,10 +67,12 @@ helps find it in the log.
       list.)
 - [ ] Click **Set up webhook**, then in Fourthwall's admin click **Send test notification**. The card shows the last
       delivery, marked as a test.
-- [ ] Gift draws: in Fourthwall's gifting settings pick **Open API** as the platform. The card's warning goes away.
-      Tick **Run gift draws from Twitch chat with** (`!enter`) and **Tell Fourthwall when I am live on Twitch**.
+- [ ] Gift draws: while the shop is not live, click **Let Cuebot run gift draws** and confirm. The card then says that
+      Open API (Cuebot) runs them. Tick **Run gift draws from Twitch chat with** (`!enter`) and **Tell Fourthwall when I
+      am live on Twitch**. End the stream: Fourthwall no longer shows the shop as live.
 - [ ] Give an action the **Gift Draw Started** trigger that posts `%fw.entryCommand%` in Twitch chat, and one with
-      **Gift Draw Ended** that posts `%fw.winners%`.
+      **Gift Draw Ended** that posts `%fw.winners%` and `%fw.gifts[0].redeemUri%`. Enter with more people than gifts:
+      only as many win as there are gifts.
 
 **Assistant, OBS and VTube Studio** (Home > Assistant; skip the VTube Studio checks if you do not use it)
 

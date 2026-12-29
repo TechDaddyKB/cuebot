@@ -84,6 +84,11 @@ public sealed class ShopifyWebhookHandler(JsonFile<WebhooksSettings> settings, E
         return $"{detail}; API version {check.Version}";
     }
 
+    private protected override Task BeforeMapAsync(WebhookDelivery delivery, CancellationToken ct) =>
+        delivery.Header("X-Shopify-Topic").Trim().Equals("inventory_levels/update", StringComparison.OrdinalIgnoreCase)
+            ? Tracker.ReadStockAsync(JsonReaders.ParseBody(delivery.BodyText).Str("inventory_item_id"), ct)
+            : Task.CompletedTask;
+
     private protected override IReadOnlyList<WebhookEvent> Map(WebhookDelivery delivery)
     {
         var topic = delivery.Header("X-Shopify-Topic").Trim().ToLowerInvariant();

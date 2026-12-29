@@ -163,7 +163,7 @@ many 4xx answers. Calls:
 | `GET /api/oauth2/v2/identity?include=campaign` | the campaign id |
 | `GET /api/oauth2/v2/campaigns/{id}?include=tiers&fields[campaign]=creation_name,currency,patron_count,vanity,url&fields[tier]=title,amount_cents,published` | currency, patron count, tiers (tier picker suggests "Title #id"; the filter matches the id, so renaming a tier keeps triggers working) |
 | `GET /api/oauth2/v2/campaigns/{id}/members?include=currently_entitled_tiers,user&...&page[count]=1000` (cursor `meta.pagination.cursors.next`) | member list on connect and every 6 h: totals, patron-to-viewer links |
-| `GET /api/oauth2/v2/members/{id}?include=pledge_history&fields[pledge-event]=type,amount_cents,currency_code,tier_title,date` | after `members:pledge:update` (5 s limit): `direction` (`pledge_upgrade` / `pledge_downgrade`), `previousAmount`, `previousTier`. Without the API the direction comes from the member list Cuebot keeps |
+| `GET /api/oauth2/v2/members/{id}?include=pledge_history&fields[pledge-event]=type,amount_cents,currency_code,tier_title,date` | after `members:pledge:update` (5 s limit): `direction` (`pledge_upgrade` / `pledge_downgrade`), `previousAmount`, `previousTier`. `amount_cents` is one whole payment in the currency the patron paid in: it is divided by the months between charges, and used only when it is in the campaign's currency (else the member list's amount stays). Without the API the direction comes from the member list Cuebot keeps |
 | `GET /api/oauth2/v2/posts/{id}?fields[post]=title,url,is_paid,is_public,tiers,published_at` | after `posts:publish` / `posts:update`: `isPaid`, `isPublic`, `tierIds`, `tierNames` |
 | `GET` / `POST` / `PATCH /api/oauth2/v2/webhooks` | create the webhook for the relay URL with every `members:*` / `members:pledge:*` / `posts:*` trigger and save its `secret`; read `paused`, `num_consecutive_times_failed`, `last_attempted_at`; resume with `paused: false`. Patreon lists only webhooks made by the same client, so a webhook made by hand in the portal cannot be checked |
 
@@ -179,7 +179,10 @@ that names a login rather than the numeric id is resolved through the viewers Cu
 ## Fourthwall
 
 Envelope `{ testMode, id, webhookId, shopId, type, apiVersion, createdAt, data }`; dedupe on `id` (kept 48 h in
-webhooks-seen.json, so a Fourthwall retry that reaches the relay after Cuebot restarted is still recognised). Delivery
+webhooks-seen.json, so a Fourthwall retry that reaches the relay after Cuebot restarted is still recognised). Each of the
+shop's webhooks gets its own event id, so money also has a content key (`placed:<order id>`, `donation:<id>:<status>`);
+nothing else is compared by content, because a collection hidden, shown and hidden again sends the same data three times
+for real. Test events have no key: every press of the test button counts. Delivery
 is at least once and in no set order across topics (an `ORDER_UPDATED` can arrive before its `ORDER_PLACED`).
 `apiVersion` is never checked: the webhook-model example says `V1`, the spec `V1_BETA`. Arguments use Streamer.bot's
 `fw.*` names (`fw.statmessageus` is kept as documented, `fw.message` is the same text), each also without the `fw.`
@@ -196,7 +199,7 @@ hostname (`WEBHOOK_URI_IP_NOT_ALLOWED`, `WEBHOOK_URI_PORT_NOT_ALLOWED`, `WEBHOOK
 | --- | --- | --- |
 | `ORDER_PLACED` / `ORDER_UPDATED` (`data.order` + `data.update.type`) | `fourthwall.orderPlaced` / `orderUpdated` | `fw.orderId`, `fw.friendly`, `fw.checkoutId`, `fw.status`, `fw.email`, `fw.username`, `fw.subtotal/shipping/tax/donation/discount/total`, `fw.currency`, `fw.source`, `fw.giftId`, `fw.giftPurchaseId`, `fw.promotionId`, `fw.variants[i].id/name/sku/quantity/unitPrice/currencyCode/image/attributes.*`, `fw.updateType`, `isPurchase`, `isCancelled` |
 | `DONATION` | `fourthwall.donation` | `fw.donationId`, `fw.amount`, `fw.currency`, `fw.status`, `fw.username`, `fw.email`, `fw.message`, `isCompleted` |
-| `GIFT_PURCHASE` | `fourthwall.giftPurchase` | `fw.Id`, `fw.offer.*`, totals, `fw.quantity`, `fw.gifts[i].id/status/winner/redeemUri/selectedAt/url/...`, `fw.giftUrls`, `fw.giftUrl` |
+| `GIFT_PURCHASE` | `fourthwall.giftPurchase` | `fw.Id`, `fw.offer.*`, totals, `fw.quantity`, `fw.gifts[i].id/status/winner/redeemUri/selectedAt/url/...`, `fw.giftUrls`, `fw.giftUrl`, `fw.isRepeatGift` |
 | `GIFT_DRAW_STARTED` / `_ENDED` | `fourthwall.giftDrawStarted` / `giftDrawEnded` | as gift + `fw.drawId`, `fw.giveawayId`, `fw.durationSeconds`, `fw.winners`, `fw.winnerCount`; `fw.quantity` = number of gifts (draws send no quantity); started: `fw.cuebotRunsDraw`, `fw.entryCommand` |
 | `SUBSCRIPTION_PURCHASED` / `_CHANGED` / `_EXPIRED` | `fourthwall.subscription*` | `fw.id`, `fw.nickname`, `fw.email`, `fw.type` = `fw.state`, `fw.isCancelled`, `fw.isSuspended`, `fw.isActive`, `fw.interval`, `fw.tierId`, `fw.tierName` = `tier`, `fw.amount`, `fw.monthlyAmount`, `fw.currency`, `fw.previousTierId/previousTier/previousAmount/previousState`, `direction` |
 | `NEWSLETTER_SUBSCRIBED` | `fourthwall.newsletterSubscribed` | `fw.email` |
@@ -217,7 +220,13 @@ otherwise (`fw.amount` keeps the number Fourthwall sent). An order whose `source
 shown, a redeemed gift shows as "redeemed a gift" with no amount (the gift already counted on `GIFT_PURCHASE`).
 Gift amounts are `subtotal, tax, total, profit, prepaidShipping` (draws: `subtotal, total`); `fw.donation` and
 `fw.discount` stay on gifts for Streamer.bot parity and are always 0. A gift purchase is a `merch-latest` alert with
-`gift: true`.
+`gift: true`. Fourthwall sends `GIFT_PURCHASE` again when a draw is redone: a second one for the same giveaway id has
+`amount` 0 and `fw.isRepeatGift` true (`fw.total` is kept). It also sends one when the creator starts a giveaway; nothing
+in the payload tells that apart, so it counts like a viewer's purchase.
+
+**Private links.** `fw.giftUrls`, `fw.giftUrl`, `fw.gifts[i].url` and the `gft_` ids open one gift for whoever has them:
+they stay for existing actions, and every text says never to post them. `fw.gifts[i].redeemUri` is the shop's redeem page
+(the same for every winner, who signs in with Twitch) and is the link for chat.
 
 **Names.** `username` / `nickname` are optional: a blank one is "Anonymous" with `isAnonymous` true. "Hide supporter
 names" (the Alerts guide recommends such a toggle) makes `user` "A supporter" for every supporter event; `fw.username`
@@ -238,11 +247,24 @@ domain), `GET /memberships/tiers` and `/memberships/members` (every 6 h; emails 
 `GET/POST/PUT /webhooks` (set up / repair with every handled type; the shop's signing secret is not returned and is
 still pasted by hand), `GET /webhook-events` (catch-up: events newer than the first connection and the last 24 h are
 mapped like deliveries, deduped on `id`, marked `isReplay`, so their overlay alerts are catch-ups (`isCatchUp`); the
-event `body` may be the envelope or only its data),
-`PUT /streaming/start|end` (Twitch stream online / offline), `GET /gifting/config` (shows who runs draws),
-`PUT /gifting/draw/{id}/finish` (entrants from Twitch chat; Fourthwall picks the winners), `POST/GET/PUT /promotions`,
+event `body` has only its data, the envelope is rebuilt around it; the list holds every webhook's events in no set order,
+so all pages are read and only those whose `url` is Cuebot's own webhook are used),
+`PUT /streaming/start` (`services`: objects) and `/end` (`services`: `["TWITCH"]`, strings), `GET/PUT /gifting/config` and
+`GET /gifting/draw/{id}`, `PUT /gifting/draw/{id}/finish` (below), `POST/GET/PUT /promotions`,
 `PUT /products/{id}/availability`, `PUT /collections/{id}/availability`, `GET /order` / `GET /donations` (totals),
 `GET/POST /thank-you-contributions`, `POST /giveaway-links`, `POST /open-api/v1.1/memberships/posts/texts|video_embeds`.
+
+**Gift draws.** A shop has one gifting slot (`platform`: `TWITCH`, `STREAMELEMENTS`, `OPEN_API`, `NOT_SELECTED`).
+`PUT /gifting/config` gives it to the Open API and is refused while the shop is live; Cuebot sends it only after the user
+confirmed the question on the card, with the shop's own rules unchanged, and not when the platform changed meanwhile.
+Fourthwall does not pick winners. Entries are open until the draw's `createdAt` + `durationSeconds`; Cuebot then picks
+at most one entrant per gift with `RandomNumberGenerator`, nobody twice, and sends only those (an empty list when nobody
+entered). Fourthwall takes them until 1 minute after that. After a timeout, 429 or 5xx Cuebot reads the draw and, while it
+has no winners, sends the same list again every 3 s. `GIVEAWAY_DRAW_ALREADY_FINISHED` counts as done when an earlier try
+of Cuebot's may have worked and the draw has winners. Anything else is shown on the card and logged. A draw that arrives
+after its entry time is finished without winners, or left alone when the minute is over too; `fw.cuebotRunsDraw` is
+then false.
+
 OAuth platform apps are not used (client secret in the binary, no documented loopback redirect, manual app review), so
 the separate `X-Fourthwall-Hmac-Apps-SHA256` app key is checked with the same shop secret.
 
@@ -254,7 +276,7 @@ the separate `X-Fourthwall-Hmac-Apps-SHA256` app key is checked with the same sh
 | `orders/paid` | `shopify.orderPaid` | Counted in the merch counter; key `paid:<order id>` |
 | `orders/cancelled` | `shopify.orderCancelled` | Takes a counted order back off; key `cancelled:<order id>`; `cancelReason`, `cancelledAt` |
 | `refunds/create` | `shopify.refundCreated` | `{id, order_id, note, restock, refund_line_items[{quantity, line_item}], transactions[{kind, status, amount, currency}]}`: amount = successful `refund` transactions (else line subtotals); buyer and order name from the order Cuebot saw; key `refund:<refund id>` |
-| `inventory_levels/update` | `shopify.lowStock` / `shopify.soldOut` / `shopify.restocked` | `{inventory_item_id, location_id, available}`; stock is summed over the locations Cuebot has seen; an event only when the total crosses the threshold, 0, or back above 0 |
+| `inventory_levels/update` | `shopify.lowStock` / `shopify.soldOut` / `shopify.restocked` | `{inventory_item_id, location_id, available}`; the message names one location, so with the API connected the item's stock at every location is read once (`inventoryItem.inventoryLevels`); without it an event waits until the item was seen at every location Cuebot knows of (logged). An event only when the total crosses the threshold, 0, or back above 0 |
 | `products/update` (create, delete) | none | Re-reads the showcase products (Admin API) |
 
 Others are ignored. `shopify.goalReached` follows the Order Paid that reaches the merch goal (once per counter).
@@ -305,9 +327,11 @@ days without a verified delivery (time kept in shopify.json). The relay answers 
 from the client credentials grant (`POST https://{shop}/admin/oauth/access_token`, `grant_type=client_credentials`,
 24-hour token cached and renewed 5 minutes early or once after a 401), or a pasted `shpat_` token from an older custom
 app. Scopes `read_orders`, `read_products`, `read_inventory`. Calls: `shop`, `products(query:"status:active")`,
-`inventoryItem(id)` (names for stock events, cached), `orders(query:"financial_status:paid created_at:>'…'")` (catch-up
+`inventoryItem(id)` (names for stock events and the stock per location, cached), `orders(query:"financial_status:paid created_at:>'…'")` (catch-up
 every N minutes from the first connection, at most 24 h back, and sales totals). GraphQL orders are converted to the
-REST webhook shape and run through the same mapping. THROTTLED / 429 is retried after 2, 4, 8 s; 401/403 stops
+REST webhook shape and run through the same mapping. Without protected customer data access
+Shopify leaves `customer` null and adds an error for each: the order is kept with the buyer "Someone" and the card says
+which access to request. THROTTLED / 429 is retried after 2, 4, 8 s; 401/403 stops
 periodic calls until the user connects again. No public app, OAuth, webhook subscriptions or compliance webhooks.
 
 ## Throne

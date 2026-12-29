@@ -201,8 +201,8 @@ public sealed class FourthwallOptions
     public bool HideSupporterNames { get; set; }
 
     /// <summary>
-    /// The shop's address (like myshop.fourthwall.com or shop.example.com), for gift claim links
-    /// (https://&lt;shop&gt;/gifts/&lt;giftId&gt;). Learnt from the API when connected.
+    /// The shop's address (like myshop.fourthwall.com or shop.example.com), for the gifts' own pages
+    /// (https://&lt;shop&gt;/gifts/&lt;giftId&gt;, private: whoever opens one can claim the gift). Learnt from the API when connected.
     /// </summary>
     public string ShopAddress { get; set; } = "";
 
@@ -219,7 +219,7 @@ public sealed class FourthwallOptions
 
     /// <summary>
     /// Run Fourthwall gift draws in Cuebot: when a draw starts, viewers type <see cref="EntryCommand"/> in Twitch chat
-    /// during the draw and Cuebot hands Fourthwall the entrants when it ends. Needs the gifting platform set to Open API.
+    /// during the draw; Cuebot then picks at most one winner per gift and tells Fourthwall. Needs the shop's gifting slot.
     /// </summary>
     public bool RunGiftDraws { get; set; }
 
@@ -235,7 +235,7 @@ public sealed class FourthwallOptions
     /// <summary>The collection (slug) the Products widget shows; empty = every public product.</summary>
     public string ProductsCollection { get; set; } = "";
 
-    /// <summary>The webhook configuration Cuebot created or repaired through the API.</summary>
+    /// <summary>The webhook configuration that sends to Cuebot (created, repaired or found through the API).</summary>
     public string WebhookId { get; set; } = "";
 }
 
