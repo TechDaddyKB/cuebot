@@ -87,8 +87,9 @@ internal static class StreamlabsSubActions
                 [
                     Choice("type", "Alert", "follow", new Dictionary<string, string>
                     {
-                        ["follow"] = "Follow", ["subscription"] = "Subscription", ["donation"] = "Donation", ["host"] = "Host",
-                        ["bits"] = "Bits", ["raid"] = "Raid",
+                        ["follow"] = "Follow (YouTube: new subscriber)", ["subscription"] = "Subscription", ["donation"] = "Donation",
+                        ["host"] = "Host (Twitch only)", ["bits"] = "Bits (Twitch only)", ["raid"] = "Raid (Twitch only)",
+                        ["sponsor"] = "Membership (YouTube only)", ["superchat"] = "Super Chat (YouTube only)",
                     }),
                     Choice("platform", "Platform", "twitch", new Dictionary<string, string> { ["twitch"] = "Twitch", ["youtube"] = "YouTube" }),
                 ],

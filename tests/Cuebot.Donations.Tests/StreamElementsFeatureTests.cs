@@ -277,9 +277,9 @@ public sealed class StreamElementsFeatureTests : IAsyncLifetime
             ("channel.overlay.update", """{"settings":{"width":1920,"height":1080,"name":"1080p"},"_id":"6920838231b91e5bdbdd473f","name":"xddd","type":"regular","widgets":[{"id":"w1"}]}"""),
             ("channel.overlay.broadcast", """{"target":"global","event":"emotesplosion-kappagen","data":{"key":"value"}}"""),
             ("channel.chatbot.counters", """{"counter":"deaths","value":42}"""),
-            ("channel.contests", """{"event":"update","payload":{"optionId":"507f1f77bcf86cd799439011","amount":100,"userId":"12345678"}}"""),
-            ("channel.contests", """{"event":"state","payload":{"state":"running","contestId":"507f1f77bcf86cd799439011"}}"""),
-            ("channel.contests", """{"event":"winner","payload":{"winnerId":"507f1f77bcf86cd799439011"}}"""),
+            ("channel.contests", """{"event":"update","channelId":"6920838231b91e5bdbdd473a","contestId":"k1","payload":{"optionId":"507f1f77bcf86cd799439011","amount":100,"userId":"12345678"}}"""),
+            ("channel.contests", """{"event":"state","channelId":"6920838231b91e5bdbdd473a","contestId":"k1","payload":{"state":"closed"}}"""),
+            ("channel.contests", """{"event":"winner","channelId":"6920838231b91e5bdbdd473a","contestId":"k1","payload":{"winnerId":"507f1f77bcf86cd799439011"}}"""),
             ("channel.giveaways", """{"channelId":"c","giveawayId":"g1","event":"enter","state":"running","data":{"totalUsers":150,"totalTickets":3200,"entry":{"providerId":"twitch:12345","username":"cooluser","subscriber":true,"tickets":10,"new":true}}}"""),
             ("channel.giveaways", """{"channelId":"c","giveawayId":"g1","event":"winner","state":"running","data":{"totalUsers":200,"totalTickets":5000,"winner":{"providerId":"twitch:67890","username":"luckyuser","subscriber":false,"tickets":5}}}"""),
             ("channel.giveaways", """{"channelId":"c","giveawayId":"g1","event":"close","state":"closed","data":null}"""),
@@ -302,7 +302,9 @@ public sealed class StreamElementsFeatureTests : IAsyncLifetime
         Assert.Equal(("emotesplosion-kappagen", "global", "value"), (broadcast["event"], broadcast["target"], broadcast["data.key"]));
         Assert.Equal(("deaths", 42L), (Events(StreamElementsEventTypes.CounterChanged)[0].Args["counter"], Events(StreamElementsEventTypes.CounterChanged)[0].Args["value"]));
         Assert.Equal(100.0, Events(StreamElementsEventTypes.ContestBet)[0].Args["amount"]);
-        Assert.Equal("running", Events(StreamElementsEventTypes.ContestState)[0].Args["state"]);
+        Assert.Equal("closed", Events(StreamElementsEventTypes.ContestState)[0].Args["state"]);
+        Assert.All([StreamElementsEventTypes.ContestBet, StreamElementsEventTypes.ContestState, StreamElementsEventTypes.ContestWinner],
+            type => Assert.Equal("k1", Events(type)[0].Args["contestId"]));
         Assert.Equal("507f1f77bcf86cd799439011", Events(StreamElementsEventTypes.ContestWinner)[0].Args["winnerId"]);
         var entry = Events(StreamElementsEventTypes.GiveawayEntered)[0].Args;
         Assert.Equal(("cooluser", 10L, 150, true), (entry["user"], entry["tickets"], entry["totalUsers"], entry["isNew"]));
@@ -495,6 +497,51 @@ public sealed class StreamElementsFeatureTests : IAsyncLifetime
             {"type":"redemption","provider":"twitch","channel":"c","data":{"username":"v","itemName":"Song","amount":100,"redemptionId":"r9","input":["Never Gonna"]},"_id":"r1"}
             """).RootElement)!;
         Assert.Equal(("r9", "Never Gonna"), (redemption.Args["redemptionId"], redemption.Args["userInput"]));
+    }
+
+    [Fact]
+    public async Task Without_an_id_contest_and_giveaway_steps_only_touch_the_active_one()
+    {
+        var contests = $"/kappa/v2/contests/{ChannelId}";
+        var giveaways = $"/kappa/v3/giveaways/{ChannelId}";
+        const string rows = """[{"_id":"new","title":"New","state":"created","options":[{"_id":"n1","title":"Yes"}]},{"_id":"run","title":"Now","state":"running","options":[{"_id":"o1","title":"Yes"},{"_id":"o2","title":"No"}]}]""";
+        foreach (var id in new[] { "new", "run", "gone" })
+        {
+            _responses[$"DELETE {contests}/{id}/refund"] = _responses[$"PUT {contests}/{id}/winner"] = _responses[$"PUT {contests}/{id}/start"] = "Created";
+            _responses[$"DELETE {giveaways}/{id}/refund"] = "Created";
+        }
+        string[] Writes() => _http.Requests.Where(r => r.Method != HttpMethod.Get).Select(r => $"{r.Method.Method} {r.Uri.AbsolutePath}").ToArray();
+
+        // Nothing active: say so and send nothing, whatever is first in the list.
+        _responses["GET " + contests] = "{\"active\":null,\"contests\":" + rows + "}";
+        _responses["GET " + giveaways] = """{"active":null,"giveaways":[{"_id":"new","state":"created"}]}""";
+        Assert.Contains("No StreamElements contest is active", (await Assert.ThrowsAsync<StreamElementsApiException>(() => _service.ContestActionAsync("refund", "", ""))).Message);
+        Assert.Contains("No StreamElements giveaway is active", (await Assert.ThrowsAsync<StreamElementsApiException>(() => _service.GiveawayActionAsync("refund", ""))).Message);
+        Assert.Empty(Writes());
+        Assert.Equal("new", (await _service.GetContestAsync())!.Id);   // only looking is fine
+
+        // An id given: that contest, and its own options.
+        await _service.ContestActionAsync("winner", "new", "Yes");
+        Assert.Contains("n1", _http.Requests.Last().Body);
+
+        // Active by id, whatever its place in the list; an object is read too; an id that is not listed is used as it is.
+        _responses["GET " + contests] = "{\"active\":\"run\",\"contests\":" + rows + "}";
+        _responses["GET " + giveaways] = """{"active":"run","giveaways":[{"_id":"new"},{"_id":"run"}]}""";
+        Assert.Equal("Now", (await _service.ContestActionAsync("winner", "", "2")).Title);
+        Assert.Contains("o2", _http.Requests.Last().Body);
+        await Assert.ThrowsAsync<StreamElementsApiException>(() => _service.ContestActionAsync("winner", "", "Maybe"));
+        Assert.Equal("run", await _service.GiveawayActionAsync("refund", ""));
+        _responses["GET " + contests] = """{"active":{"_id":"run"},"contests":[]}""";
+        Assert.Equal("run", (await _service.ContestActionAsync("refund", "", "")).Id);
+        _responses["GET " + contests] = """{"active":"gone","contests":[]}""";
+        Assert.Equal("gone", (await _service.ContestActionAsync("refund", "", "")).Id);
+    }
+
+    [Fact]
+    public async Task Complete_without_a_redemption_id_says_where_to_get_one()
+    {
+        var ex = await Assert.ThrowsAsync<ArgumentException>(() => _service.CompleteRedemptionAsync(" "));
+        Assert.Contains("Get pending store redemptions", ex.Message);
     }
 
     [Fact]

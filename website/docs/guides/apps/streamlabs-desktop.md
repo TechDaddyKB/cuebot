@@ -77,7 +77,7 @@ Add them on **Automation > Actions** with **+ Add trigger**, in the **Streamlabs
 | --- | --- | --- |
 | **Connected** / **Disconnected** | Cuebot connects to Streamlabs Desktop, or loses it (for example you close it) | `%reason%` (Disconnected) |
 | **Scene changed** | Streamlabs Desktop switches to another scene. Type a scene in **Scene** to react to only that one | `%sceneName%`, `%previousScene%` |
-| **Streaming started** / **Streaming stopped** | You go live, or end the stream | |
+| **Streaming started** / **Streaming stopped** | You go live, or end the stream. A short connection loss (reconnecting) does not count as a new start | |
 | **Stream reconnecting** | Your stream dropped and Streamlabs Desktop is trying to reconnect | |
 | **Stream error** | Streamlabs Desktop reports a streaming error, like losing the server | `%errorMessage%` |
 | **Recording started** / **Recording stopped** | A recording starts or stops | |

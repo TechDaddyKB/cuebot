@@ -295,7 +295,11 @@ Other parts of Cuebot add their own keys:
 | `fourthwall` | `{ shop, memberCount, tiers, products, … }` |
 | `shopify` | `{ shop, sales: { revenue, orders, items, refunded, currency, since, products }, goal, … }` |
 
-A kind only shows up after Cuebot has seen at least one of it. So check before you use it:
+The keys StreamElements documents (follower, subscriber, tip, cheer, host, raid, merch, superchat, sponsor, kicks and
+charity) are always there. Until Cuebot has seen one, they hold empty values: a `name` of `""`, a `count` and `amount` of
+0, or an empty list. Some StreamElements keys stay empty because Cuebot does not count them, like
+`subscriber-new-latest`, `subscriber-points` and `hypetrain-latest`. Cuebot's other kinds (like `jewels`) only show up after
+the first one. So check before you use a name:
 
 ```js
 var latest = data["follower-latest"];

@@ -238,7 +238,7 @@
         "message": "Their message",
         "isTest": "True when this is a test event, not a real one",
         "isBackfill": "True when Cuebot fetched this after a reconnect instead of hearing it live",
-        "redemptionId": "The redemption's id, for the Complete or Refund store redemption steps (when StreamElements sends it)",
+        "redemptionId": "The redemption's id, for the Complete or Refund store redemption steps (empty when StreamElements leaves it out: then use Get pending store redemptions)",
         "userInput": "What the viewer typed, for items that ask for text"
       }
     },
@@ -466,6 +466,7 @@
       "description": "Runs when a viewer bets points on a StreamElements contest.",
       "fields": {},
       "variables": {
+        "contestId": "The contest's id, for the Run contest step",
         "optionId": "The option they bet on (its id)",
         "amount": "How many points",
         "userId": "The viewer's id"
@@ -478,13 +479,14 @@
       },
       "variables": {
         "state": "The new state",
-        "contestId": "The contest's id (sent when it starts)"
+        "contestId": "The contest's id, for the Run contest step"
       }
     },
     "streamelements.contestWinner": {
       "description": "Runs when the winning option of a StreamElements contest is picked.",
       "fields": {},
       "variables": {
+        "contestId": "The contest's id, for the Run contest step",
         "winnerId": "The winning option's id"
       }
     },
@@ -2763,7 +2765,7 @@
     "streamlabs.sendTestAlert": {
       "description": "Asks Streamlabs to play one of its own test alerts in your alert box. Unlike \"Send test event\" on the Donations page, this shows on stream. Needs your own Streamlabs app connected (Donations → Streamlabs → Connect with Streamlabs).",
       "fields": {
-        "type": "Which test alert.",
+        "type": "Which test alert. Bits, host and raid exist only for Twitch; membership and Super Chat only for YouTube. Follow on YouTube shows the new subscriber alert.",
         "platform": "Twitch or YouTube style."
       },
       "variables": {}
@@ -3141,14 +3143,14 @@
     "streamelements.completeRedemption": {
       "description": "Marks a StreamElements store redemption as done.",
       "fields": {
-        "redemptionId": "The redemption's id. %redemptionId% is the one that started this action."
+        "redemptionId": "The redemption's id. %redemptionId% is the one that started this action. If that is empty, use %seRedemption0Id% from Get pending store redemptions."
       },
       "variables": {}
     },
     "streamelements.refundRedemption": {
       "description": "Cancels a StreamElements store redemption and gives the viewer their points back.",
       "fields": {
-        "redemptionId": "The redemption's id. %redemptionId% is the one that started this action."
+        "redemptionId": "The redemption's id. %redemptionId% is the one that started this action. If that is empty, use %seRedemption0Id% from Get pending store redemptions."
       },
       "variables": {}
     },
@@ -3183,14 +3185,14 @@
       "fields": {
         "action": "start opens betting, close stops it, winner pays out, refund gives every bet back.",
         "winner": "For winner: the winning answer's name or number, like \"Yes\" or 1.",
-        "contestId": "Leave empty for the current contest."
+        "contestId": "Leave empty for the active contest. When none is active, the step does nothing and says so. To start a contest you just made, leave it empty after Create contest in the same action, or use %seContestId%."
       },
       "variables": {
         "seContestId": "The contest's id"
       }
     },
     "streamelements.getContest": {
-      "description": "Looks up the current StreamElements contest.",
+      "description": "Looks up the active StreamElements contest, or the first one StreamElements lists when none is active.",
       "fields": {},
       "variables": {
         "seContestFound": "True when there is one",
@@ -3205,14 +3207,14 @@
       "description": "Starts, closes, draws a winner for, completes, reopens or refunds a StreamElements giveaway.",
       "fields": {
         "action": "What to do with the giveaway.",
-        "giveawayId": "Leave empty for the current giveaway."
+        "giveawayId": "Leave empty for the active giveaway. When none is active, the step does nothing and says so."
       },
       "variables": {
         "seGiveawayId": "The giveaway's id"
       }
     },
     "streamelements.getGiveaway": {
-      "description": "Looks up the current StreamElements giveaway.",
+      "description": "Looks up the active StreamElements giveaway, or the first one StreamElements lists when none is active.",
       "fields": {},
       "variables": {
         "seGiveawayFound": "True when there is one",

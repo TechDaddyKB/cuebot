@@ -24,6 +24,58 @@
   var paused = false;   // Cuebot's alert queue pause: the alert playing finishes, the rest wait
   var editorMode = false;
 
+  // ---- Session data: StreamElements always sends its documented keys; Cuebot only the kinds it has seen ----------
+
+  /** Every documented session key with an empty value of its documented shape (docs.streamelements.com/overlays/session-data). */
+  function emptySession() {
+    var data = {};
+    function latest(extra) { return Object.assign({ name: "", amount: 0, message: "" }, extra || {}); }
+    function top() { return { name: "", amount: 0 }; }
+    var sub = { tier: "", sender: "", gifted: false };
+    var kinds = { "follower": {}, "subscriber": sub, "tip": {}, "cheer": {}, "host": {}, "raid": {}, "merch": { items: [] },
+      "charityCampaignDonation": {}, "cheerPurchase": {}, "superchat": {}, "sponsor": {}, "kicks": {} };
+    Object.keys(kinds).forEach(function (kind) {
+      data[kind + "-latest"] = latest(kinds[kind]);
+      ["session", "week", "month", "total"].forEach(function (period) { data[kind + "-" + period] = { count: 0, amount: 0 }; });
+      data[kind + "-count"] = { count: 0 };
+      data[kind + "-goal"] = { amount: 0 };
+      data[kind + "-recent"] = [];
+    });
+    ["tip", "cheer", "charityCampaignDonation", "cheerPurchase", "superchat", "kicks"].forEach(function (kind) {
+      ["session", "weekly", "monthly", "alltime"].forEach(function (period) {
+        data[kind + "-" + period + "-top-donation"] = top();
+        data[kind + "-" + period + "-top-donator"] = top();
+      });
+    });
+    ["new", "resub", "gifted"].forEach(function (kind) {
+      data["subscriber-" + kind + "-latest"] = latest(sub);
+      data["subscriber-" + kind + "-session"] = { count: 0 };
+    });
+    data["subscriber-alltime-gifter"] = top();
+    data["subscriber-points"] = { amount: 0 };
+    data["sponsor-gifted-latest"] = latest({ tier: "", sender: "" });
+    ["items", "orders", "total"].forEach(function (what) { data["merch-goal-" + what] = { amount: 0 }; });
+    data["purchase-latest"] = latest({ avatar: "", items: [] });
+    data["channel-points-latest"] = latest({ redemption: "" });
+    data["hypetrain-latest"] = { name: "", amount: 0, active: false, level: 0, levelChanged: false, type: "" };
+    data["hypetrain-latest-top-contributors"] = [];
+    data["hypetrain-level-goal"] = { amount: 0 };
+    data["hypetrain-level-progress"] = { amount: 0, percent: 0 };
+    data["hypetrain-total"] = { amount: 0 };
+    return data;
+  }
+
+  /** The totals Cuebot sent, with the documented keys it left out. What it did send stays as it is. */
+  function fullSession(sent) {
+    var data = Object.assign({}, sent || {});
+    var empty = emptySession();
+    Object.keys(empty).forEach(function (key) {
+      if (data[key] == null) data[key] = empty[key];
+      else if (/-latest$/.test(key) && !data[key].name) data[key] = Object.assign(empty[key], data[key]);   // none yet
+    });
+    return data;
+  }
+
   function request(name, data) {
     return new Promise(function (resolve, reject) {
       var id = "r" + (++sequence);
@@ -91,6 +143,7 @@
         editorMode = !!(m.detail && m.detail.overlay && m.detail.overlay.isEditorMode);
         muted = !!(m.detail && m.detail.overlay && m.detail.overlay.muted);
         paused = !!(m.detail && m.detail.overlay && m.detail.overlay.paused);
+        if (m.detail) m.detail.session = Object.assign({}, m.detail.session, { data: fullSession(m.detail.session && m.detail.session.data) });
         whenLoaded(function () {
           dispatch("onWidgetLoad", m.detail);
           loaded = true;
@@ -118,7 +171,7 @@
         pump();
         break;
       case "session":
-        if (loaded) dispatch("onSessionUpdate", { session: m.session });
+        if (loaded) dispatch("onSessionUpdate", { session: fullSession(m.session) });
         break;
       case "response":
         var p = pending[m.id];

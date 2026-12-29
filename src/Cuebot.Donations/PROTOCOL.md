@@ -139,7 +139,7 @@ Charity, merch, loyalty store and Prime gift shapes, and the "Send test event" s
 | `channel.overlay.update` (overlays:read) | `.overlayUpdated` (+ re-import hint on the Overlays page) | full overlay `{_id,name,type,settings,widgets}` |
 | `channel.overlay.broadcast` (overlays:broadcast) | `.overlayBroadcast` (receive only: no publish path is documented) | `{target,event,data}` |
 | `channel.chatbot.counters` (none) | `.counterChanged` (reset and delete both send 0) | `{counter,value}` |
-| `channel.contests` (none) | `.contestBet`, `.contestStateChanged`, `.contestWinner` | `{event:update|state|winner,payload}` |
+| `channel.contests` (none) | `.contestBet`, `.contestStateChanged`, `.contestWinner` | `{event:update|state|winner,channelId,contestId,payload}` ("Use `data.contestId` for every event") |
 | `channel.giveaways` (none) | `.giveawayEntered`, `.giveawayWinner`, `.giveawayStateChanged` | `{giveawayId,event,state,data:{totalUsers,totalTickets,entry|winner}}` |
 | `channel.songrequest` (overlays:read) | `.songRequest` (`event` = play, pause, volume, queue.add, song.next, …) | `{event,payload}` |
 | `channel.chatbot.audiencequeue` (bot:read) | `.viewerQueue` | `{event:queue.*|member.*,payload}` |
@@ -147,8 +147,12 @@ Charity, merch, loyalty store and Prime gift shapes, and the "Send test event" s
 | `channel.chatbot.status` (bot:read, Twitch only) | `.botStatus` | `{mod}` or `{banned}` |
 | `channel.chat` (overlays:read) | `.chatMessage`, `.chatMessageDeleted`, `.chatUserCleared`, `.chatCleared` | v1 unified chat; the last 300 deleted ids drop late messages |
 
-Not subscribed: `channel.chat.message` (raw per-platform chat; `channel.chat` covers it), `channel.loyalty.redemptions`,
-`channel.loyalty.items`, `channel.kvstore.update`, `channel.announcements`, `channel.chatstats` (payloads undocumented).
+Not subscribed: `channel.chat.message` (raw per-platform chat; `channel.chat` covers it), `channel.loyalty.items`,
+`channel.kvstore.update`, `channel.announcements`, `channel.chatstats`, and `channel.loyalty.redemptions` (store:read).
+That last one names the redemption's id, but Cuebot keeps to the `redemption` activity: the same redemption arrives on
+both, a documented activity carries no redemption id to match them by, and the back-fill, *Replay* and the legacy socket
+only know activities, so a trigger, count or alert could run twice. When `%redemptionId%` is empty, *Get pending store
+redemptions* gives the id.
 
 **Tip moderation.** A tip arrives as a `tip` activity (`data.tipId`) and as a tip document (`_id`; the docs' examples
 use the same id, `67b5f39d07ecd4c594e60f73`, for both, which Cuebot relies on). With "Wait for tip approval" (default)
@@ -204,8 +208,8 @@ with the same id).
 | overlay control | `PUT overlays/{channel}/action/{reload|mute|unmute|pause|play}` | — |
 | session data | `GET sessions/{channel}`; set a value: GET, change `data.<key>.<field>`, `PUT sessions/{channel}` with the whole document (no body schema; sending everything cannot clear other keys); `PUT sessions/{channel}/reset` | `data` |
 | loyalty store | `GET store/{channel}/items?limit=100&offset=0`; `PUT store/{channel}/items/{id}` with the listed item changed (`enabled`, `cost`, `quantity.current`); `GET store/{channel}/redemptions?limit&offset&pending`; `PUT …/redemptions/{id} {completed:true}` (body undocumented); `DELETE …/redemptions/{id}` (refund) | LoyaltyItem; redemptions read leniently (`docs` or array; `item`, `redeemer`, `input`) |
-| contests | `GET contests/{channel}` (`active`/`contests`); `POST contests/{channel}` `{title,minBet,maxBet,duration,options:[{title,command}]}` (no body schema: the Contest document's fields); `PUT …/{id}/start`; `PUT …/{id}/winner {winnerId}`; `DELETE …/{id}/close`, `…/refund` | Contest |
-| giveaways (v3) | `GET giveaways/{channel}`; `PUT …/{id}/start|winner|complete|reopen`; `DELETE …/{id}/close|refund` (creating one is not offered: no body schema) | Giveaway |
+| contests | `GET contests/{channel}` (`active` = the active contest's id or null, `contests`; Cuebot also accepts an object; a step without an id only acts on the active one); `POST contests/{channel}` `{title,minBet,maxBet,duration,options:[{title,command}]}` (no body schema: the Contest document's fields); `PUT …/{id}/start`; `PUT …/{id}/winner {winnerId}`; `DELETE …/{id}/close`, `…/refund` | Contest |
+| giveaways (v3) | `GET giveaways/{channel}` (`active` = id or null, as for contests); `PUT …/{id}/start|winner|complete|reopen`; `DELETE …/{id}/close|refund` (creating one is not offered: no body schema) | Giveaway |
 | song requests | `POST songrequest/{channel}/player/play|pause`; `GET …/playing`, `…/next`, `…/queue`; `POST …/queue {video}`; `DELETE …/queue/{song}` | Song |
 | overlays (import) | `GET overlays/{channel}`, `GET overlays/{channel}/{id}` (the spec marks `search`/`type` required on the list, like nearly every query parameter; sent without them until a live 400 says otherwise) | `docs[]`; the overlay with `widgets` |
 

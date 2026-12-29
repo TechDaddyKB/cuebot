@@ -322,12 +322,35 @@ internal sealed partial class StreamElementsApi
 
     // ---- contests ----
 
-    /// <summary><c>GET contests/{channel}</c> → <c>{active, contests: [...]}</c>; the active one (or the newest).</summary>
-    public async Task<StreamElementsContest?> GetContestAsync(string jwt, string channel, CancellationToken ct)
+    /// <summary><c>GET contests/{channel}</c> → <c>{active, contests: [...]}</c>, <c>active</c> being an id or null.</summary>
+    public async Task<(StreamElementsContest? Active, IReadOnlyList<StreamElementsContest> All)> GetContestsAsync(string jwt, string channel, CancellationToken ct)
     {
         var json = await SendAsync(HttpMethod.Get, $"contests/{Seg(channel)}", jwt, ct).ConfigureAwait(false);
-        if (json.Child("active") is { ValueKind: JsonValueKind.Object } active) return Contest(active);
-        return json.Items("contests").Select(Contest).FirstOrDefault();
+        var active = Active(json, "contests") is { } row ? Contest(row) : null;
+        var all = json.Items("contests").Select(Contest).ToList();
+        if (active is not null && all.All(c => c.Id != active.Id)) all.Insert(0, active);
+        return (active, all);
+    }
+
+    /// <summary>The active contest, else the first one listed (only for looking at: actions need the active one or an id).</summary>
+    public async Task<StreamElementsContest?> GetContestAsync(string jwt, string channel, CancellationToken ct)
+    {
+        var (active, all) = await GetContestsAsync(jwt, channel, ct).ConfigureAwait(false);
+        return active ?? all.FirstOrDefault();
+    }
+
+    /// <summary>
+    /// The row of <paramref name="list"/> that <c>active</c> names. The reference types <c>active</c> as an id or null; a
+    /// whole object is read too. An id that is not listed gives a row with only that id.
+    /// </summary>
+    private static JsonElement? Active(JsonElement json, string list)
+    {
+        if (json.Child("active") is { ValueKind: JsonValueKind.Object } active) return active;
+        var id = json.Str("active");
+        if (json.Child("active") is not { ValueKind: JsonValueKind.String } || id.Length == 0) return null;
+        foreach (var row in json.Items(list))
+            if (row.Str("_id") == id) return row;
+        return JsonSerializer.SerializeToElement(new { _id = id });
     }
 
     /// <summary>
@@ -367,12 +390,15 @@ internal sealed partial class StreamElementsApi
 
     // ---- giveaways (kappa/v3) ----
 
-    /// <summary><c>GET giveaways/{channel}</c> (v3) → <c>{active, giveaways: [...]}</c>; the active one (or the newest).</summary>
-    public async Task<StreamElementsGiveaway?> GetGiveawayAsync(string jwt, string channel, CancellationToken ct)
+    /// <summary>
+    /// <c>GET giveaways/{channel}</c> (v3) → <c>{active, giveaways: [...]}</c>, <c>active</c> being an id or null: the active
+    /// one, else (unless <paramref name="activeOnly"/>) the first one listed.
+    /// </summary>
+    public async Task<StreamElementsGiveaway?> GetGiveawayAsync(string jwt, string channel, bool activeOnly, CancellationToken ct)
     {
         var json = await SendAsync(HttpMethod.Get, $"giveaways/{Seg(channel)}", jwt, ct, version: 3).ConfigureAwait(false);
-        if (json.Child("active") is { ValueKind: JsonValueKind.Object } active) return Giveaway(active);
-        return json.Items("giveaways").Select(Giveaway).FirstOrDefault();
+        if (Active(json, "giveaways") is { } active) return Giveaway(active);
+        return activeOnly ? null : json.Items("giveaways").Select(Giveaway).FirstOrDefault();
     }
 
     /// <summary>start/winner/complete/reopen (PUT) or close/refund (DELETE) on <c>giveaways/{channel}/{id}/…</c> (v3).</summary>

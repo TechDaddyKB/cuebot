@@ -134,6 +134,12 @@ internal static class StreamlabsParser
         _ => null,
     };
 
+    /// <summary>
+    /// Whether a model read while connecting means a stream or recording is going on: also while it reconnects or ends, so
+    /// the "live" or "offline" that follows is seen for what it is.
+    /// </summary>
+    public static bool IsActive(string? status) => status is "live" or "reconnecting" or "ending" or "recording" or "stopping" or "writing";
+
     /// <summary>"running" → started, "offline" → stopped, "saving"/"stopping" → null.</summary>
     public static bool? ReplayBufferState(string? status) => status switch
     {

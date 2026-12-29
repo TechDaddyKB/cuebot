@@ -172,11 +172,11 @@ public sealed class StreamElementsApiExtendedTests
     [Fact]
     public async Task Contests_giveaways_on_v3_and_song_requests()
     {
-        _responses[$"GET /kappa/v2/contests/{C}"] = """{"active":{"_id":"k1","title":"Win?","state":"running","totalAmount":300,"totalUsers":4,"options":[{"_id":"o1","title":"Yes","command":"1","totalAmount":200},{"_id":"o2","title":"No","command":"2","totalAmount":100}]},"contests":[]}""";
+        _responses[$"GET /kappa/v2/contests/{C}"] = """{"active":"k1","contests":[{"_id":"k0","title":"Old","state":"completed","options":[]},{"_id":"k1","title":"Win?","state":"running","totalAmount":300,"totalUsers":4,"options":[{"_id":"o1","title":"Yes","command":"1","totalAmount":200},{"_id":"o2","title":"No","command":"2","totalAmount":100}]}]}""";
         _responses[$"POST /kappa/v2/contests/{C}"] = """{"_id":"k2","title":"New","state":"created","options":[]}""";
         _responses[$"PUT /kappa/v2/contests/{C}/k1/winner"] = "Created";
         _responses[$"DELETE /kappa/v2/contests/{C}/k1/close"] = "Created";
-        _responses[$"GET /kappa/v3/giveaways/{C}"] = """{"active":{"_id":"g1","state":"running","totalUsers":12},"giveaways":[]}""";
+        _responses[$"GET /kappa/v3/giveaways/{C}"] = """{"active":"g1","giveaways":[{"_id":"g0","state":"completed"},{"_id":"g1","state":"running","totalUsers":12}]}""";
         _responses[$"PUT /kappa/v3/giveaways/{C}/g1/winner"] = "";
         _responses[$"DELETE /kappa/v3/giveaways/{C}/g1/refund"] = "Created";
         _responses[$"POST /kappa/v2/songrequest/{C}/player/pause"] = "Created";
@@ -195,7 +195,7 @@ public sealed class StreamElementsApiExtendedTests
         Assert.Equal("o1", Body(Last).GetProperty("winnerId").GetString());
         await _api.ContestActionAsync(Jwt, C, "k1", "close", "", default);
 
-        Assert.Equal("g1", (await _api.GetGiveawayAsync(Jwt, C, default))!.Id);
+        Assert.Equal("g1", (await _api.GetGiveawayAsync(Jwt, C, true, default))!.Id);
         await _api.GiveawayActionAsync(Jwt, C, "g1", "winner", default);
         Assert.Equal(("PUT", "/kappa/v3/giveaways/" + C + "/g1/winner"), (Last.Method.Method, Last.Uri.AbsolutePath));
         await _api.GiveawayActionAsync(Jwt, C, "g1", "refund", default);

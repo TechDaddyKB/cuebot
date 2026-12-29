@@ -108,7 +108,7 @@ You need your own Streamlabs app connected for these.
 | Control Streamlabs alerts | Skip the alert on screen, pause or resume the queue, mute or unmute alert sounds, show or hide the media share video |
 | Get Streamlabs alert queue status | Sets `%slAlertsPaused%` |
 | Show a custom Streamlabs alert | Your own text, image, sound and duration in the alert box, styled like a donation, follow, subscription or host alert |
-| Send Streamlabs test alert | Streamlabs' own test alert, shown on stream |
+| Send Streamlabs test alert | Streamlabs' own test alert, shown on stream. Twitch: follow, subscription, donation, host, bits, raid. YouTube: new subscriber (**Follow**), subscription, membership, Super Chat, donation |
 | Switch Streamlabs alert profile | By profile name, e.g. a calmer set while Just Chatting |
 | Spin the Streamlabs wheel / Empty the Streamlabs tip jar / Roll the Streamlabs credits | One click each. Credits only roll while you are live |
 | Control Streamlabs media share | Play, pause, skip, volume, and requests, autoplay, auto-show or moderation on/off |

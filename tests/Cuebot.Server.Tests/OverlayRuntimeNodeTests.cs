@@ -249,6 +249,53 @@ public sealed class OverlayRuntimeNodeTests
     }
 
     [NodeFact]
+    public async Task Streamlabs_bit_goals_count_bits_not_cheers()
+    {
+        var result = await WidgetNode.RunAsync(WidgetNode.Runtime("sl-widget.js"), """
+            const data = { "cheer-session": { count: 2, amount: 600 } };
+            H.load({ widgetSlType: "goal", goalType: "bit", goalTarget: 1000 }, { session: { data } });
+            return FIRED.filter((e) => e.type === "goalLoad")[0].detail.amount;
+            """, StreamlabsPage);
+        Assert.Equal((600, 1000), (result["current"]!.GetValue<int>(), result["target"]!.GetValue<int>()));
+    }
+
+    /// <summary>The page around se-widget.js: messages come from the parent, events are kept in FIRED.</summary>
+    private const string StreamElementsPage = """
+        globalThis.FIRED = [];
+        window.parent = { postMessage() {} };
+        globalThis.CustomEvent = function (type, options) { this.type = type; this.detail = options && options.detail; };
+        window.dispatchEvent = (e) => FIRED.push({ type: e.type, detail: e.detail });
+        """;
+
+    [NodeFact]
+    public async Task Imported_widgets_get_every_documented_session_key()
+    {
+        var result = await WidgetNode.RunAsync(WidgetNode.Runtime("se-widget.js"), """
+            const post = (data) => H.raw("message", { source: window.parent, data });
+            const sent = { "follower-latest": { name: "Ann", service: "twitch" }, "follower-session": { count: 7, amount: 7 }, "tip-latest": { name: "" }, "tip-goal": { amount: 50 }, "kofi-goal": { target: 5 } };
+            const before = JSON.stringify(sent);
+            post({ type: "load", detail: { fieldData: {}, session: { data: sent, settings: { autoReset: true } } } });
+            H.advance(0);
+            post({ type: "session", session: {} });
+            const session = FIRED[0].detail.session;
+            return { data: session.data, settings: session.settings, update: FIRED[1].detail.session, untouched: JSON.stringify(sent) === before };
+            """, StreamElementsPage);
+        var data = result["data"]!;
+        Assert.Equal("""{"name":"Ann","service":"twitch"}""", data["follower-latest"]!.ToJsonString());   // what Cuebot sent stays
+        Assert.Equal(7, data["follower-session"]!["count"]!.GetValue<int>());
+        Assert.Equal(50, data["tip-goal"]!["amount"]!.GetValue<int>());
+        Assert.Equal(5, data["kofi-goal"]!["target"]!.GetValue<int>());
+        Assert.Equal("""{"name":"","amount":0,"message":""}""", data["tip-latest"]!.ToJsonString());
+        Assert.Equal("""{"count":0,"amount":0}""", data["cheer-month"]!.ToJsonString());
+        Assert.Equal("""{"name":"","amount":0}""", data["tip-alltime-top-donator"]!.ToJsonString());
+        Assert.Equal("[]", data["subscriber-recent"]!.ToJsonString());
+        Assert.False(data["hypetrain-latest"]!["active"]!.GetValue<bool>());
+        Assert.True(result["settings"]!["autoReset"]!.GetValue<bool>());
+        Assert.Equal("", result["update"]!["follower-latest"]!["name"]!.GetValue<string>());
+        Assert.True(result["untouched"]!.GetValue<bool>());
+    }
+
+    [NodeFact]
     public async Task Streamlabs_alerts_carry_their_platform()
     {
         var result = await WidgetNode.RunAsync(WidgetNode.Runtime("sl-widget.js"), """

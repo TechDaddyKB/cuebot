@@ -146,8 +146,19 @@ public sealed class StreamlabsApiTests
         Assert.True(await _api.GetAlertQueuePausedAsync(Access, default));
 
         On("POST /api/v2.0/alerts/send_test_alert", """{"success":true}""");
-        await _api.SendTestAlertAsync(Access, "follow", "YouTube", default);
-        Assert.Equal("youtube", Body(Last).GetProperty("platform").GetString());
+        async Task<(string?, string?)> Test(string type, string platform)
+        {
+            await _api.SendTestAlertAsync(Access, type, platform, default);
+            return (Body(Last).GetProperty("type").GetString(), Body(Last).GetProperty("platform").GetString());
+        }
+        Assert.Equal(("subscription", "youtube"), await Test("follow", "YouTube"));   // YouTube has no "follow"
+        Assert.Equal(("superchat", "youtube"), await Test("superchat", "youtube"));
+        Assert.Equal(("follow", "twitch"), await Test("follow", "twitch"));
+        var sent = _http.Requests.Count;
+        var wrong = await Assert.ThrowsAsync<StreamlabsApiException>(() => _api.SendTestAlertAsync(Access, "bits", "youtube", default));
+        Assert.Contains("superchat", wrong.Message);
+        await Assert.ThrowsAsync<StreamlabsApiException>(() => _api.SendTestAlertAsync(Access, "sponsor", "twitch", default));
+        Assert.Equal(sent, _http.Requests.Count);
 
         On("GET /api/v2.0/alert_profiles/get", """{"data":[{"id":"p1","name":"Default","active":true},{"id":"p2","name":"Just Chatting"}]}""");
         var profiles = await _api.GetAlertProfilesAsync(Access, default);
@@ -172,9 +183,13 @@ public sealed class StreamlabsApiTests
         await _api.ImportPointsAsync(Access, "streamer", new Dictionary<string, long> { ["anna"] = 25 }, default);
         Assert.Equal(25, Body(Last).GetProperty("users").GetProperty("anna").GetInt64());
 
-        On("GET /api/v2.0/points/user_points?limit=2&page=1&sort=points&order=desc", """{"data":[{"username":"b","points":5},{"username":"a","points":50},{"username":"c","points":1}]}""");
-        var board = await _api.GetPointsLeaderboardAsync(Access, 2, default);
-        Assert.Equal([new StreamlabsPointsRow("a", 50), new StreamlabsPointsRow("b", 5)], board);
+        const string rows = """[{"username":"b","time_watched":10,"points":5},{"username":"a","time_watched":10,"points":50},{"username":"c","time_watched":10,"points":1}]""";
+        foreach (var body in new[] { "{\"points\":{\"total\":3,\"data\":" + rows + "}}", "{\"data\":" + rows + "}" })   // documented; older guess
+        {
+            On("GET /api/v2.0/points/user_points?limit=2&page=1&sort=points&order=desc", body);
+            var board = await _api.GetPointsLeaderboardAsync(Access, 2, default);
+            Assert.Equal([new StreamlabsPointsRow("a", 50), new StreamlabsPointsRow("b", 5)], board);
+        }
     }
 
     [Fact]

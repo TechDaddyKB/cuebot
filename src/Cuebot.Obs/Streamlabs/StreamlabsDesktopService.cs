@@ -517,6 +517,8 @@ public sealed class StreamlabsDesktopService : IConnectable, IAsyncDisposable
                     var streamStatus = data.ValueKind == JsonValueKind.String ? data.GetString() : null;
                     if (StreamlabsParser.StreamingState(streamStatus) is { } live)
                     {
+                        // "live" comes again after "reconnecting", and once per output with dual output.
+                        if (IsStreaming == live) break;
                         IsStreaming = live;
                         Publish(live ? StreamlabsEvents.StreamStarted : StreamlabsEvents.StreamStopped);
                     }
@@ -570,6 +572,7 @@ public sealed class StreamlabsDesktopService : IConnectable, IAsyncDisposable
                 case "StreamingService.recordingStatusChange":
                     if (StreamlabsParser.RecordingState(data.ValueKind == JsonValueKind.String ? data.GetString() : null) is { } recording)
                     {
+                        if (IsRecording == recording) break;
                         IsRecording = recording;
                         Publish(recording ? StreamlabsEvents.RecordStarted : StreamlabsEvents.RecordStopped);
                     }
@@ -600,14 +603,23 @@ public sealed class StreamlabsDesktopService : IConnectable, IAsyncDisposable
         {
             await RefreshScenesAsync(ct).ConfigureAwait(false);
             await RefreshSourcesAsync(ct).ConfigureAwait(false);
-            var model = await CallAsync("StreamingService", "getModel", null, ct).ConfigureAwait(false);
-            IsStreaming = StreamlabsParser.StreamingState(model.GetStringOrNull("streamingStatus")) ?? false;
-            IsRecording = StreamlabsParser.RecordingState(model.GetStringOrNull("recordingStatus")) ?? false;
-            IsReplayBufferActive = StreamlabsParser.ReplayBufferState(model.GetStringOrNull("replayBufferStatus")) ?? false;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             _log.Warn(LogSource, $"Could not load scenes and sources: {ex.Message}");
+        }
+        try
+        {
+            var model = await CallAsync("StreamingService", "getModel", null, ct).ConfigureAwait(false);
+            IsStreaming = StreamlabsParser.IsActive(model.GetStringOrNull("streamingStatus"));
+            IsRecording = StreamlabsParser.IsActive(model.GetStringOrNull("recordingStatus"));
+            IsReplayBufferActive = StreamlabsParser.ReplayBufferState(model.GetStringOrNull("replayBufferStatus")) ?? false;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // Unknown: a state from before the connection was lost must not hide the next start.
+            IsStreaming = IsRecording = IsReplayBufferActive = false;
+            _log.Warn(LogSource, $"Could not read whether you are streaming or recording: {ex.Message}");
         }
         try
         {

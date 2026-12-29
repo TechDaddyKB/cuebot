@@ -255,10 +255,10 @@
   function goalDetail() {
     var type = fieldData.goalType || "tip";
     var key = GOALS[type] || type;
-    // Progress is this stream's count (or money); Cuebot's "-goal" holds the goal's target, used when the widget sets none.
+    // Progress is this stream's count (or money, or bits); Cuebot's "-goal" holds the goal's target, used when the widget sets none.
     var progress = session[key + "-session"] || {};
     var moneyGoal = type === "tip" || type === "superchat";
-    var current = Number(moneyGoal ? progress.amount : progress.count) || 0;
+    var current = Number(moneyGoal || type === "bit" ? progress.amount : progress.count) || 0;
     var target = Number(fieldData.goalTarget) || Number(session[key + "-goal"]?.amount) || 100;
     var start = Number(fieldData.goalStart) || 0;
     var format = moneyGoal ? function (n) { return money(n); } : String;

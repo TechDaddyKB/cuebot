@@ -103,7 +103,7 @@ limit)**, **Currencies** and **Include test events**. **Store redemption** has *
 | **Overlay broadcast** | An overlay event like `!kappagen` fires. | **Event name**, like `emotesplosion-kappagen` |
 | **Chatbot counter changed** | A chatbot counter changes. | **Counter**, like `deaths` |
 | **Chatbot modded or banned** | The StreamElements bot was modded or banned. | |
-| **Contest bet placed** / **Contest winner picked** | Contest events. | |
+| **Contest bet placed** / **Contest winner picked** | Contest events. Both set `%contestId%`. | |
 | **Contest state changed** | A contest changes state. | **State**: `created`, `running`, `closed`, `completed`, `refunded` |
 | **Giveaway entry** / **Giveaway winner** | Giveaway events. | |
 | **Giveaway state changed** | A giveaway changes state. | **Event**: `start`, `complete`, `close`, `refund`, `refund-entry` |
@@ -177,9 +177,12 @@ All of them are under **StreamElements** in the step list and need the JWT. See 
   leaderboards for all time, this month, this week or this stream, and **Add a tip to StreamElements** for a
   donation that came in elsewhere (so goals and leaderboards count it; no money moves).
 - **Loyalty store:** get an item, turn it on or off, change its cost or stock, complete or refund a redemption
-  (`%redemptionId%` from the **Store redemption** trigger), list pending redemptions.
+  (`%redemptionId%` from the **Store redemption** trigger), list pending redemptions. StreamElements may leave the id
+  out of the trigger; then list the pending redemptions first and use `%seRedemption0Id%`.
 - **Contests and giveaways:** create a contest, start, close, pick the winner or refund it; start, close, draw,
-  complete, reopen or refund a giveaway.
+  complete, reopen or refund a giveaway. Without an id these steps only touch the **active** contest or giveaway. When
+  none is active they do nothing and say so: fill in the id (`%contestId%` from the contest triggers, `%giveawayId%`
+  from **Giveaway state changed**).
 - **Song requests:** play or pause, what is playing or next, the queue, add or remove a song.
 
 Script functions: [streamelements.*](../../reference/script-functions/streamelements.md).
