@@ -63,6 +63,13 @@
             <TextBlock Grid.Row="2" Classes="h2" Text="{Binding PreviewHeader}" TextWrapping="Wrap" IsVisible="{Binding HasPlan}" />
             <ScrollViewer Grid.Row="3" Margin="0,8,0,0">
             <StackPanel Spacing="12" Margin="0,0,12,0">
+            <StackPanel x:Name="ItemClashes" Spacing="6" IsVisible="{Binding HasItemClashes}">
+              <TextBlock TextWrapping="Wrap" Text="You already have some of these. Choose for each one below, or for all of them at once. What you overwrite comes in switched off, also if yours was on." />
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button x:Name="OverwriteAll" Content="Overwrite all" Command="{Binding OverwriteAllCommand}" ToolTip.Tip="Sets every item you already have to Overwrite. Nothing changes until you import." />
+                <Button x:Name="SkipAll" Content="Skip all" Command="{Binding SkipAllCommand}" ToolTip.Tip="Sets every item you already have to Skip, so yours stay as they are." />
+              </StackPanel>
+            </StackPanel>
             <TreeView x:Name="PreviewTree" ItemsSource="{Binding PreviewGroups}" IsVisible="{Binding HasItems}">
               <TreeView.DataTemplates>
                 <TreeDataTemplate DataType="vm:ImportGroupViewModel" ItemsSource="{Binding Items}">

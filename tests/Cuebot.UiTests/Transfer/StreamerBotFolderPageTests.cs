@@ -222,6 +222,14 @@ public sealed class StreamerBotFolderPageTests : IAsyncDisposable
         Assert.Equal(["Greet", "Hi"], _vm.EnableItems.Select(i => i.Item.Name).Order(StringComparer.Ordinal));
         Assert.False(Get<CommandStore>().Snapshot.Single(c => c.Name == "Hi").Enabled);
 
+        // Again, over what is here: one press chooses for everything.
+        await Folder.ChooseAsync(Sb);
+        Assert.True(_vm.HasItemClashes);
+        _vm.OverwriteAllCommand.Execute(null);
+        Assert.All(_vm.Plan!.Items, i => Assert.Equal(ImportMode.Overwrite, i.Mode));
+        _vm.SkipAllCommand.Execute(null);
+        Assert.All(_vm.Plan!.Items, i => Assert.Equal(ImportMode.Skip, i.Mode));
+
         // Another day.
         _vm.ClearImportCommand.Execute(null);
         Assert.False(_vm.HasEnableItems);

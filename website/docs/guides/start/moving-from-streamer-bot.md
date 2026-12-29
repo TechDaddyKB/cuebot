@@ -164,6 +164,9 @@ From a whole Streamer.bot folder, everything you already have starts on **Skip**
 - **Skip**: keeps yours and leaves the imported one out. A **queue** you already have starts with this choice, and the
   imported actions use your queue.
 
+**Overwrite all** and **Skip all**, above the list, choose for everything you already have at once. What you overwrite
+comes in switched off, also if yours was on, so [switch it on again](#switch-on-what-you-imported) after the import.
+
 A **global variable** you already have gets only **Overwrite** and **Skip**, and starts on **Skip**.
 
 While **Settings › Settings › Backups** › **Back up before an import replaces data** is ticked (it is at first), Cuebot

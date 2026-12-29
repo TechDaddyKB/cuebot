@@ -89,6 +89,8 @@ public sealed class ImportExportViewModel : PageViewModel
         CheckAgainCommand = new RelayCommand(CheckAgain);
         LeaveOffCommand = new RelayCommand(LeaveOff);
         ClearImportCommand = new RelayCommand(ClearImport);
+        OverwriteAllCommand = new RelayCommand(() => SetClashes("Overwrite"));
+        SkipAllCommand = new RelayCommand(() => SetClashes("Skip"));
         PasteCommand = new AsyncRelayCommand(PasteAsync);
         BuildExportCommand = new RelayCommand(BuildExport);
         CopyExportCommand = new AsyncRelayCommand(CopyExportAsync);
@@ -124,6 +126,17 @@ public sealed class ImportExportViewModel : PageViewModel
     /// <summary>The actions, commands and timers under review. Null also for a Streamer.bot folder that has none.</summary>
     public ImportPlan? Plan => _plan;
     public bool HasItems => _plan is not null;
+
+    /// <summary>Some of it is here already, so one press can choose for all of it.</summary>
+    public bool HasItemClashes => _plan?.Items.Any(i => i.HasConflict) == true;
+    public IRelayCommand OverwriteAllCommand { get; }
+    public IRelayCommand SkipAllCommand { get; }
+
+    private void SetClashes(string mode)
+    {
+        foreach (var group in PreviewGroups) group.SetClashes(mode);
+        RefreshNeeds();
+    }
 
     /// <summary>A whole Streamer.bot folder is under review, so the box for a code is not needed.</summary>
     public bool IsFolder => _folderPlan is not null;
@@ -579,6 +592,7 @@ public sealed class ImportExportViewModel : PageViewModel
         OnPropertyChanged(nameof(HasPlan));
         OnPropertyChanged(nameof(Plan));
         OnPropertyChanged(nameof(HasItems));
+        OnPropertyChanged(nameof(HasItemClashes));
         OnPropertyChanged(nameof(IsFolder));
         OnPropertyChanged(nameof(ShowsFolderStart));
         OnPropertyChanged(nameof(HasPlaceholders));
@@ -782,6 +796,14 @@ public sealed class ImportGroupViewModel : ObservableObject
     public string Title { get; }
     public string Header => $"{Title} ({Items.Count})";
     public IReadOnlyList<ImportItemViewModel> Items { get; }
+
+    /// <summary>The same choice for every item that is here already.</summary>
+    internal void SetClashes(string mode)
+    {
+        _settingAll = true;
+        foreach (var item in Items.Where(i => i.HasConflict)) item.Mode = mode;
+        _settingAll = false;
+    }
 
     /// <summary>Ticks or clears every item; null when mixed.</summary>
     public bool? IncludeAll

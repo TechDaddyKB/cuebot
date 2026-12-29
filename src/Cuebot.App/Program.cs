@@ -96,7 +96,7 @@ internal static class Program
                 Console.WriteLine($"Cuebot is not running with {paths.Root}.");
                 return 0;
             }
-            var stopped = SingleInstance.ShutdownExistingAsync(paths.Root, TimeSpan.FromSeconds(10)).GetAwaiter().GetResult();
+            var stopped = SingleInstance.ShutdownExistingAsync(paths.Root, TimeSpan.FromSeconds(45)).GetAwaiter().GetResult();
             Console.WriteLine(stopped ? "Asked the running Cuebot to quit." : $"Cuebot is running with {paths.Root} but did not respond.");
             return stopped ? 0 : 1;
         }
