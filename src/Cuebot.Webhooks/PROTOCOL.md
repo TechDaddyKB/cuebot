@@ -378,9 +378,9 @@ their own (never overwriting Cuebot's own names). Dedupe on the relay delivery i
 - **Ko-fi:** tip (type "Donation"), first month, membership tier (as a resubscription) and shop order; all with `isTest` true.
 - **Patreon:** every kind of its test messages, with `isTest` true. The post ids are numbers, and post messages have no
   campaign id.
-- **Throne:** its test gift.
+- **Throne:** its test gift. It has no test mark, so `isTest` is false and it counts as a real gift everywhere.
 
-A test counts in the totals of "this stream" only.
+A marked test (Ko-fi, Patreon) counts in the totals of "this stream" only.
 
 ## Activity feed, speech, credits
 
