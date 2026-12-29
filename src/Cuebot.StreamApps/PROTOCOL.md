@@ -168,8 +168,8 @@ it is implemented; nothing more is planned.
 
 The plugin is a websocket **client**: its Lua source opens `ws://127.0.0.1:<Port>` (Port is a setting on its WebSocket
 source, default 38031) and retries every 5 s. So Cuebot is the **server** by default (`Mode = Server`), listening on
-Address 127.0.0.1, Port 9652 and Endpoint `/` - Streamer.bot's labels and defaults, so a plugin already set up for
-Streamer.bot connects unchanged; new users set the plugin's Port to 9652 (or Cuebot's Port to 38031). The server is a
+Address 127.0.0.1, Port 38031 (the plugin's own default) and Endpoint `/`. It was 9652, as in Streamer.bot, up to
+1.1.1; a saved port stays, and a plugin set up for Streamer.bot needs 9652 in Cuebot's Port. The server is a
 small RFC 6455 listener (TcpListener, no admin rights or URL ACLs, Windows and Linux); several plugin instances may
 connect and all receive alerts. Requests with a browser `Origin` from another site are refused (the plugin sends none).
 Cheap fallback: `Mode = Client` connects out to `ws://Address:Port/Endpoint` for a plugin build that listens instead.
@@ -193,11 +193,14 @@ Cheap fallback: `Mode = Client` connects out to `ws://Address:Port/Endpoint` for
 
 ### Not covered / untested
 
-- Not run against real PolyPop (the live test `CUEBOT_LIVE_POLYPOP=1` is ready). Unit tests drive the real listener
-  with a real `ClientWebSocket` acting as the plugin, and client mode with an in-memory server.
+- Tried 2026-12-28 with PolyPop 1.01 Build 350 and plugin 1.1 on Windows: connecting, an alert with a variable shown on
+  the canvas, disconnecting and reconnecting. Messages from PolyPop were only tried with a sender of our own.
+- After the plugin's Port is changed it closes and opens its connection every 5 seconds, and can hold two connections
+  (every alert twice), until PolyPop is restarted. That is why Cuebot starts with the plugin's default port.
 - The plugin's own "Trigger" action reads property names that do not exist in its definition (`AlertName`/`AlertText`
-  vs `AlertTitle`/`AlertValue`), so messages *from* PolyPop may never arrive with the published build; Cuebot parses
-  them if they do.
+  vs `AlertTitle`/`AlertValue`). In PolyPop it stops with "WebSocket.lua(78): attempt to index a nil value (field
+  'AlertName')", so with plugin 1.1 nothing can be sent *from* PolyPop with it. Cuebot parses messages if they come.
+- PolyPop does not answer an alert, so a name it does not have counts as sent.
 
 ## T.I.T.S. (Twitch Integrated Throwing System, by Remasuri3)
 

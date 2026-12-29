@@ -104,10 +104,12 @@
     {
       "id": "polypop",
       "name": "PolyPop",
-      "maturity": "untested",
+      "maturity": "partly",
       "pages": ["OBS & Stream Apps > Meld & PolyPop"],
       "types": ["polypop."],
-      "note": "Not tried with a real PolyPop yet."
+      "lastVerified": "2026-12-28",
+      "evidence": "src/Cuebot.StreamApps/PROTOCOL.md",
+      "note": "Alerts work with a real PolyPop. Messages from PolyPop do not come with its WebSocket plugin 1.1, because the plugin's button is broken."
     },
     {
       "id": "tits",
@@ -942,9 +944,8 @@
       "covers": ["polypop"],
       "feature": "[PolyPop](../apps/polypop.md)",
       "where": "**Connect > OBS & Stream Apps**, sub-page **Meld & PolyPop**",
-      "checked": "Cuebot's tests only",
-      "notChecked": "A real PolyPop with the WebSocket plugin",
-      "try": "Connect the plugin and send a test alert"
+      "checked": "PolyPop 1.01 with the WebSocket plugin 1.1 on Windows: connecting, reconnecting and an alert with a value",
+      "notChecked": "A message from PolyPop to Cuebot: the button for it in plugin 1.1 is broken"
     },
     {
       "covers": ["tits"],

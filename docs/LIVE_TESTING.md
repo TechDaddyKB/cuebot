@@ -505,7 +505,7 @@ left out on purpose; the caption, plugin request and source list steps only show
 Advanced → "Allow remote connections" (Meld listens on 13376; `CUEBOT_LIVE_MELD_HOST` for another PC). The test
 connects, checks the scene list and re-shows the current scene; with `CUEBOT_LIVE_MELD_LAYER=<layer name>` it also
 toggles that layer, waits for Meld's session update and restores it. **PolyPop** runs with `CUEBOT_LIVE_POLYPOP=1`:
-install the community WebSocket plugin, add a WebSocket source with Port 9652 (or `CUEBOT_LIVE_POLYPOP_PORT`) and a
+install the community WebSocket plugin, add a WebSocket source with its default Port 38031 (or `CUEBOT_LIVE_POLYPOP_PORT`) and a
 WebSocket Alert named `Cuebot Test` (or `CUEBOT_LIVE_POLYPOP_ALERT`). Cuebot listens and waits up to 90 s for the
 plugin (it retries every 5 s), then sends the alert with `<message>` = "dev testing".
 

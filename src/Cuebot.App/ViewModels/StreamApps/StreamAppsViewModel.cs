@@ -196,7 +196,7 @@ public sealed partial class PolyPopCardViewModel : StreamAppCardViewModel
     public decimal? Port
     {
         get => S.Port;
-        set { S.Port = (int)(value ?? 9652); _polyPop.SaveSettings(); OnPropertyChanged(); }
+        set { S.Port = (int)(value ?? PolyPopSettings.DefaultPort); _polyPop.SaveSettings(); OnPropertyChanged(); }
     }
 
     public string Endpoint

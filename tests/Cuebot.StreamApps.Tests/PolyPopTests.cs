@@ -172,7 +172,7 @@ public sealed class PolyPopClientModeTests : IAsyncLifetime
     {
         await _polyPop.ConnectAsync();
         var socket = await _env.Server.NextAsync();
-        Assert.Equal(new Uri("ws://127.0.0.1:9652/"), socket.Url);
+        Assert.Equal(new Uri("ws://127.0.0.1:38031/"), socket.Url);
         await Wait.UntilAsync(() => _polyPop.State == ConnectionState.Connected, "connected");
 
         await _polyPop.TriggerAlertAsync("Cheer", new Dictionary<string, string> { ["bits"] = "100" });

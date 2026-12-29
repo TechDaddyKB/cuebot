@@ -5,7 +5,7 @@
 
 ## Message from PolyPop
 
-Runs when PolyPop sends Cuebot a message through its WebSocket plugin, for example when a button or trigger in PolyPop is pressed.
+Runs when PolyPop sends Cuebot a message through its WebSocket plugin, but the plugin's own Trigger button is broken in version 1.1, so this may never run.
 
 | Setting | What to put in |
 | --- | --- |

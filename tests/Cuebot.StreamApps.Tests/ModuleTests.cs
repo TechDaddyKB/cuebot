@@ -93,7 +93,8 @@ public sealed class ModuleRegistrationTests : IAsyncDisposable
         Assert.False(settings.Meld.AutoConnect);
         Assert.False(settings.PolyPop.AutoStart);
         Assert.Equal(13376, settings.Meld.Port);
-        Assert.Equal(9652, settings.PolyPop.Port);
+        Assert.Equal(38031, settings.PolyPop.Port);
+        Assert.Contains("\"port\": 38031", System.Text.Json.JsonSerializer.Serialize(settings, Json.Options), StringComparison.OrdinalIgnoreCase);   // always written, so a new default changes no saved setup
         await _services.GetRequiredService<MeldStudioService>().StartAsync();
         await _services.GetRequiredService<PolyPopService>().StartAsync();
         Assert.False(_services.GetRequiredService<MeldStudioService>().IsRunning);

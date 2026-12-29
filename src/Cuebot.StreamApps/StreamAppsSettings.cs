@@ -61,8 +61,13 @@ public sealed class PolyPopSettings
     /// <summary>Server: the address to listen on (127.0.0.1 = this PC only). Client: the host to connect to.</summary>
     public string Address { get; set; } = "127.0.0.1";
 
-    /// <summary>9652 as in Streamer.bot (set the same port in the PolyPop plugin; the plugin's own default is 38031).</summary>
-    public int Port { get; set; } = 9652;
+    /// <summary>
+    /// The plugin's own default, because plugin 1.1 connects again every 5 seconds after its port was changed, until
+    /// PolyPop restarts. It was 9652 (as in Streamer.bot) up to 1.1.1; a saved number stays.
+    /// </summary>
+    public int Port { get; set; } = DefaultPort;
+
+    public const int DefaultPort = 38031;
 
     public string Endpoint { get; set; } = "/";
 

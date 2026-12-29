@@ -71,7 +71,7 @@
         <c:CollapsibleCard.HeaderExtra><c:MaturityBadge Status="polypop" /></c:CollapsibleCard.HeaderExtra>
         <StackPanel Spacing="8">
           <TextBlock Classes="muted" TextWrapping="Wrap"
-                     Text="Install the community WebSocket plugin in PolyPop (a WebSocket is a live two-way link between two programs), add a WebSocket source and set its Port to the port below (the plugin's default is 38031; Streamer.bot setups use 9652). Add a WebSocket Alert for each alert name and connect its variables as &lt;name&gt;." />
+                     Text="Install the community WebSocket plugin in PolyPop (a WebSocket is a live two-way link between two programs), and add a WebSocket source. Its Port must be the port below (the plugin's default is 38031; Streamer.bot setups use 9652). Restart PolyPop after you change the plugin's Port. Add a WebSocket Alert for each alert name and connect its variables as &lt;name&gt;." />
           <ComboBox ItemsSource="{Binding Modes}" SelectedIndex="{Binding ModeIndex}" MinWidth="320"
                     ToolTip.Tip="Who opens the link. &quot;Cuebot listens&quot; waits for the PolyPop plugin to connect to Cuebot. &quot;Cuebot connects&quot; reaches out to the plugin itself; the published plugin cannot do that, only custom plugin builds can. Match what you set up in PolyPop." />
           <Grid ColumnDefinitions="Auto,*,Auto,140,Auto,120" RowDefinitions="Auto">

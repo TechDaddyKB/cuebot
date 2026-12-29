@@ -9,7 +9,7 @@ Makes PolyPop play a WebSocket Alert, with values you choose. Handy for on-scree
 
 | Setting | What to put in |
 | --- | --- |
-| **Alert name** | The name of the alert you made in PolyPop's WebSocket source, exactly as you typed it there. |
+| **Alert name** | The name of the alert you made in PolyPop's WebSocket source, exactly as you typed it there. PolyPop does not say so when it has no alert with this name. |
 | **Variables** | Values to pass into the alert, one per line as name=value, like "user=%user%". Each name appears in PolyPop as <name>. Leave empty for none. |
 
 **Variables it adds**
