@@ -27,6 +27,11 @@ public partial class ImportExportView : UserControl
             if (worked) FolderWork.CancelWork.FocusWhenShown();
             else Dispatcher.UIThread.Post(() => (Vm is { HasPlan: true } ? ImportSelected : Vm is { HasResult: true } ? CloseReview : ChooseFolder).FocusWhenShown());
         };
+        // The question takes the place of the button and is taller, so its answers could be below what is visible.
+        EnableProblemPanel.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == IsVisibleProperty && EnableProblemPanel.IsVisible) Dispatcher.UIThread.Post(() => EnableProblemPanel.BringIntoView(), DispatcherPriority.Loaded);
+        };
         ImportPane.AddHandler(DragDrop.DragOverEvent, OnDragOver);
         ImportPane.AddHandler(DragDrop.DropEvent, OnDrop);
         AttachedToVisualTree += (_, _) => Dispatcher.UIThread.Post(() =>

@@ -127,7 +127,8 @@ public static class PortalPolicy
         {
             if (old.TryGetValue(s.Id, out var o) && SameStep(o, s)) s.EditedBy = o.EditedBy;
             else s.EditedBy = memberId;
-            s.AfterMiss = o?.AfterMiss;   // only an import sets it
+            s.AfterMiss = o?.AfterMiss;   // only an import sets these
+            s.Names = o?.Names;
         }
     }
 

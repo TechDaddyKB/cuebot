@@ -211,12 +211,17 @@ internal static partial class DependencyBindings
         if (!Starts(type, "obs.")) yield break;
         var connection = ConnectionOf(p);
         if (Literal(p, "connection", trigger, v => new DependencyKey(DependencyKind.ObsConnection, v.Trim())) is { } named) yield return named;
+        var namesNothing = connection.Length == 0 && !trigger;
         foreach (var (key, kind) in Obs)
         {
             if (Makers.TryGetValue(type, out var made) && made.Key == key) continue;
             if (key == "source" && Is(type, "obs.openProjector") && !Is(p.GetValueOrDefault("projector", "").Trim(), "Source")) continue;
-            if (Literal(p, key, trigger, v => new DependencyKey(kind, v, connection, p.GetValueOrDefault("canvas", "").Trim())) is { } use) yield return use;
+            if (Literal(p, key, trigger, v => new DependencyKey(kind, v, connection, p.GetValueOrDefault("canvas", "").Trim())) is not { } use) continue;
+            namesNothing = false;
+            yield return use;
         }
+        // Stopping the stream names nothing in OBS, but it needs OBS all the same.
+        if (namesNothing) yield return new DependencyUse(new DependencyKey(DependencyKind.Connection, "OBS"), false, null);
     }
 
     private static IEnumerable<DependencyUse> OfService(string type, bool trigger)

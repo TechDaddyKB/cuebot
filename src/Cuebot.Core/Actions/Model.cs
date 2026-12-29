@@ -126,6 +126,13 @@ public sealed class SubActionDefinition
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public AfterMiss? AfterMiss { get; set; }
 
+    /// <summary>
+    /// What the ids in <see cref="Parameters"/> were called where an import found them, by id. Only shown, next to the id or
+    /// instead of it, so the user can tell which one is meant. JSON: "names".
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Dictionary<string, string>? Names { get; set; }
+
     public List<SubActionDefinition> Branch(string name)
     {
         if (!Branches.TryGetValue(name, out var list)) Branches[name] = list = [];

@@ -31,6 +31,7 @@ public sealed class StreamerBotFolderViewModel : ObservableObject, IAsyncDisposa
         ReadAnywayCommand = new AsyncRelayCommand(() => _waitingPath is { } path ? ReadAsync(path) : Task.CompletedTask);
         DoNotReadCommand = new RelayCommand(() => SetWaiting(null));
         CopyToDoCommand = new AsyncRelayCommand(CopyToDoAsync);
+        DoneCommand = new RelayCommand<string>(Done);
     }
 
     /// <summary>A folder was read and is ready to review.</summary>
@@ -89,10 +90,11 @@ public sealed class StreamerBotFolderViewModel : ObservableObject, IAsyncDisposa
         set => SetReplace(value);
     }
 
-    /// <summary>What the import left for the user; stays until the review is closed.</summary>
+    /// <summary>What the import left for the user; it comes back with the page until each line is done.</summary>
     public ObservableCollection<string> ToDo { get; } = [];
     public bool HasToDo => ToDo.Count > 0;
     public IAsyncRelayCommand CopyToDoCommand { get; }
+    public IRelayCommand<string> DoneCommand { get; }
 
     public string CopyStatus
     {
@@ -198,6 +200,14 @@ public sealed class StreamerBotFolderViewModel : ObservableObject, IAsyncDisposa
     {
         ToDo.Clear();
         foreach (var task in tasks.Distinct()) ToDo.Add(task);
+        CopyStatus = "";
+        OnPropertyChanged(nameof(HasToDo));
+    }
+
+    private void Done(string? task)
+    {
+        if (task is null || !ToDo.Remove(task)) return;
+        _import.ToDoDone(task);
         CopyStatus = "";
         OnPropertyChanged(nameof(HasToDo));
     }

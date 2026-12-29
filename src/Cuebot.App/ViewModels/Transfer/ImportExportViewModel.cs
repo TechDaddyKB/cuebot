@@ -377,7 +377,9 @@ public sealed class ImportExportViewModel : PageViewModel
     /// <summary>The page is shown: what an earlier import left off is offered again, until it is on or the user leaves it off.</summary>
     public void ShowWaiting()
     {
-        if (HasReport || HasEnableItems || _importing) return;
+        if (HasReport || _importing) return;
+        if (Folder is { HasToDo: false }) Folder.ShowToDo(_transfer.ToDo);
+        if (HasEnableItems) return;
         var waiting = _transfer.Waiting();
         if (waiting.Count == 0) return;
         var needs = _transfer.Recheck(waiting);
@@ -903,15 +905,17 @@ public sealed class EnableItemViewModel(ImportedOffItem item) : ObservableObject
 
     /// <summary>Everything it starts is off and not ticked.</summary>
     internal bool StartsNothing => Starts.Count > 0 && Starts.All(s => !s.IsOn && !s.IsSelected);
+    public bool CanTick => !StartsNothing;
 
     internal void RaiseNote()
     {
+        OnPropertyChanged(nameof(CanTick));
         OnPropertyChanged(nameof(Note));
         OnPropertyChanged(nameof(HasNote));
     }
 
-    public string Note => Item.NeedsReview ? Item.ReviewReason + " Tick it only after you have read it on the Actions page."
-        : StartsNothing ? $"Does nothing until you also switch on {string.Join(" or ", Starts.Take(3).Select(s => s.Item.Name))}."
+    public string Note => StartsNothing ? $"Tick {string.Join(" or ", Starts.Take(3).Select(s => s.Item.Name))} first. Without it, this does nothing."
+        : Item.NeedsReview ? Item.ReviewReason + " Tick it only after you have read it on the Actions page."
         : Item.WasOn ? "" : "Was switched off in the import.";
     public bool HasNote => Note.Length > 0;
 
@@ -934,7 +938,11 @@ public sealed class EnableItemViewModel(ImportedOffItem item) : ObservableObject
     public bool IsSelected
     {
         get => _isSelected;
-        set => SetProperty(ref _isSelected, value);
+        set
+        {
+            if (value && StartsNothing) OnPropertyChanged();   // the box goes back to empty
+            else SetProperty(ref _isSelected, value);
+        }
     }
 }
 

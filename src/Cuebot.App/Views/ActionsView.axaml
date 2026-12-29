@@ -58,6 +58,7 @@
         <TextBlock Classes="warning" FontSize="12" Text="{Binding ToChoose}" IsVisible="{Binding ToChoose, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
         <AutoCompleteBox Text="{Binding Value}" ItemsSource="{Binding Suggestions}" FilterMode="ContainsOrdinal"
                          MinimumPrefixLength="0" IsVisible="{Binding HasSuggestions}" ToolTip.Tip="{Binding Help}" />
+        <TextBlock Text="{Binding NameText}" Classes="muted" TextWrapping="Wrap" IsVisible="{Binding NameText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
         <TextBlock Text="{Binding Help}" Classes="muted" TextWrapping="Wrap" IsVisible="{Binding HasHelp}" />
       </StackPanel>
     </DataTemplate>

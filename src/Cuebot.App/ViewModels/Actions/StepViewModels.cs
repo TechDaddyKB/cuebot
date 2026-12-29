@@ -161,7 +161,7 @@ public sealed partial class SubActionItemViewModel : EditorItemViewModel
                     : Handler is Core.Overlays.ShowOnceStep ? $"{p.GetValueOrDefault("kind", "Text")} · {p.GetValueOrDefault("overlap", "Together")}"
                     : p.GetValueOrDefault("which", "One");
             }
-            if (!IsGroup) return Summaries.Describe(Handler?.Parameters, Definition.Parameters);
+            if (!IsGroup) return Summaries.Describe(Handler?.Parameters, Definition.Parameters, names: Definition.Names);
             var count = Branches.Sum(b => b.Steps.Items.Count);
             return IsRandomGroup ? $"Runs one of {count} sub-action(s), picked by weight" : $"{count} sub-action(s), run in order";
         }
@@ -369,14 +369,14 @@ public sealed class StepListViewModel
 
 internal static class Summaries
 {
-    public static string Describe(IReadOnlyList<ParameterDescriptor>? descriptors, Dictionary<string, string> values, bool withLabels = false)
+    public static string Describe(IReadOnlyList<ParameterDescriptor>? descriptors, Dictionary<string, string> values, bool withLabels = false, IReadOnlyDictionary<string, string>? names = null)
     {
         if (descriptors is null) return "";
         var parts = descriptors
             .Where(d => d.Kind != ParameterKind.Code)
             .Select(d => (d, value: values.TryGetValue(d.Key, out var v) ? v : d.DefaultValue))
             .Where(x => !string.IsNullOrWhiteSpace(x.value))
-            .Select(x => x with { value = x.d.NameOf?.Invoke(x.value) ?? x.value })
+            .Select(x => x with { value = NameOf(x.d, x.value, names) ?? x.value })
             .Select(x => x.d.Kind == ParameterKind.Boolean ? (x.value == "true" ? x.d.Label : null) : withLabels ? $"{x.d.Label}: {x.value}" : x.value)
             .OfType<string>()
             .Select(v => v.ReplaceLineEndings(" "))
@@ -384,4 +384,8 @@ internal static class Summaries
         var text = string.Join(" · ", parts);
         return text.Length > 80 ? text[..77] + "..." : text;
     }
+
+    /// <summary>What an id stands for: its name now, else the one an import found with it. Null for a value that is not an id, so a name never hides anything else.</summary>
+    public static string? NameOf(ParameterDescriptor descriptor, string value, IReadOnlyDictionary<string, string>? names) =>
+        descriptor.NameOf is not { } now ? null : now(value) ?? (Guid.TryParse(value, out _) ? names?.GetValueOrDefault(value) : null);
 }

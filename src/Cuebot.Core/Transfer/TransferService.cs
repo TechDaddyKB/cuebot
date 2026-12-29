@@ -36,6 +36,11 @@ public sealed class TransferService(ProfileService profile, CommandStore command
     /// <summary>The user wants these to stay off, so they are not offered again.</summary>
     public void LeaveOff(IEnumerable<ImportedOffItem> items) => _waiting.Remove(items.Select(i => i.Id));
 
+    /// <summary>What an import left for the user, like signing in; kept until they say it is done.</summary>
+    public IReadOnlyList<string> ToDo => _waiting.ToDo;
+    internal void KeepToDo(IEnumerable<string> tasks) => _waiting.SetToDo(tasks);
+    public void ToDoDone(string task) => _waiting.SetToDo(_waiting.ToDo.Where(t => t != task));
+
     /// <summary>The actions a command or timer starts, by its id: without one of them switched on it does nothing.</summary>
     public ILookup<Guid, Guid> StartedBy(IReadOnlyCollection<ImportedOffItem> items)
     {

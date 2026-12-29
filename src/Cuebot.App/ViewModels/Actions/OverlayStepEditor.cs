@@ -77,6 +77,7 @@ public sealed partial class SubActionItemViewModel
             OnParameterChanged();
             if (changesForm) OnPropertyChanged(nameof(EditorParameters));
         }, Definition.Type);
+        editor.Names = Definition.Names;
         if (Handler is OverlayStep overlay && d.Key == "media" && editor is TextParameterViewModel text)
             text.OverlayAssets = overlay.Assets;
         return editor;

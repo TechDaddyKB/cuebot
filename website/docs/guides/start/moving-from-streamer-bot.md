@@ -38,8 +38,8 @@ changes, so you can go on using Streamer.bot.
 5. Click **Import selected**. Cuebot makes a [backup](../help/backups.md) first.
 6. Under **Enable imported items**, tick what should be on and click **Switch on ticked**
    ([more below](#switch-on-what-you-imported)).
-7. **Still to do** lists what only you can do, like signing in. Click **Copy the list** to keep it. It is gone when you
-   close the review.
+7. **Still to do** lists what only you can do, like signing in. Press **Done** on each line you did. The list
+   comes back on this page until every line is done, also after a restart.
 
 **Is Streamer.bot on another computer?** Click **Choose a zip…** and pick one of the backups Streamer.bot made itself, in
 its `backup` folder. Or zip the whole Streamer.bot folder there and pick that zip. Only the zip of the whole folder also

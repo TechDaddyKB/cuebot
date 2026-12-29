@@ -123,6 +123,16 @@ public sealed class StreamerBotImporterTests : IDisposable
             {"type":12001,"index":2,"modelId":"{{id}}","modelName":"Cat"},{"type":12001,"index":3,"modelId":null,"modelName":"Cat"}
             """);
         Assert.Equal([id, "Wave", id, "Cat"], steps.Select(s => s.Parameters.GetValueOrDefault("hotkey") ?? s.Parameters["model"]));
+        Assert.Equal(["Wave", null, "Cat", null], steps.Select(s => s.Names?[id]));
+    }
+
+    [Fact]
+    public void A_step_that_only_needs_OBS_itself_says_so()
+    {
+        var plan = _env.Service.Preview("{\"data\":{\"actions\":[{\"id\":\"" + FollowId + "\",\"name\":\"Shutdown\",\"enabled\":true,\"subActions\":[{\"type\":33,\"index\":0,\"state\":0}]}]}}");
+        Assert.StartsWith("obs.", Assert.Single(plan.Bundle.Actions.Single().SubActions).Type);
+        var need = Assert.Single(_env.Service.Dependencies(plan));
+        Assert.Equal((DependencyKind.Connection, "OBS", true), (need.Key.Kind, need.Key.Value, need.IsUnresolved));
     }
 
     [Fact]

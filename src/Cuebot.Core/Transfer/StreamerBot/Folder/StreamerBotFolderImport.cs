@@ -35,6 +35,9 @@ public sealed class StreamerBotFolderImport(TransferService transfer, Func<IEnum
     /// <summary>Makes a complete backup and returns its name, or null when there is nothing to back up. The app sets it.</summary>
     public Func<string?>? Backup { get; set; }
 
+    /// <summary>The user did this one of <see cref="StreamerBotFolderResult.ToDo"/>, so it is not shown again.</summary>
+    public void ToDoDone(string task) => transfer.ToDoDone(task);
+
     /// <summary>Reads and plans; changes nothing. Slow: not on the UI thread.</summary>
     /// <exception cref="StreamerBotFolderException">It cannot be read.</exception>
     public StreamerBotFolderPlan Open(string path, CancellationToken cancel = default)
@@ -94,6 +97,7 @@ public sealed class StreamerBotFolderImport(TransferService transfer, Func<IEnum
         List<string> lines = [], toDo = [];
         var items = plan.Items ?? transfer.Empty();
         var changes = await transfer.ApplyAsync(items, (options ?? new()) with { Backup = Backup ?? (() => null), Also = WritePartsAsync }).ConfigureAwait(false);
+        transfer.KeepToDo(toDo);
         return new StreamerBotFolderResult { Items = changes, Lines = lines, ToDo = toDo };
 
         async Task WritePartsAsync(ImportChanges written)

@@ -75,6 +75,12 @@ public abstract partial class ParameterViewModel : ObservableObject
     public string? Help => Descriptor.Help;
     public bool HasHelp => !string.IsNullOrEmpty(Descriptor.Help);
 
+    /// <summary>The names an import found with the ids of this step.</summary>
+    internal IReadOnlyDictionary<string, string>? Names { get; set; }
+
+    /// <summary>What the id in the box stands for, or empty.</summary>
+    public string NameText => Summaries.NameOf(Descriptor, RawValue, Names) is { } name && name != RawValue ? $"This is the id of \"{name}\"." : "";
+
     protected string RawValue
     {
         get => _store.TryGetValue(Descriptor.Key, out var v) ? v : Descriptor.DefaultValue;

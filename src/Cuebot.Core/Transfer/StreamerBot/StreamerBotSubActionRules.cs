@@ -445,9 +445,9 @@ public sealed partial class StreamerBotMappingTable
         With("8001", "IFTTT Notification (Basic)", "ifttt.notificationBasic", (s, _, _) => [("eventName", Str(s, "eventName") ?? ""), ("text", Str(s, "text") ?? "")]);
         With("8002", "IFTTT Notification (Advanced)", "ifttt.notificationAdvanced", (s, _, _) =>
             [("eventName", Str(s, "eventName") ?? ""), ("arguments", Lines(Get(s, "args")))]);
-        With("12001", "VTube Studio Load Model", "vtubestudio.loadModel", (s, _, _) => [("model", IdOr(s, "modelId", "modelName"))]);
+        Custom("12001", "VTube Studio Load Model", "vtubestudio.loadModel", (s, _) => ById("vtubestudio.loadModel", s, "model", "modelId", "modelName"));
         With("12002", "VTube Studio Load Model by Name", "vtubestudio.loadModel", (s, _, _) => [("model", Str(s, "modelName") ?? "")]);
-        With("12003", "VTube Studio Trigger Hotkey", "vtubestudio.triggerHotkey", (s, _, _) => [("hotkey", IdOr(s, "hotkeyId", "hotkeyName"))]);
+        Custom("12003", "VTube Studio Trigger Hotkey", "vtubestudio.triggerHotkey", (s, _) => ById("vtubestudio.triggerHotkey", s, "hotkey", "hotkeyId", "hotkeyName"));
         With("12004", "VTube Studio Trigger Hotkey by Name", "vtubestudio.triggerHotkey", (s, _, _) => [("hotkey", Str(s, "hotkeyName") ?? "")]);
         With("12005", "VTube Studio Move Model", "vtubestudio.moveModel", (s, _, _) =>
             [("time", Str(s, "seconds") ?? "0.5"), ("relative", Flag(Bool(s, "relative") ?? false)), ("positionX", Str(s, "posX") ?? ""), ("positionY", Str(s, "posY") ?? ""),
@@ -673,9 +673,15 @@ public sealed partial class StreamerBotMappingTable
 
     private static (string, string) Reward(JsonObject s) => ("reward", Str(s, "rewardId") ?? "");
 
-    /// <summary>For things that often share a name: two models can both have a hotkey "Wave", and only the id says which one is meant.</summary>
-    private static string IdOr(JsonObject s, string idField, string nameField) =>
-        Str(s, idField) is { } id && IsRealId(id) ? id : Str(s, nameField) ?? "";
+    /// <summary>For things that often share a name: two models can both have a hotkey "Wave", and only the id says which one is meant. The name is kept to show.</summary>
+    private static SubActionDefinition ById(string type, JsonObject s, string key, string idField, string nameField)
+    {
+        var name = Str(s, nameField) ?? "";
+        if (Str(s, idField) is not { } id || !IsRealId(id)) return Step(type, s, (key, name));
+        var step = Step(type, s, (key, id));
+        if (name.Length > 0) step.Names = new() { [id] = name };
+        return step;
+    }
 
     /// <summary>The value of a name field, else of its id field.</summary>
     private static string NameOr(JsonObject s, string nameField, string idField) =>

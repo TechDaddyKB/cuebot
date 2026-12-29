@@ -92,7 +92,7 @@ internal sealed class StreamerBotFilesPart(ProfileService profile, AppPaths path
             try
             {
                 if (StreamerBotFiles.IsOwn(root, path) || !Path.Exists(path) || StreamerBotFiles.HasLink(root, path)) return null;
-                var target = Path.Combine(folder, StreamerBotFiles.Below(root, path)!);
+                var target = Path.Combine(folder, StreamerBotFiles.Below(root, path)!.Replace('/', Path.DirectorySeparatorChar));
                 if (!isFolder) return StreamerBotFiles.IsMedia(path) && File.Exists(path) && !StreamerBotFiles.IsPrivateFile(path) ? CopyFile(path, target) : null;
                 if (!Directory.Exists(path)) return null;
                 var scan = StreamerBotFiles.List(path, mediaOnly: true, write.Cancel);

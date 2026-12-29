@@ -173,6 +173,20 @@ public sealed class StreamerBotFolderPageTests : IAsyncDisposable
         Pump();
         Assert.False(Folder.HasToDo);
         Assert.True(Named<Border>(window, "FolderCard").IsEffectivelyVisible);
+
+        // The list comes back until each line is done.
+        _vm.ShowWaiting();
+        Pump();
+        Assert.True(Named<Border>(window, "ToDoCard").IsEffectivelyVisible);
+        Shoot(window, "sbfolder-later");
+        Folder.DoneCommand.Execute("Sign in to Twitch again.");
+        Assert.Equal(["Connect OBS on Connect > OBS & Stream Apps."], Folder.ToDo);
+        _vm.ClearImportCommand.Execute(null);
+        _vm.ShowWaiting();
+        Folder.DoneCommand.Execute(Assert.Single(Folder.ToDo));
+        _vm.ClearImportCommand.Execute(null);
+        _vm.ShowWaiting();
+        Assert.False(Folder.HasToDo);
         Close(window);
     }
 
@@ -196,6 +210,8 @@ public sealed class StreamerBotFolderPageTests : IAsyncDisposable
         Assert.True(Row("Greet").HasNeeds);
         Assert.Equal(["Bye", "Wave"], _vm.EnableItems.Where(i => i.IsSelected).Select(i => i.Item.Name).Order(StringComparer.Ordinal));
         Assert.Contains("Greet", Row("Hi").Note);
+        Row("Hi").IsSelected = true;   // alone it would only be silent in chat
+        Assert.False(Row("Hi").IsSelected || Row("Hi").CanTick);
 
         Row("Greet").IsSelected = true;   // its command comes along
         Assert.True(Row("Hi").IsSelected);
