@@ -24,7 +24,11 @@ public static class Program
 
     private static int App(string folder, string version, string behaviour, string data, string[] args)
     {
-        void Say(string what) => File.AppendAllText(Path.Combine(data, "..", "started.txt"), $"{version} {what}\n");
+        void Say(string what)
+        {
+            using var file = new FileStream(Path.Combine(data, "..", "started.txt"), FileMode.Append, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
+            file.Write(System.Text.Encoding.UTF8.GetBytes($"{version} {what}\n"));
+        }
         Say(string.Join(' ', args.Prepend("start")));
         if (behaviour == "crash-at-once") return 3;   // before it could count
 

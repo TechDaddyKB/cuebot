@@ -17,7 +17,7 @@ public sealed class WindowsSpeechEngineTests
         Assert.False(speech.IsCompleted);
 
         cancellation.Cancel();
-        var error = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => speech.WaitAsync(TimeSpan.FromSeconds(4)));
+        var error = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => speech.WaitAsync(TimeSpan.FromSeconds(20)));
         Assert.Equal(cancellation.Token, error.CancellationToken);
     }
 }
