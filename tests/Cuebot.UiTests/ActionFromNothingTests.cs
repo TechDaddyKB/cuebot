@@ -43,12 +43,25 @@ public sealed class ActionFromNothingTests : IAsyncDisposable
         Assert.True(control.IsEffectivelyVisible && control.IsEffectivelyEnabled, $"{control} cannot be clicked");
         control.BringIntoView();
         CardPump.Pump();
-        var at = control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), window)!.Value;
-        var hit = window.InputHitTest(at) as Visual;
-        Assert.True(hit is not null && (hit == control || control.IsVisualAncestorOf(hit)), $"{control} is covered by {hit} at {at}");
+        var (at, hit) = Middle();
+        // A hit is looked up in the last drawn frame, and the layout can be newer than that. What really covers it, stays.
+        for (var i = 0; i < 5 && !IsHit(); i++)
+        {
+            CardPump.Pump();
+            (at, hit) = Middle();
+        }
+        Assert.True(IsHit(), $"{control} is covered by {hit} at {at}, inside {string.Join(" < ", (hit?.GetVisualAncestors() ?? []).Select(v => $"{v.GetType().Name} {(v as Control)?.Name}".Trim()))}");
         window.MouseDown(at, MouseButton.Left);
         window.MouseUp(at, MouseButton.Left);
         CardPump.Pump();
+
+        (Point At, Visual? Hit) Middle()
+        {
+            var middle = control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), window)!.Value;
+            return (middle, window.InputHitTest(middle) as Visual);
+        }
+
+        bool IsHit() => hit is not null && (hit == control || control.IsVisualAncestorOf(hit));
     }
 
     private static Button Button(Window window, string text) => window.GetVisualDescendants().OfType<Button>()
