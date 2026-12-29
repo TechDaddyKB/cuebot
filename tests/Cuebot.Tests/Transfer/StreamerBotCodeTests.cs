@@ -577,4 +577,28 @@ public sealed class StreamerBotCodeTests
         Assert.Empty(b.Sources);
         Assert.Contains(report.Warnings, w => w.Contains("code 6"));
     }
+
+    /// <summary>The number form was seen in real data: 1 = Twitch, 1024 = YouTube. Every other bit is unknown.</summary>
+    [Theory]
+    [InlineData("1", "Twitch:Message", null)]
+    [InlineData("1024", "YouTube:Message", null)]
+    [InlineData("1025", "Twitch:Message,YouTube:Message", null)]
+    [InlineData("\"1025\"", "Twitch:Message,YouTube:Message", null)]
+    [InlineData("0", "", null)]
+    [InlineData("3", "", "code 2")]
+    [InlineData("1029", "", "code 4")]
+    [InlineData("[0,1]", "Twitch:Message,YouTube:Message", null)]
+    [InlineData("[2]", "Twitch:Whisper", null)]
+    [InlineData("[0,1024]", "", "code 1024")]
+    public void Command_sources(string json, string expected, string? warning)
+    {
+        var data = new JsonObject
+        {
+            ["commands"] = new JsonArray { new JsonObject { ["id"] = Guid.NewGuid().ToString(), ["name"] = "a", ["command"] = "!a", ["sources"] = JsonNode.Parse(json) } },
+        };
+        var (_, report, bundle) = Import(Export([], data: data));
+        Assert.Equal(expected, string.Join(",", Assert.Single(bundle.Commands).Sources));
+        Assert.Equal(warning is not null, report.Warnings.Any(w => w.Contains("chat source")));
+        if (warning is not null) Assert.Contains(report.Warnings, w => w.Contains(warning));
+    }
 }

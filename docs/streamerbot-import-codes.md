@@ -31,7 +31,8 @@ Users can add or override codes with a `streamerbot-mapping.json` file
   a `#` line to replace with the full path, and the report names it. Code using Windows Forms or WPF is flagged.
 - **Commands**: `mode` 0 Basic / 1 Regex; `location` 0 Start / 1 Exact / 2 Anywhere; `grantType` 0 Allow /
   1 Deny for `permittedUsers` / `permittedGroups`; `sources` is a list of indexes in v10 (0 Twitch message,
-  1 YouTube message, 2 Twitch whisper, …) and a number in v23 (1 = Twitch message).
+  1 YouTube message, 2 Twitch whisper, …) and a number with one bit for each source in v23 and later (1 = Twitch
+  message, 1024 = YouTube message, 1025 = both; other bits are unknown: every source, reported).
 - **Timers**: `interval`, `randomInterval`, `upperInterval` (0 = unused), `lines`, `repeat`.
 - OBS steps reference connections by `connectionId` / `obsId`; Cuebot uses the default connection and warns.
 
@@ -531,7 +532,8 @@ Settings conventions:
   connections use the default connection, as for OBS sub-actions.
 - "Reported" means the import report warns when the field holds a value (not its default) that Cuebot's trigger
   cannot filter on; the trigger is then imported without that filter.
-- `tiers` is a bitmask; its default 16 (every tier) maps to Any. Other masks are not decoded: tier Any, reported.
+- `tiers` is a bitmask; its default 16 (every tier) maps to Any. What the other bits mean is not documented
+  (14 was seen): tier Any, and the report says to choose the tier by hand.
   Older exports' `tier` text ("1000", "prime", ...) still maps to the tier. `monthsGifted` 15 (all) and `subType`
   0 are the defaults.
 - `persisted` follows the documented order 0 Either (the default), 1 Yes, 2 No.

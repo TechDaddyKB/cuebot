@@ -171,9 +171,12 @@ public sealed class StreamerBotTriggerCodesTests
         var all = One(103, ("tiers", 16));
         Assert.Equal("Any", all.Settings["tier"]);
         Assert.Empty(all.Warnings);
-        var some = One(103, ("tiers", 4));
+        var some = One(103, ("tiers", 14));
         Assert.Equal("Any", some.Settings["tier"]);
-        Assert.Contains(some.Warnings, w => w.Contains("'tiers'"));
+        var warning = Assert.Single(some.Warnings);
+        Assert.Contains("the number 14", warning);
+        Assert.Contains("It now runs for every tier", warning);
+        Assert.Contains("choose the Tier", warning);
         var gift = One(105, ("tiers", 16), ("min", -1), ("max", -1), ("subType", 1), ("monthsGifted", 15));
         Assert.Single(gift.Warnings, w => w.Contains("'subType'"));
     }

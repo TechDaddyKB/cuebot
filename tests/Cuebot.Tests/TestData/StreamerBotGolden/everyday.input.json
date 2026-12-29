@@ -244,7 +244,7 @@
         "mode": 1,
         "location": 2,
         "caseSensitive": true,
-        "sources": 3,
+        "sources": 1025,
         "ignoreBotAccount": false,
         "ignoreInternal": false,
         "include": false

@@ -387,14 +387,15 @@ public sealed class StreamerBotImporter(StreamerBotMappingTable? table = null)
         }
 
         /// <summary>
-        /// Chat sources, documented as Twitch Message, YouTube Message, Twitch Whisper, Twitch (re)sub message; older
-        /// exports list their indexes ([0, 1]), newer ones a number (1 = Twitch Message, read here as bit flags in the
-        /// same order). Anything unknown keeps every source, with a warning.
+        /// Chat sources. Older exports list their indexes in the documented order ([0, 1] = Twitch Message, YouTube Message; 2 is
+        /// Twitch Whisper). 1.0 saves one number with a bit for each: real data shows 1 = Twitch Message and 1024 = YouTube Message.
+        /// The other bits are not documented. Anything unknown keeps every source, with a warning.
         /// </summary>
         private List<string> CommandSources(JsonObject c, string name)
         {
             var node = Get(c, "sources");
             var codes = new List<int>();
+            var names = SourceIndexes;
             if (node is JsonArray list)
             {
                 foreach (var item in list)
@@ -402,25 +403,25 @@ public sealed class StreamerBotImporter(StreamerBotMappingTable? table = null)
             }
             else if (int.TryParse(AsString(node), out var flags) && flags > 0)
             {
+                names = SourceBits;
                 for (var bit = 0; bit < 31; bit++)
-                    if ((flags & (1 << bit)) != 0) codes.Add(bit);
+                    if ((flags & (1 << bit)) != 0) codes.Add(1 << bit);
             }
-            if (codes.Count == 0) return [];
             var sources = new List<string>();
             foreach (var code in codes.Distinct())
             {
-                switch (code)
+                if (!names.TryGetValue(code, out var source))
                 {
-                    case 0: sources.Add("Twitch:Message"); break;
-                    case 1: sources.Add("YouTube:Message"); break;
-                    case 2: sources.Add("Twitch:Whisper"); break;
-                    default:
-                        Warn($"Command '{name}' listens to a chat source Cuebot does not know (code {code}); it was set to every source.");
-                        return [];
+                    Warn($"Command '{name}' listens to a chat source Cuebot does not know (code {code}); it was set to every source.");
+                    return [];
                 }
+                sources.Add(source);
             }
             return sources;
         }
+
+        private static readonly Dictionary<int, string> SourceIndexes = new() { [0] = "Twitch:Message", [1] = "YouTube:Message", [2] = "Twitch:Whisper" };
+        private static readonly Dictionary<int, string> SourceBits = new() { [1] = "Twitch:Message", [1024] = "YouTube:Message" };
 
         private TimerDefinition MapTimer(JsonObject t)
         {

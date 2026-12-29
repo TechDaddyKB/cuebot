@@ -602,12 +602,15 @@ public sealed partial class StreamerBotMappingTable
 
     /// <summary>
     /// Sub tier: older exports name it in "tier" ("1000", "prime"...); 1.0.x saves a "tiers" bitmask whose default
-    /// (16) is every tier. Other masks are not decoded and become Any, with a warning.
+    /// (16) is every tier. What its other bits mean is not documented, so those become Any and the warning says what to set.
     /// </summary>
     private static string Tiers(JsonObject s, ISbMapContext c, string label)
     {
         if (Str(s, "tier") is { } tier) return Tier(tier);
-        Unsupported(s, c, label, "tiers");
+        if (Get(s, "tiers") is { } node && !IsUnsetFilter("tiers", node))
+            c.Warn($"'{c.ActionName}': this {label} trigger ran only for some tiers in Streamer.bot (it saves them as the number {AsString(node) ?? node.ToJsonString()}, "
+                   + "which Cuebot cannot read). It now runs for every tier. Look up the ticked tiers in Streamer.bot and choose the Tier in this trigger's settings. "
+                   + "For more than one tier, add the trigger once for each.");
         return "Any";
     }
 
