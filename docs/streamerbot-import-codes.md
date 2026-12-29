@@ -31,8 +31,9 @@ Users can add or override codes with a `streamerbot-mapping.json` file
   a `#` line to replace with the full path, and the report names it. Code using Windows Forms or WPF is flagged.
 - **Commands**: `mode` 0 Basic / 1 Regex; `location` 0 Start / 1 Exact / 2 Anywhere; `grantType` 0 Allow /
   1 Deny for `permittedUsers` / `permittedGroups`; `sources` is a list of indexes in v10 (0 Twitch message,
-  1 YouTube message, 2 Twitch whisper, …) and a number with one bit for each source in v23 and later (1 = Twitch
-  message, 1024 = YouTube message, 1025 = both; other bits are unknown: every source, reported).
+  1 YouTube message, 2 Twitch whisper, …) and a number with one bit for each source in v23 and later (1 Twitch
+  message, 2 Twitch whisper, 4 Twitch whisper to the bot, 8 Twitch resub message, 16 Twitch shared chat, 1024 YouTube
+  message, 2097152 Kick message; read off 1.0.7. Any other bit: every source, reported).
 - **Timers**: `interval`, `randomInterval`, `upperInterval` (0 = unused), `lines`, `repeat`.
 - OBS steps reference connections by `connectionId` / `obsId`; Cuebot uses the default connection and warns.
 
@@ -532,8 +533,8 @@ Settings conventions:
   connections use the default connection, as for OBS sub-actions.
 - "Reported" means the import report warns when the field holds a value (not its default) that Cuebot's trigger
   cannot filter on; the trigger is then imported without that filter.
-- `tiers` is a bitmask; its default 16 (every tier) maps to Any. What the other bits mean is not documented
-  (14 was seen): tier Any, and the report says to choose the tier by hand.
+- `tiers` is a bitmask: 1 Prime, 2 Tier 1, 4 Tier 2, 8 Tier 3, and 16 (the default) every tier (read off 1.0.7). A trigger
+  for some tiers becomes one trigger for each. Cuebot counts Prime as Tier 1, which is reported when only one of them was ticked.
   Older exports' `tier` text ("1000", "prime", ...) still maps to the tier. `monthsGifted` 15 (all) and `subType`
   0 are the defaults.
 - `persisted` follows the documented order 0 Either (the default), 1 Yes, 2 No.
@@ -556,7 +557,7 @@ Settings conventions:
 | 32002 | Core > Groups > Removed | groups.removed |  |
 | 32004 | Core > Groups > Users Added | groups.usersAdded | `groupId` reported |
 | 32005 | Core > Groups > Users Removed | groups.usersRemoved | `groupId` reported |
-| 16001 | Core > Inputs > Key Press | hotkeys.pressed | imported disabled: `keyCode`/`mask` not decoded, set the hotkey |
+| 16001 | Core > Inputs > Key Press | hotkeys.pressed | hotkey (`keyCode` = Windows virtual key; `mask` Shift 1, Ctrl 2, Alt 8; anything else is imported disabled) |
 | 16002 | Core > Inputs > Mouse Click | input.mouseClick | imported disabled: `buttons` not decoded, set the button |
 | 15001 | Core > MIDI > MIDI Message | midi.message | `midiDevice`, `midiEvent` reported |
 | 703 | Core > Processes > Process Started | core.processStarted | `processName` reported: add a process watcher |

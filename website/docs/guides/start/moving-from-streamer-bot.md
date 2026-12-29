@@ -105,8 +105,8 @@ are on the [Servers page](../developers/servers.md)).
 Speaker.bot steps (**Speak**, **Set Enabled State**, **Set Paused State**, **Stop Speaking**) become Cuebot's own
 speech steps. Speaker.bot's Connected and Disconnected triggers have nothing like them in Cuebot.
 
-A trigger for subs of only some tiers comes in for every tier, and **Please check** names it. Choose the **Tier** in that
-trigger's settings.
+A trigger for subs of two tiers becomes two triggers, one for each tier. Cuebot counts Prime subs as Tier 1, so a trigger
+for only one of those two runs for both. **Please check** names it.
 
 ### Settle what it needs
 

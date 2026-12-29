@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
 using Cuebot.Core.Actions;
+using Cuebot.Core.Desktop.Hotkeys;
 using static Cuebot.Core.Transfer.StreamerBot.SbJson;
 
 namespace Cuebot.Core.Transfer.StreamerBot;
@@ -101,7 +102,8 @@ public sealed partial class StreamerBotMappingTable
         Plain("32005", "Group Users Removed", "groups.usersRemoved", "groupId");
         t.Add(new SbTriggerRule("KeyPress", "hotkeys.pressed", ["KeyPress", "16001"], (s, c) =>
         {
-            // keyCode/mask are not decoded: an empty hotkey would run on every Cuebot hotkey, so the trigger is disabled.
+            if (Hotkey(s) is { } hotkey) return Trigger("hotkeys.pressed", s, ("hotkey", hotkey));
+            // An empty hotkey would run on every Cuebot hotkey, so the trigger is disabled.
             c.Warn($"'{c.ActionName}': a Key Press trigger (key code {Str(s, "keyCode") ?? "?"}, modifiers {Str(s, "mask") ?? "?"}) was imported "
                    + "disabled; set its hotkey in Cuebot and enable it.");
             var trigger = Trigger("hotkeys.pressed", s, ("hotkey", ""));
@@ -601,16 +603,52 @@ public sealed partial class StreamerBotMappingTable
     private static (string Key, string Value)[] Amount(JsonObject s, ISbMapContext c, string label) => Range(s, c, label, "minAmount", "maxAmount");
 
     /// <summary>
-    /// Sub tier: older exports name it in "tier" ("1000", "prime"...); 1.0.x saves a "tiers" bitmask whose default
-    /// (16) is every tier. What its other bits mean is not documented, so those become Any and the warning says what to set.
+    /// The key and modifiers of a hotkey as Streamer.bot 1.0.7 saves them: a Windows key code, and Shift 1, Ctrl 2, Alt 8. Null for
+    /// a key Cuebot does not have or a modifier that was not seen yet.
+    /// </summary>
+    private static string? Hotkey(JsonObject s)
+    {
+        if (Int(s, "keyCode") is not { } code || (Int(s, "mask") ?? 0) is not (>= 0 and var mask) || (mask & ~11) != 0
+            || HotkeyKeys.Names.FirstOrDefault(k => HotkeyKeys.WindowsVirtualKey(k) == code) is not { } key) return null;
+        return new HotkeyGesture(((mask & 1) != 0 ? HotkeyModifiers.Shift : 0) | ((mask & 2) != 0 ? HotkeyModifiers.Ctrl : 0) | ((mask & 8) != 0 ? HotkeyModifiers.Alt : 0), key).ToString();
+    }
+
+    // The "tiers" of a sub trigger in 1.0.x, one bit for each box; 16 (its default) is every tier.
+    private const int Prime = 1, Tier1 = 2, Tier2 = 4, Tier3 = 8;
+
+    /// <summary>A trigger for some sub tiers as one trigger for each, because Cuebot's filter takes one tier. Others stay as they are.</summary>
+    internal static IEnumerable<JsonObject> PerTier(SbTriggerRule rule, JsonObject trigger)
+    {
+        if (rule.TargetType is not ("twitch.sub" or "twitch.resub" or "twitch.subGift" or "twitch.giftBomb") || Str(trigger, "tier") is not null || Int(trigger, "tiers") is not (> 0 and < 16 and var mask)) return [trigger];
+        List<string> tiers = [];
+        if ((mask & (Prime | Tier1)) != 0) tiers.Add("1");
+        if ((mask & Tier2) != 0) tiers.Add("2");
+        if ((mask & Tier3) != 0) tiers.Add("3");
+        if (tiers.Count == 3) tiers = ["Any"];
+        return tiers.Select((tier, i) =>
+        {
+            var copy = (JsonObject)trigger.DeepClone();
+            copy["tier"] = tier;
+            if (i > 0) copy.Remove("id");
+            return copy;
+        }).ToList();
+    }
+
+    /// <summary>
+    /// Sub tier: older exports name it in "tier" ("1000", "prime"...); 1.0.x saves "tiers", which <see cref="PerTier"/> takes apart.
     /// </summary>
     private static string Tiers(JsonObject s, ISbMapContext c, string label)
     {
-        if (Str(s, "tier") is { } tier) return Tier(tier);
+        if (Str(s, "tier") is { } tier)
+        {
+            if (tier is "1" or "Any" && (Int(s, "tiers") & (Prime | Tier1)) is Prime or Tier1 && !label.Contains("Gift", StringComparison.Ordinal))
+                c.Warn($"'{c.ActionName}': this {label} trigger ran for {((Int(s, "tiers") & Prime) != 0 ? "Prime but not Tier 1" : "Tier 1 but not Prime")} in Streamer.bot. "
+                       + "Cuebot counts Prime as Tier 1, so it now runs for both.");
+            return Tier(tier);
+        }
         if (Get(s, "tiers") is { } node && !IsUnsetFilter("tiers", node))
             c.Warn($"'{c.ActionName}': this {label} trigger ran only for some tiers in Streamer.bot (it saves them as the number {AsString(node) ?? node.ToJsonString()}, "
-                   + "which Cuebot cannot read). It now runs for every tier. Look up the ticked tiers in Streamer.bot and choose the Tier in this trigger's settings. "
-                   + "For more than one tier, add the trigger once for each.");
+                   + "which Cuebot cannot read). It now runs for every tier. Look up the ticked tiers in Streamer.bot and choose the Tier in this trigger's settings.");
         return "Any";
     }
 

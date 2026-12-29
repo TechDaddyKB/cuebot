@@ -449,4 +449,28 @@ public sealed class CommunityPartsTests : IDisposable
         Assert.Equal((0, 0L), (_c.H.Users.Count, _c.Commands.GetCounter(Mine)));
         Assert.True(watch.Elapsed < TimeSpan.FromSeconds(20), $"{watch.Elapsed.TotalSeconds:0.0} s");
     }
+
+    /// <summary>The layout of 1.0.7, from a clean Streamer.bot with made-up entries.</summary>
+    [Fact]
+    public async Task Quotes_and_groups_as_Streamer_bot_1_0_7_saves_them()
+    {
+        using var h = new CommunityHarness();
+        var source = CommunityHarness.Source(
+            users: new { groups = new[] { new { id = Guid.NewGuid(), name = "Test group one", bots = false, userIds = Array.Empty<string>() } }, users = Array.Empty<object>() },
+            quotes: new
+            {
+                version = 3,
+                quotes = new[]
+                {
+                    new { timestamp = "2025-12-28T23:05:04.3880202-06:00", id = 1, userId = (string?)null, user = "testviewer_a", platform = "twitch", gameName = "Test Game", quote = "First quote" },
+                    new { timestamp = "2025-12-28T23:05:10.4540471-06:00", id = 2, userId = (string?)null, user = "testviewer_b", platform = "other", gameName = "", quote = "Second, with \u00fc and \"marks\"" },
+                },
+            });
+        await CommunityHarness.Write(h.GroupsPart.Plan(source));
+        await CommunityHarness.Write(h.QuotesPart.Plan(source));
+        Assert.Contains("Test group one", h.File("groups.json"));
+        var quotes = h.Quotes.All().OrderBy(q => q.Id).ToList();
+        Assert.Equal([(1, "First quote", "testviewer_a", "Test Game"), (2, "Second, with \u00fc and \"marks\"", "testviewer_b", "")], quotes.Select(q => (q.Id, q.Text, q.User, q.Game)));
+        Assert.Equal(new DateTimeOffset(2025, 12, 29, 5, 5, 4, TimeSpan.Zero), quotes[0].CreatedAt.ToUniversalTime(), TimeSpan.FromSeconds(1));
+    }
 }

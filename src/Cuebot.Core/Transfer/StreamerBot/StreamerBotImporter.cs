@@ -183,7 +183,7 @@ public sealed class StreamerBotImporter(StreamerBotMappingTable? table = null)
                 {
                     try
                     {
-                        action.Triggers.Add(rule.Map(t, this));
+                        action.Triggers.AddRange(StreamerBotMappingTable.PerTier(rule, t).Select(part => rule.Map(part, this)).ToList());
                         Count(rule, "Trigger", inferred);
                         continue;
                     }
@@ -388,8 +388,8 @@ public sealed class StreamerBotImporter(StreamerBotMappingTable? table = null)
 
         /// <summary>
         /// Chat sources. Older exports list their indexes in the documented order ([0, 1] = Twitch Message, YouTube Message; 2 is
-        /// Twitch Whisper). 1.0 saves one number with a bit for each: real data shows 1 = Twitch Message and 1024 = YouTube Message.
-        /// The other bits are not documented. Anything unknown keeps every source, with a warning.
+        /// Twitch Whisper). 1.0 saves one number with a bit for each box (<see cref="SourceBits"/>, read off Streamer.bot 1.0.7).
+        /// Anything unknown keeps every source, with a warning.
         /// </summary>
         private List<string> CommandSources(JsonObject c, string name)
         {
@@ -415,13 +415,25 @@ public sealed class StreamerBotImporter(StreamerBotMappingTable? table = null)
                     Warn($"Command '{name}' listens to a chat source Cuebot does not know (code {code}); it was set to every source.");
                     return [];
                 }
-                sources.Add(source);
+                if (source.Length > 0) sources.Add(source);
             }
-            return sources;
+            // Cuebot hears shared chat as Twitch chat, and has no command source for the text of a resub.
+            if (names == SourceBits && codes.Contains(16) && !codes.Contains(1))
+                Warn($"Command '{name}' listened only to the shared part of a Twitch shared chat. In Cuebot it listens to your whole Twitch chat.");
+            if (names == SourceBits && codes.Contains(8))
+                Warn($"Command '{name}' also listened to the messages of Twitch resubs. Cuebot's commands do not hear those: use the Resubscription trigger.");
+            // No source at all would mean every chat.
+            if (codes.Count > 0 && sources.Count == 0) sources.Add("Twitch:Message");
+            return [.. sources.Distinct()];
         }
 
         private static readonly Dictionary<int, string> SourceIndexes = new() { [0] = "Twitch:Message", [1] = "YouTube:Message", [2] = "Twitch:Whisper" };
-        private static readonly Dictionary<int, string> SourceBits = new() { [1] = "Twitch:Message", [1024] = "YouTube:Message" };
+
+        private static readonly Dictionary<int, string> SourceBits = new()
+        {
+            [1] = "Twitch:Message", [2] = "Twitch:Whisper", [4] = "Twitch:Whisper" /* to the bot */, [8] = "" /* resub message */,
+            [16] = "Twitch:Message" /* shared chat */, [1024] = "YouTube:Message", [2097152] = "Kick:Message",
+        };
 
         private TimerDefinition MapTimer(JsonObject t)
         {

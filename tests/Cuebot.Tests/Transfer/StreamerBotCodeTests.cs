@@ -585,8 +585,15 @@ public sealed class StreamerBotCodeTests
     [InlineData("1025", "Twitch:Message,YouTube:Message", null)]
     [InlineData("\"1025\"", "Twitch:Message,YouTube:Message", null)]
     [InlineData("0", "", null)]
-    [InlineData("3", "", "code 2")]
-    [InlineData("1029", "", "code 4")]
+    [InlineData("3", "Twitch:Message,Twitch:Whisper", null)]
+    [InlineData("6", "Twitch:Whisper", null)]
+    [InlineData("17", "Twitch:Message", null)]
+    [InlineData("16", "Twitch:Message", "shared part")]
+    [InlineData("8", "Twitch:Message", "resubs")]
+    [InlineData("1032", "YouTube:Message", "resubs")]
+    [InlineData("2097152", "Kick:Message", null)]
+    [InlineData("2098207", "Twitch:Message,Twitch:Whisper,YouTube:Message,Kick:Message", "resubs")]
+    [InlineData("33", "", "code 32")]
     [InlineData("[0,1]", "Twitch:Message,YouTube:Message", null)]
     [InlineData("[2]", "Twitch:Whisper", null)]
     [InlineData("[0,1024]", "", "code 1024")]
@@ -598,7 +605,7 @@ public sealed class StreamerBotCodeTests
         };
         var (_, report, bundle) = Import(Export([], data: data));
         Assert.Equal(expected, string.Join(",", Assert.Single(bundle.Commands).Sources));
-        Assert.Equal(warning is not null, report.Warnings.Any(w => w.Contains("chat source")));
+        Assert.Equal(warning is not null, report.Warnings.Any(w => w.StartsWith("Command 'a'", StringComparison.Ordinal)));
         if (warning is not null) Assert.Contains(report.Warnings, w => w.Contains(warning));
     }
 }
