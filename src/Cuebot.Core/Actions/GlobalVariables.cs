@@ -320,6 +320,37 @@ public sealed class GlobalVariables : IDisposable
         Raise(quiet ? change with { Quiet = true } : change);
     }
 
+    /// <summary>What these variables hold now, in the same order; null for one that is not there.</summary>
+    internal IReadOnlyList<StoredVariable?> Stored(IEnumerable<string> names)
+    {
+        lock (_gate) return [.. names.Select(n => _values.TryGetValue(n, out var e) ? new StoredVariable(e.Value, e.Persisted, e.LastWrite) : null)];
+    }
+
+    /// <summary>Puts many values in place, or takes them away (null), for an import or its undo. One save, and no trigger fires.</summary>
+    internal void Put(IReadOnlyList<(string Name, StoredVariable? Value)> values)
+    {
+        var changes = new List<GlobalVariableChange>();
+        lock (_gate)
+        {
+            foreach (var (name, value) in values)
+            {
+                ArgumentException.ThrowIfNullOrWhiteSpace(name);
+                var old = _values.GetValueOrDefault(name);
+                if (old is null && value is null) continue;
+                var key = old?.Name ?? name;
+                if (value is null) _values.Remove(key);
+                else _values[key] = new Entry(key, VariableValues.Normalize(value.Value), value.Persisted, value.LastWrite);
+                WriteTextFile(key);
+                if (_file is not null && value?.Persisted == true) _file.Value[key] = _values[key].Value;
+                else _file?.Value.Remove(key);
+                changes.Add(new GlobalVariableChange(key, value is null ? VariableChangeKind.Deleted : old is null ? VariableChangeKind.Created : VariableChangeKind.Updated,
+                    old?.Value, value?.Value, (value?.Persisted ?? old?.Persisted) == true) { Quiet = true });
+            }
+            if (changes.Count > 0) _file?.ScheduleSave();
+        }
+        foreach (var change in changes) Raise(change);
+    }
+
     /// <summary>
     /// Atomically adds <paramref name="amount"/> (negative to decrement) to a numeric variable; a missing one
     /// starts at 0. Returns the new value.

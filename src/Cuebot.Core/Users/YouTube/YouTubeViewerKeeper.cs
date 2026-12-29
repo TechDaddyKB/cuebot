@@ -129,6 +129,40 @@ public sealed class YouTubeViewerKeeper : IViewerDataStore
     }
 
     /// <summary>
+    /// <see cref="Record"/> for viewers YouTube has not confirmed: the ones it is time to check get <see cref="GraceDays"/> days for
+    /// that, like after Cuebot was closed, or the next run would erase them at once. Returns what was noted, for <see cref="PutBack"/>.
+    /// </summary>
+    internal IReadOnlyDictionary<string, YouTubeViewerDates?> RecordUnchecked(IReadOnlyList<(string ChannelId, DateTimeOffset? LastActive)> viewers)
+    {
+        lock (_gate)
+        {
+            var before = viewers.Select(v => v.ChannelId).Distinct(StringComparer.Ordinal).ToDictionary(id => id,
+                id => _data.Viewers.GetValueOrDefault(id) is { } d ? new YouTubeViewerDates { Checked = d.Checked, Active = d.Active, Noticed = d.Noticed, GraceUntil = d.GraceUntil } : null,
+                StringComparer.Ordinal);
+            Record(viewers.Select(v => (v.ChannelId, v.LastActive, (DateTimeOffset?)null)));
+            var now = _time.GetUtcNow();
+            foreach (var id in before.Keys)
+                if (_data.Viewers[id] is var d && (Newest(d.Checked, d.Active) ?? now) + Retention <= now) d.GraceUntil ??= now + Grace;
+            Save();
+            return before;
+        }
+    }
+
+    internal void PutBack(IReadOnlyDictionary<string, YouTubeViewerDates?> before)
+    {
+        lock (_gate)
+        {
+            foreach (var (id, dates) in before)
+                if (dates is null) _data.Viewers.Remove(id);
+                else if (_data.Viewers.ContainsKey(id)) _data.Viewers[id] = dates;
+            Save();
+        }
+    }
+
+    /// <summary>Writes pending changes to disk now; returns why that failed, or null.</summary>
+    internal Exception? TrySave() => _file?.TrySave();
+
+    /// <summary>
     /// Asks YouTube about viewers an import would like to write, and notes who exists. Within the daily limit, and never
     /// while a refresh runs. Who is not in Exists or Gone waits.
     /// </summary>

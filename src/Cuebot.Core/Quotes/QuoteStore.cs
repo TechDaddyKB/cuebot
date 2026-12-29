@@ -362,6 +362,30 @@ public sealed class QuoteStore : Users.IViewerDataStore, IDisposable
         Changed?.Invoke();
     }
 
+    /// <summary>
+    /// Puts whole quotes in place by number, or takes them away (null), for an import or its undo. One save, no quote
+    /// triggers. Returns what was there, and the number the next quote would have got.
+    /// </summary>
+    /// <param name="next">Only for the undo: the number it returned.</param>
+    internal (IReadOnlyDictionary<int, Quote?> Before, int Next) Put(IReadOnlyDictionary<int, Quote?> changes, int? next = null)
+    {
+        Dictionary<int, Quote?> before;
+        int nextBefore;
+        lock (_gate)
+        {
+            nextBefore = _data.NextId;
+            var now = _data.Quotes.DistinctBy(q => q.Id).ToDictionary(q => q.Id);
+            before = changes.Keys.ToDictionary(n => n, now.GetValueOrDefault);
+            _data.Quotes.RemoveAll(q => changes.ContainsKey(q.Id));
+            _data.Quotes.AddRange(changes.Values.OfType<Quote>().Select(Json.Clone));
+            _data.Quotes.Sort((a, b) => a.Id.CompareTo(b.Id));
+            _data.NextId = _data.NumberFromHighest ? NextAfterHighest() : Math.Max(NextAfterHighest(), next ?? _data.NextId);
+            Save();
+        }
+        Changed?.Invoke();
+        return (before, nextBefore);
+    }
+
     /// <summary>The quote with the highest number, or null when there are none.</summary>
     public Quote? Last()
     {

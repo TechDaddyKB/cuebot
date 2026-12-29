@@ -6,6 +6,7 @@ using Cuebot.Core.Overlays;
 using Cuebot.Core.Profiles;
 using Cuebot.Core.Scripting;
 using Cuebot.Core.Transfer.Profile.Import;
+using Cuebot.Core.Transfer.StreamerBot.Folder;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Cuebot.Core.Transfer;
@@ -34,6 +35,7 @@ public static class TransferFeatures
         });
         services.AddSingleton(sp => new Profile.SourceProfileReader(sp.GetRequiredService<AppPaths>(), sp.GetService<AppLog>()));
         services.AddProfileImport();
+        services.AddStreamerBotCommunityParts();
         services.AddSingleton(sp => new StreamerBot.Folder.StreamerBotFolderImport(sp.GetRequiredService<TransferService>(),
             sp.GetServices<StreamerBot.Folder.IStreamerBotPart>, sp.GetRequiredService<AppLog>()));
         services.AddSingleton<IImportDependencySource>(sp => new CoreDependencySource(sp.GetServices<ImportAccount>, sp.GetServices<IConnectionStatus>,

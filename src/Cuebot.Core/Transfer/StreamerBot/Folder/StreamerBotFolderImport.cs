@@ -106,7 +106,7 @@ public sealed class StreamerBotFolderImport(TransferService transfer, Func<IEnum
                     var done = await part.Write(write).ConfigureAwait(false);
                     undo.Push(done.Undo);
                     lines.AddRange(done.Lines);
-                    toDo.AddRange(done.ToDo ?? []);
+                    toDo.AddRange((done.ToDo ?? []).Except(toDo));   // two parts can need the same thing
                 }
             }
             catch (Exception ex)

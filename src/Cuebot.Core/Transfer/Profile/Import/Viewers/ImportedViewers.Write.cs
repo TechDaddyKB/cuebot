@@ -271,6 +271,9 @@ public sealed partial class ImportedViewers
         return change;
     }
 
+    /// <summary>The streamer had this account erased, or YouTube's rules did. No other import may bring it back either.</summary>
+    internal bool WasErased(string platform, string userId) => IsErased(_state, new(platform, userId, ""));
+
     private static bool IsErased(ViewerImportState state, ViewerRef account) => state.Erased.Count > 0
         && (state.Erased.Contains(Mark(state, account, wholePerson: true)) || state.Erased.Contains(Mark(state, account, wholePerson: false)));
 }

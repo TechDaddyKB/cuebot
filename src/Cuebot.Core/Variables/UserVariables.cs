@@ -139,6 +139,14 @@ public sealed partial class UserVariables : IViewerDataStore, IDisposable
         return found;
     }
 
+    /// <summary>What these variables hold now, in the same order; null for one that is not there.</summary>
+    internal IReadOnlyList<StoredVariable?> Stored(IEnumerable<(string Platform, string UserId, string Name)> keys)
+    {
+        lock (_gate)
+            return [.. keys.Select(k => _users.TryGetValue(Key(k.Platform, k.UserId), out var user) && user.Vars.TryGetValue(k.Name, out var e)
+                ? new StoredVariable(e.Value, e.Persisted, e.LastWrite) : null)];
+    }
+
     /// <summary>
     /// Puts values in place of others: all of them, or none and false when one is not what it was. Names of known users
     /// stay. No <see cref="Changed"/>, and <see cref="BulkChanged"/> once.

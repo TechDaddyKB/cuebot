@@ -377,6 +377,60 @@ public sealed class UserRegistry : IPeriodicService, IViewerDataStore, IDisposab
         ["isSubscribed"] = u.Roles.HasFlag(ChatRoles.Subscriber),
     };
 
+    /// <summary>
+    /// Adds viewers another bot knew, for an import, in one save. Someone who is here already keeps their message count and
+    /// gets the oldest "first seen" and the newest "last seen"; names and roles come from who saw them last. Nobody counts as
+    /// having spoken, and nothing is raised. Returns what was there (null: nobody), for <see cref="PutBack"/>.
+    /// </summary>
+    internal IReadOnlyDictionary<string, UserRecord?> Import(IEnumerable<UserRecord> viewers)
+    {
+        var before = new Dictionary<string, UserRecord?>(StringComparer.OrdinalIgnoreCase);
+        lock (_gate)
+        {
+            foreach (var viewer in viewers)
+            {
+                if (!_users.TryGetValue(viewer.Key, out var user))
+                {
+                    before.TryAdd(viewer.Key, null);
+                    _users[viewer.Key] = user = viewer.Copy();
+                    user.RolesKnown = false;
+                    _data.Users.Add(user);
+                    continue;
+                }
+                before.TryAdd(user.Key, user.Copy());
+                if (viewer.FirstSeen != default && (user.FirstSeen == default || viewer.FirstSeen < user.FirstSeen)) user.FirstSeen = viewer.FirstSeen;
+                user.MessageCount = Math.Max(user.MessageCount, viewer.MessageCount);
+                if (viewer.LastSeen <= user.LastSeen) continue;
+                user.LastSeen = viewer.LastSeen;
+                if (viewer.UserName.Length > 0) (user.UserName, user.DisplayName) = (viewer.UserName, viewer.DisplayName);
+                // A file never stands in for what the platform said about somebody in this session.
+                if (!user.RolesKnown) user.Roles = viewer.Roles;
+            }
+            if (before.Count > 0) SaveLocked(_time.GetUtcNow());
+        }
+        return before;
+    }
+
+    /// <summary>The way back from <see cref="Import"/>. Who was forgotten since stays forgotten.</summary>
+    internal void PutBack(IReadOnlyDictionary<string, UserRecord?> before)
+    {
+        lock (_gate)
+        {
+            _data.Users = [.. _data.Users.Select(u => before.TryGetValue(u.Key, out var old) ? old?.Copy() : u).OfType<UserRecord>()];
+            foreach (var key in before.Keys) _users.Remove(key);
+            foreach (var user in _data.Users) _users[user.Key] = user;
+            SaveLocked(_time.GetUtcNow());
+        }
+    }
+
+    /// <summary>Writes pending changes to disk now; returns why that failed, or null.</summary>
+    internal Exception? TrySave()
+    {
+        lock (_gate)
+            if (_dirty) SaveLocked(_time.GetUtcNow());
+        return _file?.TrySave();
+    }
+
     /// <summary>Writes users.json now if anything changed.</summary>
     public void Flush()
     {
