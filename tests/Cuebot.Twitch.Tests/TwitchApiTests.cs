@@ -77,15 +77,17 @@ public sealed class TwitchApiTests : IDisposable
         Assert.Single(_h.Http.Requests); // no "only manageable" query without the manage scope
     }
 
+    /// <summary>Twitch answers 401 for a missing scope; 403 means it does not allow this at all.</summary>
     [Fact]
-    public async Task Forbidden_from_Twitch_explains_the_scope_settings()
+    public async Task Forbidden_from_Twitch_does_not_send_the_user_to_sign_in_again()
     {
-        _h.On("POST /helix/raids", """{"error":"Forbidden","status":403,"message":"missing scope"}""", HttpStatusCode.Forbidden);
+        _h.On("POST /helix/raids", """{"error":"Forbidden","status":403,"message":"not allowed"}""", HttpStatusCode.Forbidden);
 
         var error = await Assert.ThrowsAsync<TwitchApiException>(() => _h.Api.StartRaidAsync("target"));
 
-        Assert.Contains("Starting raid failed (403): missing scope", error.Message);
-        Assert.Contains("Settings tab", error.Message);
+        Assert.Contains("Starting raid failed (403): not allowed", error.Message);
+        Assert.Contains("Twitch does not allow this", error.Message);
+        Assert.DoesNotContain("scopes", error.Message);
         Assert.Empty(_h.Published);
     }
 
@@ -314,6 +316,30 @@ public sealed class TwitchApiTests : IDisposable
         Assert.Null(schedule.LastAdAt);
         Assert.Equal(90, schedule.PrerollFreeTime);
         Assert.Equal(1, schedule.SnoozeCount);
+    }
+
+    [Fact]
+    public async Task Ad_schedule_needs_the_read_permission()
+    {
+        _h.Settings.Value.Scopes = [TwitchScopes.ManageAds];
+
+        var error = await Assert.ThrowsAnyAsync<Exception>(() => _h.Api.GetAdScheduleAsync());
+
+        Assert.Contains(TwitchScopes.ReadAds, error.Message);
+        Assert.Empty(_h.Http.Requests);
+    }
+
+    /// <summary>Twitch answers 400 when viewers left and the list no longer reaches the next page.</summary>
+    [Fact]
+    public async Task Chatters_read_before_the_list_got_shorter_are_kept()
+    {
+        _h.On("GET /helix/chat/chatters", r => r.Query.Contains("after=", StringComparison.Ordinal)
+            ? FakeHttpHandler.Json(HttpStatusCode.BadRequest, """{"status":400,"message":"invalid cursor"}""")
+            : FakeHttpHandler.Json(HttpStatusCode.OK, """{"data":[{"user_id":"5","user_login":"a","user_name":"A"}],"pagination":{"cursor":"c1"}}"""));
+        Assert.Equal("a", Assert.Single(await _h.Api.GetChattersAsync()).UserLogin);
+
+        _h.On("GET /helix/chat/chatters", _ => FakeHttpHandler.Json(HttpStatusCode.BadRequest, """{"status":400,"message":"bad"}"""));
+        await Assert.ThrowsAsync<TwitchApiException>(() => _h.Api.GetChattersAsync());
     }
 
     [Fact]

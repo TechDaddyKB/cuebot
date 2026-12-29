@@ -1,7 +1,7 @@
 {
   "members": {
     "SendWhisper": {
-      "description": "Sends a private Twitch whisper to someone. Your bot account sends it when one is signed in, otherwise your broadcaster account. Set bot to false to always use the broadcaster.",
+      "description": "Sends a private Twitch whisper to someone. Your bot account sends it when one is signed in, otherwise your broadcaster account. Set bot to false to always use the broadcaster. Twitch cuts off everything after 500 characters when the person never whispered you.",
       "returns": "true when Twitch took the whisper (Twitch may still drop it quietly), false when the name or message is empty or it failed.",
       "example": "bool sent = CPH.SendWhisper(\"CoolViewer\", \"Thanks for the raid!\");\nCPH.LogInfo($\"Whisper sent: {sent}\");"
     },

@@ -99,7 +99,8 @@ public sealed partial class RoundCoordinator : IDisposable, IPeriodicService, IV
         var now = _clock.GetUtcNow();
         if (message.Time > now.AddSeconds(5) || message.Time < now.AddSeconds(-30)) return;
         var actor = new ViewerRef(message.Platform.ToLowerInvariant(), message.UserId, message.User);
-        var word = message.Text.Trim().Split((char[]?)null, 2)[0];
+        var text = a.CommandText();
+        var word = text.Trim().Split((char[]?)null, 2)[0];
         var game = _profile.Snapshot.ChatGames.FirstOrDefault(g => g.Enabled && Same(g.Command, word) &&
             (string.IsNullOrEmpty(g.Platform) || Same(g.Platform, actor.Platform)));
         lock (_gate)
@@ -108,7 +109,7 @@ public sealed partial class RoundCoordinator : IDisposable, IPeriodicService, IV
             _speakers[Key(actor)] = (actor, message.Time);
         }
         if (game is null || game.Problem() is not null || Conflict(game) is not null) return;
-        var match = CommandMatcher.Match(message.Text, game.Command, CommandMode.Basic, CommandLocation.Start, false);
+        var match = CommandMatcher.Match(text, game.Command, CommandMode.Basic, CommandLocation.Start, false);
         if (match is null) return;
         try
         {

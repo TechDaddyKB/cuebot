@@ -811,7 +811,7 @@ internal sealed class TwitchPoller(TwitchApi api, TwitchSettings settings, Actio
 
     private async Task PollAdScheduleAsync(CancellationToken ct)
     {
-        if (!settings.Scopes.Contains(TwitchScopes.ReadAds) && !settings.Scopes.Contains(TwitchScopes.ManageAds)) return;
+        if (!settings.Scopes.Contains(TwitchScopes.ReadAds)) return;
         if (await api.GetStreamAsync(null, ct).ConfigureAwait(false) is null) return;
         var schedule = await api.GetAdScheduleAsync(ct).ConfigureAwait(false);
         if (_ads.Check(schedule, time.GetUtcNow()) is { } warning) publish(warning);

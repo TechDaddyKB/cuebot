@@ -270,7 +270,7 @@ public sealed partial class CphProxy
     public bool TwitchDeleteGuestStarSlot(string userLogin, int slot) =>
         GuestStep("twitch.deleteGuestStarSlot", new { user = Login(userLogin), slot = Num(slot), reinvite = "false", sessionId = "" });
 
-    /// <summary>Changes a slot's audio, video, live state or volume (0-100); null ones stay.</summary>
+    /// <summary>Changes a slot's audio, video or live state; null ones stay. Twitch no longer lets apps change the volume (the step logs that).</summary>
     public bool TwitchUpdateGuestStarSlotSettings(int slotId, bool? isAudioEnabled = null, bool? isVideoEnabled = null, bool? isLive = null, int? volume = null) =>
         GuestStep("twitch.updateGuestStarSlotSettings", new
         {

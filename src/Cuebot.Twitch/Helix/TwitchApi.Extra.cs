@@ -320,7 +320,7 @@ public sealed partial class TwitchApi
         {
             ["start_time"] = start.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture),
             ["timezone"] = string.IsNullOrWhiteSpace(timeZone) ? IanaTimeZone() : timeZone.Trim(),
-            ["duration"] = Math.Clamp(durationMinutes, 30, 1380).ToString(CultureInfo.InvariantCulture),
+            ["duration"] = Math.Clamp(durationMinutes, 30, 1380),
             ["is_recurring"] = recurring,
         };
         if (!string.IsNullOrWhiteSpace(title)) body["title"] = title.Trim().Length > 140 ? title.Trim()[..140] : title.Trim();

@@ -12,7 +12,7 @@
         <StackPanel Spacing="8">
           <TextBlock Classes="h2" Text="Custom Power-ups" />
           <TextBlock Classes="hint" TextWrapping="Wrap"
-                     Text="Custom Power-ups are rewards your viewers buy with bits. Twitch does not let apps create, change or delete them, so make and edit them on your Twitch dashboard (Viewer Rewards, Power-ups). Cuebot lists them here, and the Custom power-up redemption trigger starts an action when one is used." />
+                     Text="Custom Power-ups are rewards your viewers buy with bits. Cuebot cannot create, change or delete them yet, so make and edit them on your Twitch dashboard (Viewer Rewards, Power-ups). Cuebot lists them here, and the Custom power-up redemption trigger starts an action when one is used." />
           <DockPanel>
             <Button DockPanel.Dock="Right" Content="Load from Twitch" Command="{Binding ReloadCommand}" IsEnabled="{Binding IsSignedIn}"
                     ToolTip.Tip="Fetches your custom Power-ups from Twitch. Needs the Community permission (bits) when you signed in." />

@@ -24,7 +24,8 @@ example, change your title, start a poll or time out a spammer without opening T
 ![The Sign in card with Sign in with Twitch and the Advanced part for your own Twitch application](../../assets/shots/platforms/card-twitch-sign-in.png)
 
 **Your own Twitch application (advanced):** only needed if your copy of Cuebot comes without a Twitch app of its own.
-Create one at [dev.twitch.tv/console](https://dev.twitch.tv/console) with category **Chat Bot**, client type **Public**
+First turn on two-factor authentication in your Twitch account (Twitch asks for it before you can make an application).
+Then create one at [dev.twitch.tv/console](https://dev.twitch.tv/console) with category **Chat Bot**, client type **Public**
 and redirect address `http://localhost`. Then open **Advanced: use my own Twitch application** in the **Sign in** card,
 paste its **Client ID** (no secret needed) and sign in again. Leave it empty to use Cuebot's app. Twitch's guide:
 [Registering your app](https://dev.twitch.tv/docs/authentication/register-app/).
@@ -109,7 +110,7 @@ off until you delete one. ([Twitch: channel points](https://dev.twitch.tv/docs/a
 | **Title** | The name viewers see, up to 45 characters. | empty |
 | **Cost** | How many channel points it costs. | |
 | **Colour** | The button colour, as `#` and six letters or digits, like `#9146FF`. | |
-| **Prompt** | The text viewers see when they pick it, up to 200 characters. | empty |
+| **Prompt** | The text viewers see when they pick it, up to 200 characters. You can change it later, but Twitch does not let apps empty it. | empty |
 | **Global cooldown (s, 0 = off)** | After anyone uses it, nobody can for this many seconds (up to 7 days). | 0 |
 | **Max per stream (0 = off)** | How often everyone together may use it in one stream. | 0 |
 | **Max per user per stream (0 = off)** | How often one viewer may use it in one stream. | 0 |
@@ -132,7 +133,7 @@ To run an action when a reward is redeemed, give it the **Channel point reward**
 
 ## Power-ups
 
-Your custom Power-ups: rewards viewers buy with bits. Twitch does not let apps create, change or delete them, so make
+Your custom Power-ups: rewards viewers buy with bits. Cuebot cannot create, change or delete them yet, so make
 and edit them on your Twitch dashboard (**Viewer Rewards › Power-ups**). **Load from Twitch** lists them here with
 their bits price, state, limits and cooldown, and shows how many of Twitch's **50 custom Power-ups** you use. Loading
 them needs the Community (bits) permission. The **Custom power-up redemption** trigger starts an action when one is
@@ -161,7 +162,7 @@ Keep your chat friendly.
 - **Warn**: the viewer must accept the warning before they can chat again. It needs a **Reason**.
 - **Add VIP**, **Remove VIP**, **Add moderator**, **Remove moderator** change their badges.
 
-The **Reason** box is shown to the viewer.
+The viewer sees the **Reason** of a warning. The reason of a ban or timeout goes to Twitch for your moderators.
 
 **Chat modes** card: tick the modes, then press **Apply**. Nothing changes until you do. **Load current** shows what
 is on right now.
@@ -242,7 +243,10 @@ reference. Some useful groups:
 
 Chat messages and announcements are limited to 500 characters by Twitch
 ([Twitch: Send Chat Message](https://dev.twitch.tv/docs/api/reference/chat)); a longer one fails with a clear message
-instead of being cut off.
+instead of being cut off. Whispers can be longer, but Twitch cuts off everything after 500 characters, without an error,
+when the person never whispered you. Twitch also limits how often an account can chat: a bot that is not a moderator or
+VIP can send 1 message per second and 20 per 30 seconds; a moderator, VIP or the streamer 100 per 30 seconds
+([Twitch: chat limits](https://dev.twitch.tv/docs/chat/)).
 
 ## Something wrong?
 

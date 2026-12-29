@@ -46,6 +46,40 @@ public class CommandServiceTests : IDisposable
         ChatRoles roles = ChatRoles.None) =>
         Send(text, user, userId, platform, roles).Where(e => e.Type == CommandService.TriggeredEvent).ToArray();
 
+    /// <summary>Twitch puts "@Name " in front of a reply's text; %message% keeps it, the command does not see it.</summary>
+    [Theory]
+    [InlineData(CommandLocation.Start, "@Cool_User !hello bob", true)]
+    [InlineData(CommandLocation.Exact, "@Cool_User !hello", true)]
+    [InlineData(CommandLocation.Start, "@Other !hello bob", false)]
+    public void A_command_sent_as_a_reply_runs(CommandLocation location, string text, bool runs)
+    {
+        Add(c => c.Location = location);
+        var reply = new Dictionary<string, object?>
+        {
+            [ChatHub.PlatformArgsKey] = new Dictionary<string, object?> { ["isReply"] = true, ["replyParentUser"] = "Cool_User" },
+        };
+
+        Assert.Empty(Send(text));   // no reply data: the viewer typed the name
+        var events = Send(text, extra: reply);
+
+        Assert.Equal(runs ? 1 : 0, events.Count);
+        if (!runs) return;
+        Assert.Equal(text, events[0].Args["message"]);
+        Assert.Equal(location == CommandLocation.Start ? "bob" : "", events[0].Args["rawInput"]);
+    }
+
+    [Fact]
+    public void A_command_for_the_replied_to_name_still_matches()
+    {
+        Add(null, "@cuebot");
+        var reply = new Dictionary<string, object?>
+        {
+            [ChatHub.PlatformArgsKey] = new Dictionary<string, object?> { ["isReply"] = true, ["replyParentUser"] = "Cuebot" },
+        };
+
+        Assert.Equal("hi", Assert.Single(Send("@Cuebot hi", extra: reply)).Args["input"]);
+    }
+
     [Fact]
     public void Publishes_command_triggered_with_inputs_and_counters()
     {

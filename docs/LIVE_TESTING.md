@@ -41,7 +41,7 @@ helps find it in the log.
       the count goes up by one.
 - [ ] Change its cost and colour, save, and check the dashboard again.
 - [ ] **Power-ups** tab: **Load from Twitch** lists your custom Power-ups with their bits price, and "N of 50" matches
-      your dashboard. They are read-only by design: Twitch does not let apps change them.
+      your dashboard. They are read-only: Cuebot cannot change them yet.
 
 **Kick rewards** (Connect > Kick, **Channel rewards** card)
 

@@ -118,6 +118,8 @@ More about variables: [Variables, the %words%](../actions/variables.md).
     - **Start**: the message begins with it. `!so bob` works.
     - **Exact**: the whole message is the command, nothing else.
     - **Anywhere**: the command appears somewhere as its own word.
+    - A Twitch reply starts with the name of the person it answers (`@Bob !so`). Cuebot skips that name, so the command
+      still works. `%message%` keeps the whole text.
 - **Case sensitive**: ticked means `!Hello` and `!hello` are different. Most people leave it unticked.
 - **Ignore the bot account** (ticked at first): your bot's own messages cannot start this command.
 - **Ignore messages sent from Cuebot** (ticked at first): stops a command from starting itself when Cuebot writes it in

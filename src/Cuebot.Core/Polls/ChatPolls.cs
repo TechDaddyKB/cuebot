@@ -326,14 +326,14 @@ public sealed partial class ChatPolls : IPeriodicService, Users.IViewerDataStore
         if (platform.Length == 0 || text.Length == 0) return;
         if (userId.Length == 0) userId = user.ToLowerInvariant();
         if (userId.Length == 0) return;
-        var words = text.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var words = e.Args.CommandText().Trim().Split(' ', 2, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         PollState? changed = null;
         lock (_gate)
         {
             if (Doc.Poll is { } poll)
             {
                 var choice = words[0].Equals(Doc.VoteCommand, StringComparison.OrdinalIgnoreCase) && words.Length == 2 ? Find(poll.Choices, words[1])
-                    : Doc.NumbersVote && words.Length == 1 && words[0].All(char.IsAsciiDigit) ? Find(poll.Choices, words[0])
+                    : Doc.NumbersVote && text.All(char.IsAsciiDigit) ? Find(poll.Choices, text)   // a bare number in a reply answers the person
                     : -1;
                 if (choice >= 0)
                 {

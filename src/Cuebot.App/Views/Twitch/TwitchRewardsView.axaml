@@ -52,7 +52,7 @@
                     </Grid>
                     <StackPanel>
                       <TextBlock Classes="label" Text="Prompt" />
-                      <TextBox Text="{Binding Prompt}" MaxLength="200" IsReadOnly="{Binding IsReadOnly}" ToolTip.Tip="A short explanation viewers see when they pick this reward, up to 200 characters. If viewers must type something, say what here." />
+                      <TextBox Text="{Binding Prompt}" MaxLength="200" IsReadOnly="{Binding IsReadOnly}" ToolTip.Tip="A short explanation viewers see when they pick this reward, up to 200 characters. If viewers must type something, say what here. Once it has a text you can change it, but Twitch does not let apps empty it." />
                     </StackPanel>
                     <Grid ColumnDefinitions="*,16,*,16,*" RowDefinitions="Auto,Auto">
                       <TextBlock Classes="label" Text="Global cooldown (s, 0 = off)" />

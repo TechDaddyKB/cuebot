@@ -324,7 +324,7 @@ public sealed partial class Giveaways : IPeriodicService, Users.IViewerDataStore
     private void OnEvent(BotEvent e)
     {
         if (e.Type != ChatHub.MessageEvent || e.Args.GetValueOrDefault("isInternal") is true) return;
-        var words = e.Args.GetString("message").Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var words = e.Args.CommandText().Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
         if (words.Length is 0 or > 2) return;
         var platform = e.Args.GetString("platform");
         var user = e.Args.GetString("user");

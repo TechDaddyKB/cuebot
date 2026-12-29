@@ -363,7 +363,7 @@ public sealed class PointsChatCommands : IDisposable
         var platform = e.Args.GetString("platform");
         var userId = e.Args.GetString("userId");
         var user = e.Args.GetString("user");
-        var text = e.Args.GetString("message").Trim();
+        var text = e.Args.CommandText().Trim();
         if (platform.Length == 0 || userId.Length == 0 || text.Length == 0) return;
         _links?.Rename(platform, userId, user);   // keeps linked names current (they change; ids do not)
         var parts = text.Split(' ', StringSplitOptions.RemoveEmptyEntries);

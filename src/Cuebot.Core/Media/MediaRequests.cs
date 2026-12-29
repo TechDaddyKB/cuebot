@@ -459,7 +459,7 @@ public sealed partial class MediaRequests : Users.IViewerDataStore, IDisposable
     private void OnEvent(BotEvent e)
     {
         if (e.Type != ChatHub.MessageEvent || e.Args.GetValueOrDefault("isInternal") is true) return;
-        var text = e.Args.GetString("message").Trim();
+        var text = e.Args.CommandText().Trim();
         var words = text.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         if (words.Length == 0) return;
         var platform = e.Args.GetString("platform");

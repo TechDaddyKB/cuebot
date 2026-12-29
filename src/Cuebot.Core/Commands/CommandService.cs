@@ -73,6 +73,7 @@ public sealed partial class CommandService : IPeriodicService, IDisposable
         var args = message.Args;
         var text = args.GetString("message");
         if (text.Length == 0) return results;
+        var reply = args.CommandText();   // tried second, so a command that matches the "@Name" of a reply still does
 
         CommandCandidate? winner = null;
         foreach (var command in _store.Snapshot)
@@ -91,10 +92,11 @@ public sealed partial class CommandService : IPeriodicService, IDisposable
                 if (command.ExtraRules?.Routing is { } routing)
                 {
                     if (CommandCandidate.OwnerMatches(routing, args))
-                        winner = CommandCandidate.Choose(winner, command, text);
+                        winner = CommandCandidate.Choose(winner, command, CommandCandidate.Choose(null, command, text) is null ? reply : text);
                     continue;
                 }
-                match = CommandMatcher.MatchAny(text, command.Commands, command.Mode, command.Location, command.CaseSensitive);
+                match = CommandMatcher.MatchAny(text, command.Commands, command.Mode, command.Location, command.CaseSensitive)
+                        ?? (reply == text ? null : CommandMatcher.MatchAny(reply, command.Commands, command.Mode, command.Location, command.CaseSensitive));
             }
             catch (Exception ex)
             {

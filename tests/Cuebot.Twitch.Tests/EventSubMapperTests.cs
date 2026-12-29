@@ -99,6 +99,50 @@ public sealed class EventSubMapperTests
         Assert.Equal(true, e.Args["isGift"]);
     }
 
+    /// <summary>This event has no fragments: its emotes come with UTF-8 byte offsets, the last byte included.</summary>
+    [Fact]
+    public void Resub_emotes_come_from_byte_offsets()
+    {
+        var e = Map("channel.subscription.message",
+            """
+            {"user_id":"1","user_login":"a","user_name":"A","broadcaster_user_id":"1337","tier":"1000",
+             "message":{"text":"😀é Kappa hi Kappa LUL","emotes":[{"begin":7,"end":11,"id":"25"},{"begin":16,"end":20,"id":"25"},{"begin":22,"end":24,"id":"425618"},{"begin":90,"end":95,"id":"9"}]},
+             "cumulative_months":15,"streak_months":null,"duration_months":1}
+            """);
+
+        Assert.Equal("25:3-7,12-16/425618:18-20", e.Args["emotes"]);
+        Assert.Equal("Kappa,LUL", e.Args["emoteNames"]);
+        Assert.Equal(3, e.Args["emoteCount"]);
+    }
+
+    [Theory]
+    [InlineData("sub_gift", "totalSubsGiftedShared", "0", false)]
+    [InlineData("sub_gift", "totalSubsGiftedShared", "7", true)]
+    [InlineData("community_sub_gift", "totalGiftsShared", "0", false)]
+    [InlineData("community_sub_gift", "totalGiftsShared", "null", false)]
+    [InlineData("community_sub_gift", "totalGiftsShared", "7", true)]
+    public void A_gift_count_of_0_is_not_shared(string notice, string flag, string total, bool shared)
+    {
+        var e = Map("channel.chat.notification",
+            $$$"""{"chatter_user_id":"1","chatter_user_login":"a","chatter_user_name":"A","notice_type":"{{{notice}}}","message":{"text":""},"{{{notice}}}":{"cumulative_total":{{{total}}},"sub_tier":"1000"}}""");
+
+        Assert.Equal(shared, e.Args[flag]);
+    }
+
+    [Theory]
+    [InlineData("1337", true)]
+    [InlineData("1", false)]
+    public void The_streamers_own_custom_power_up_spends_no_bits(string user, bool free)
+    {
+        var e = Map("channel.custom_power_up_redemption.add",
+            $$$"""{"broadcaster_user_id":"1337","user_id":"{{{user}}}","user_login":"a","user_name":"A","custom_power_up":{"id":"p","title":"Confetti","bits":100}}""");
+
+        Assert.Equal(100, e.Args["bits"]);   // the price stays
+        var item = new TwitchChatAdapter().ToFeedItem(e)!;
+        Assert.Equal(free, item.Spend is null);
+        Assert.Equal(free, item.Amount is null);
+    }
+
     [Fact]
     public void Resub()
     {

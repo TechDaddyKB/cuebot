@@ -261,9 +261,9 @@
       "example": "bool ok = CPH.TwitchDeleteGuestStarSlot(\"coolguest\", 1);\nCPH.LogInfo($\"Guest removed: {ok}\");"
     },
     "TwitchUpdateGuestStarSlotSettings": {
-      "description": "Changes a Guest Star slot: audio on or off, video on or off, live or not, and volume (0 to 100). Leave a value out to keep it.",
+      "description": "Changes a Guest Star slot: audio on or off, video on or off, live or not. Leave a value out to keep it, but give at least one. volume no longer works: Twitch does not let apps change it.",
       "returns": "true when it worked. When Twitch refuses or is not signed in, it gives back false and writes a warning to the log.",
-      "example": "bool ok = CPH.TwitchUpdateGuestStarSlotSettings(1, isAudioEnabled: true, volume: 80);\nCPH.LogInfo($\"Slot changed: {ok}\");"
+      "example": "bool ok = CPH.TwitchUpdateGuestStarSlotSettings(1, isAudioEnabled: true);\nCPH.LogInfo($\"Slot changed: {ok}\");"
     },
     "SendYouTubeMessage": {
       "description": "Sends a message in YouTube chat. This version takes a broadcast id to pick which live chat. useBot true sends with your bot account. With null, it sends to your YouTube chat the normal way.",

@@ -275,8 +275,8 @@ public sealed class SubActionTests : IDisposable
             "broadcaster_id=1337&moderator_id=1337&session_id=s1&source_slot_id=1&destination_slot_id=3", "" },
         { "twitch.deleteGuestStarSlot", "user=id:55;slot=2;reinvite=true", "DELETE", "/helix/guest_star/slot",
             "broadcaster_id=1337&moderator_id=1337&session_id=s1&guest_id=55&slot_id=2&should_reinvite_guest=true", "" },
-        { "twitch.updateGuestStarSlotSettings", "slot=2;audio=Off;volume=50", "PATCH", "/helix/guest_star/slot_settings",
-            "broadcaster_id=1337&moderator_id=1337&session_id=s1&slot_id=2&is_audio_enabled=false&volume=50", "" },
+        { "twitch.updateGuestStarSlotSettings", "slot=2;audio=Off", "PATCH", "/helix/guest_star/slot_settings",
+            "broadcaster_id=1337&moderator_id=1337&session_id=s1&slot_id=2&is_audio_enabled=false", "" },
 
         // Added from the 2026 Twitch API reference
         { "twitch.createClipFromVod", "videoId=v1;endOffset=120;title=Nice;duration=20", "POST", "/helix/videos/clips",
@@ -299,7 +299,7 @@ public sealed class SubActionTests : IDisposable
         { "twitch.unblockUser", "user=target", "DELETE", "/helix/users/blocks", "target_user_id=4242", "" },
         { "twitch.getSchedule", "", "GET", "/helix/schedule", "broadcaster_id=1337&first=5", "" },
         { "twitch.addScheduleSegment", "start=2026-12-01T19:00:00Z;duration=120;title=Games;recurring=true", "POST", "/helix/schedule/segment",
-            "broadcaster_id=1337", "start_time=\"2026-12-01T19:00:00Z\";duration=\"120\";is_recurring=true;title=\"Games\";!category_id" },
+            "broadcaster_id=1337", "start_time=\"2026-12-01T19:00:00Z\";duration=120;is_recurring=true;title=\"Games\";!category_id" },
         { "twitch.cancelScheduleSegment", "segmentId=s1;canceled=true", "PATCH", "/helix/schedule/segment", "broadcaster_id=1337&id=s1", "is_canceled=true" },
         { "twitch.deleteScheduleSegment", "segmentId=s1", "DELETE", "/helix/schedule/segment", "broadcaster_id=1337&id=s1", "" },
         { "twitch.setVacation", "enabled=false", "PATCH", "/helix/schedule/settings", "broadcaster_id=1337&is_vacation_enabled=false", "" },
@@ -615,6 +615,41 @@ public sealed class SubActionTests : IDisposable
             Assert.Empty(_h.Http.Requests);
             Assert.Contains(log.Recent(), e => e.Message.Contains("Choose Tiled or Screen share", StringComparison.Ordinal));
         }
+    }
+
+    /// <summary>What Twitch cannot do any more, or does without an error, is said instead of reported as done.</summary>
+    [Fact]
+    public async Task Steps_say_what_Twitch_silently_leaves_out()
+    {
+        var volume = await RunAsync("twitch.updateGuestStarSlotSettings", new() { ["slot"] = "2", ["audio"] = "On", ["volume"] = "50" });
+        Assert.True(volume.Ok);
+        Assert.DoesNotContain("volume", _h.Last.Query);
+        Assert.Contains(volume.Log.Recent(), e => e.Message.Contains("volume did not change"));
+
+        var onlyVolume = await RunAsync("twitch.updateGuestStarSlotSettings", new() { ["slot"] = "2", ["volume"] = "50" });
+        Assert.False(onlyVolume.Ok);
+        Assert.Contains(onlyVolume.Log.Recent(), e => e.Message.Contains("set Audio, Video or Live"));
+
+        var prompt = await RunAsync("twitch.setRewardPrompt", new() { ["reward"] = "Hydrate", ["prompt"] = " " });
+        Assert.Contains(prompt.Log.Recent(), e => e.Message.Contains("prompt did not change"));
+
+        var whisper = await RunAsync("twitch.sendWhisper", new() { ["user"] = "target", ["message"] = new string('a', 501) });
+        Assert.True(whisper.Ok);
+        Assert.Contains(whisper.Log.Recent(), e => e.Message.Contains("longer than 500 characters"));
+        var shorter = await RunAsync("twitch.sendWhisper", new() { ["user"] = "target", ["message"] = new string('a', 500) });
+        Assert.DoesNotContain(shorter.Log.Recent(), e => e.Message.Contains("longer than 500 characters"));
+    }
+
+    [Fact]
+    public async Task Snoozing_an_ad_keeps_what_Twitch_does_not_answer()
+    {
+        _h.On("POST /helix/channels/ads/schedule/snooze", """{"data":[{"snooze_count":1,"snooze_refresh_at":0,"next_ad_at":1767268800}]}""");
+
+        var args = (await RunAsync("twitch.snoozeAd", args: new() { ["adDuration"] = 60, ["lastAdAt"] = "earlier", ["prerollFree"] = true })).Args;
+
+        Assert.Equal((60, "earlier", true), (args["adDuration"], args["lastAdAt"], args["prerollFree"]));
+        Assert.Equal(1, args["snoozeCount"]);
+        Assert.StartsWith("2026-01-01", (string)args["nextAdAt"]!);
     }
 
     [Fact]

@@ -60,6 +60,12 @@ public sealed class ApiHarness : IDisposable
         return this;
     }
 
+    internal ApiHarness On(string methodAndPath, Func<RecordedRequest, HttpResponseMessage> respond)
+    {
+        _routes[methodAndPath] = respond;
+        return this;
+    }
+
     public void SignInBot(params string[] scopes)
     {
         var bot = Settings.Value.Bot;

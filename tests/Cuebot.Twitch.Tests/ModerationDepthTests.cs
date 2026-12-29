@@ -279,6 +279,18 @@ public sealed class ModerationDepthTests : IDisposable
     }
 
     [Fact]
+    public async Task An_approved_unban_request_Twitch_leaves_open_is_not_reported_as_done()
+    {
+        var moderator = Moderator();
+        _h.On("PATCH /helix/moderation/unban_requests", """{"data":[{"id":"92af127c","status":"pending","user_id":"1234"}]}""");
+
+        var outcome = await moderator.ExecuteAsync(new ModerationRequest(ModerationAction.ApproveUnbanRequest) { ItemId = "92af127c", UserId = "1234" });
+
+        Assert.False(outcome.Ok);
+        Assert.Contains("still open", outcome.Error);
+    }
+
+    [Fact]
     public async Task Unban_requests_are_listed_and_resolved_with_an_answer()
     {
         var moderator = Moderator();

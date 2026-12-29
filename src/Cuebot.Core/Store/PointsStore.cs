@@ -357,7 +357,7 @@ public sealed partial class PointsStore : Users.IViewerDataStore, IDisposable
     private void OnEvent(BotEvent e)
     {
         if (e.Type != ChatHub.MessageEvent || e.Args.GetValueOrDefault("isInternal") is true) return;
-        var text = e.Args.GetString("message").Trim();
+        var text = e.Args.CommandText().Trim();
         string command;
         StoreItem[] items;
         lock (_gate)

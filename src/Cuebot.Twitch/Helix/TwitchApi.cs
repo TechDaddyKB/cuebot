@@ -20,7 +20,7 @@ public sealed partial class TwitchApi
     /// <summary>Twitch's limit for a chat message (and an announcement).</summary>
     internal const int MaxChatMessageLength = 500;
 
-    /// <summary>Twitch's limit for a whisper (500 to someone not whispered before; Twitch reports that case itself).</summary>
+    /// <summary>Twitch's limit for a whisper (500 to someone who never whispered this account; Twitch cuts the rest off without an error).</summary>
     internal const int MaxWhisperLength = 10_000;
 
     /// <summary>Fails before calling Twitch, which would only answer "message too long" or truncate silently.</summary>
@@ -206,7 +206,15 @@ public sealed partial class TwitchApi
         {
             var query = new List<KeyValuePair<string, string>>(Q(("broadcaster_id", BroadcasterId), ("moderator_id", BroadcasterId), ("first", "1000")));
             if (cursor is not null) query.Add(new("after", cursor));
-            var json = await _helix.RequestAsync(HttpMethod.Get, "chat/chatters", query, null, "Listing chatters", ct).ConfigureAwait(false);
+            JsonElement json;
+            try
+            {
+                json = await _helix.RequestAsync(HttpMethod.Get, "chat/chatters", query, null, "Listing chatters", ct).ConfigureAwait(false);
+            }
+            catch (TwitchApiException ex) when (ex.StatusCode == 400 && cursor is not null)
+            {
+                break;   // people left meanwhile and the list got shorter than where the next page starts: this was all
+            }
             chatters.AddRange(json.Items("data").Select(c => new TwitchChatter(c.Str("user_id"), c.Str("user_login"), c.Str("user_name"))));
             cursor = (json.Child("pagination") ?? default).Str("cursor") is { Length: > 0 } next ? next : null;
         }
@@ -457,7 +465,7 @@ public sealed partial class TwitchApi
 
     public async Task<TwitchAdSchedule> GetAdScheduleAsync(CancellationToken ct = default)
     {
-        Require(TwitchScopes.ReadAds, TwitchScopes.ManageAds);
+        Require(TwitchScopes.ReadAds);
         var json = await _helix.RequestAsync(HttpMethod.Get, "channels/ads", Q(("broadcaster_id", BroadcasterId)), null, "Getting ad schedule", ct)
             .ConfigureAwait(false);
         return AdSchedule(json.Items("data").FirstOrDefault());
@@ -497,7 +505,7 @@ public sealed partial class TwitchApi
             ["userName"] = user.Login,
             ["userId"] = user.Id,
             ["profileImageUrl"] = user.ProfileImageUrl,
-            ["isMature"] = result.Bool("is_mature"),
+            ["isMature"] = result.Bool("is_mature"),   // Twitch stopped using it: always false, kept for actions that read it
             ["createdAt"] = result.Str("created_at"),
         }));
     }
@@ -1093,15 +1101,15 @@ public sealed partial class TwitchApi
         GuestStarCallAsync(HttpMethod.Delete, "guest_star/slot", sessionId,
             [("guest_id", guestId), ("slot_id", slotId), ("should_reinvite_guest", reinvite ? "true" : "false")], "Removing Guest Star guest", ct);
 
-    /// <summary>Changes a slot's audio, video, live state or volume (null leaves it unchanged).</summary>
-    public Task UpdateGuestStarSlotSettingsAsync(string slotId, bool? audio, bool? video, bool? live, int? volume, string? sessionId = null,
+    /// <summary>Changes a slot's audio, video or live state (null leaves it unchanged; Twitch wants at least one).</summary>
+    public Task UpdateGuestStarSlotSettingsAsync(string slotId, bool? audio, bool? video, bool? live, string? sessionId = null,
         CancellationToken ct = default)
     {
         var query = new List<(string, string)> { ("slot_id", slotId) };
         if (audio is { } a) query.Add(("is_audio_enabled", a ? "true" : "false"));
         if (video is { } v) query.Add(("is_video_enabled", v ? "true" : "false"));
         if (live is { } l) query.Add(("is_live", l ? "true" : "false"));
-        if (volume is { } vol) query.Add(("volume", Math.Clamp(vol, 0, 100).ToString(CultureInfo.InvariantCulture)));
+        if (query.Count == 1) throw new ArgumentException("Nothing to change: set Audio, Video or Live to On or Off. Twitch does not let apps change a guest's volume.");
         return GuestStarCallAsync(HttpMethod.Patch, "guest_star/slot_settings", sessionId, query, "Updating Guest Star slot settings", ct);
     }
 

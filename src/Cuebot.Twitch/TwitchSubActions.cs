@@ -76,7 +76,12 @@ internal static partial class TwitchSubActions
             [new("message", "Message", ParameterKind.Multiline), new("messageId", "Reply to message id") { DefaultValue = "%messageId%" }, SendAs()],
             (api, _, p, ct) => api.SendChatMessageAsync(p["message"], Sender(p), p["messageId"].Trim(), ct)),
         new("twitch.sendWhisper", "Send whisper", [UserParam("To user"), new("message", "Message", ParameterKind.Multiline), SendAs()],
-            async (api, c, p, ct) => await api.SendWhisperAsync(UserOrTrigger(c, p["user"]), p["message"], Sender(p), ct).ConfigureAwait(false)),
+            async (api, c, p, ct) =>
+            {
+                await api.SendWhisperAsync(UserOrTrigger(c, p["user"]), p["message"], Sender(p), ct).ConfigureAwait(false);
+                if (p["message"].EnumerateRunes().Count() > 500)
+                    c.Log.Warn(c.Action.Name, "The whisper was longer than 500 characters. If this person never whispered you, Twitch cut off the rest.");
+            }),
         new("twitch.sendAnnouncement", "Send announcement",
             [
                 new("message", "Message", ParameterKind.Multiline),
@@ -287,7 +292,7 @@ internal static partial class TwitchSubActions
         new("twitch.snoozeAd", "Snooze next ad (snoozeCount, nextAdAt, snooze.success)", [],
             async (api, c, _, ct) =>
             {
-                WriteAdSchedule(c, await api.SnoozeAdAsync(ct).ConfigureAwait(false));
+                WriteSnooze(c, await api.SnoozeAdAsync(ct).ConfigureAwait(false));
                 c.Args["snooze.success"] = true;
             }),
         new("twitch.getAdSchedule", "Get ad schedule (nextAdAt, prerollFreeTime, snoozeCount...)", [],
@@ -496,7 +501,14 @@ internal static partial class TwitchSubActions
         Reward("twitch.setRewardPaused", "Reward: set paused", Bool("paused", "Paused"), p => new RewardUpdate { IsPaused = p.GetBool("paused") }),
         Reward("twitch.setRewardCost", "Reward: set cost", Number("cost", "Cost", "100"), p => new RewardUpdate { Cost = p.GetInt("cost", 100) }),
         Reward("twitch.setRewardTitle", "Reward: set title", new("title", "Title"), p => new RewardUpdate { Title = p["title"] }),
-        Reward("twitch.setRewardPrompt", "Reward: set prompt", new("prompt", "Prompt"), p => new RewardUpdate { Prompt = p["prompt"] }),
+        new("twitch.setRewardPrompt", "Reward: set prompt", [RewardParam(), new("prompt", "Prompt")],
+            async (api, c, p, ct) =>
+            {
+                var reward = await RewardAsync(api, c, p, ct).ConfigureAwait(false);
+                await api.UpdateRewardAsync(reward.Id, new RewardUpdate { Prompt = p["prompt"] }, ct).ConfigureAwait(false);
+                if (string.IsNullOrWhiteSpace(p["prompt"]))
+                    c.Log.Warn(c.Action.Name, "The reward's prompt did not change: Twitch does not let apps empty it. Write a new text instead.");
+            }),
         Reward("twitch.setRewardColor", "Reward: set background colour",
             [new("color", "Colour (#RRGGBB)") { DefaultValue = "#9147FF" }, Bool("random", "Random colour", false)],
             (p, _) => new RewardUpdate { BackgroundColor = p.GetBool("random") ? $"#{Random.Shared.Next(0x1000000):X6}" : p["color"].Trim() }),
@@ -828,10 +840,14 @@ internal static partial class TwitchSubActions
         new("twitch.updateGuestStarSlotSettings", "Guest Star: update slot settings",
             [
                 SlotParam("slot", "Slot"), Keep("audio", "Audio"), Keep("video", "Video"), Keep("live", "Live"),
-                Number("volume", "Volume (0 to 100, -1 = keep)", "-1"), SessionParam(),
+                Number("volume", "Volume (no longer works, leave at -1)", "-1"), SessionParam(),
             ],
-            (api, _, p, ct) => api.UpdateGuestStarSlotSettingsAsync(p["slot"], KeepValue(p["audio"]), KeepValue(p["video"]), KeepValue(p["live"]),
-                p.GetInt("volume", -1) >= 0 ? p.GetInt("volume", -1) : null, p["sessionId"], ct)),
+            async (api, c, p, ct) =>
+            {
+                await api.UpdateGuestStarSlotSettingsAsync(p["slot"], KeepValue(p["audio"]), KeepValue(p["video"]), KeepValue(p["live"]),
+                    p["sessionId"], ct).ConfigureAwait(false);
+                if (p.GetInt("volume", -1) >= 0) c.Log.Warn(c.Action.Name, "The guest's volume did not change: Twitch does not let apps change it.");
+            }),
     ];
 
     private static ParameterDescriptor MessageIdParam() =>
@@ -1234,14 +1250,20 @@ internal static partial class TwitchSubActions
         c.Args["followAgeShort"] = string.Join(", ", shortText);
     }
 
-    private static void WriteAdSchedule(ActionRunContext c, TwitchAdSchedule s)
+    /// <summary>What Twitch answers to a snooze; the rest of the ad schedule is not in it.</summary>
+    private static void WriteSnooze(ActionRunContext c, TwitchAdSchedule s)
     {
         c.Args["nextAdAt"] = s.NextAdAt?.ToString("o", CultureInfo.InvariantCulture) ?? "";
+        c.Args["snoozeCount"] = s.SnoozeCount;
+        c.Args["snoozeRefreshAt"] = s.SnoozeRefreshAt?.ToString("o", CultureInfo.InvariantCulture) ?? "";
+    }
+
+    private static void WriteAdSchedule(ActionRunContext c, TwitchAdSchedule s)
+    {
+        WriteSnooze(c, s);
         c.Args["lastAdAt"] = s.LastAdAt?.ToString("o", CultureInfo.InvariantCulture) ?? "";
         c.Args["adDuration"] = s.Duration;
         c.Args["prerollFreeTime"] = s.PrerollFreeTime;
-        c.Args["snoozeCount"] = s.SnoozeCount;
-        c.Args["snoozeRefreshAt"] = s.SnoozeRefreshAt?.ToString("o", CultureInfo.InvariantCulture) ?? "";
         c.Args["prerollFree"] = s.PrerollFreeTime > 0;
         c.Args["prerollFreeSeconds"] = s.PrerollFreeTime;
     }
