@@ -108,6 +108,12 @@ VTube Studio has 22 triggers and 42 steps in Cuebot. The ones not named above in
   (advanced)**, and "Get" steps that read things into variables (current model, hotkeys, expressions, items,
   statistics, tracking status, scene lighting color, physics).
 
+Two things to know about the item triggers:
+
+- A picture of your own (a file or web address) gets a made-up name in VTube Studio, like `api_temp_item_….png`. So a
+  trigger that only reacts to `star.png` does not run for your own `star.png` file. Leave **Item files** empty instead.
+- **Item added** always says position 0, 0, also when the picture is placed somewhere else.
+
 Every trigger's variables and every step's settings: [VTube Studio triggers](../../../reference/triggers/vtube-studio.md),
 [VTube Studio sub-actions](../../../reference/sub-actions/vtube-studio.md). From a script:
 [VTube Studio script functions](../../../reference/script-functions/vtubestudio.md).

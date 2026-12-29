@@ -212,6 +212,15 @@ public static class StreamDeckProtocol
         };
         var length = new FileInfo(path).Length;
         if (length > maxBytes) throw new ArgumentException($"Image '{Path.GetFileName(path)}' is {length / 1024} KB; the limit is {maxBytes / 1024} KB.");
-        return $"data:{mime};base64,{Convert.ToBase64String(File.ReadAllBytes(path))}";
+        var bytes = File.ReadAllBytes(path);
+        // The Stream Deck app says nothing about a picture it cannot read: the key just stays as it was.
+        if (!IsPicture(bytes)) throw new ArgumentException($"'{Path.GetFileName(path)}' is not a picture Cuebot can read (use PNG, JPEG, GIF, SVG, WebP or BMP).");
+        return $"data:{mime};base64,{Convert.ToBase64String(bytes)}";
     }
+
+    private static bool IsPicture(ReadOnlySpan<byte> file) =>
+        file.StartsWith((ReadOnlySpan<byte>)[0x89, 0x50, 0x4E, 0x47]) || file.StartsWith((ReadOnlySpan<byte>)[0xFF, 0xD8, 0xFF]) || file.StartsWith("GIF8"u8)
+        || file.StartsWith("BM"u8) || (file.StartsWith("RIFF"u8) && file.Length > 12 && file[8..12].SequenceEqual("WEBP"u8))
+        || System.Text.Encoding.UTF8.GetString(file).Contains("<svg", StringComparison.OrdinalIgnoreCase)
+        || System.Text.Encoding.Unicode.GetString(file).Contains("<svg", StringComparison.OrdinalIgnoreCase);
 }

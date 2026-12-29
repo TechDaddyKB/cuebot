@@ -162,6 +162,17 @@ Windows and macOS: not built yet; the status says so and the plugin remains the 
 
 On exit (and when turned off) decks are reset and set to the configured brightness, so another program can take over.
 
+## Tried with the real Stream Deck app
+
+2026-12-28, Stream Deck app 8.0.0.24582 on Windows, no device, keys looked at in the app's window: pairing with
+Connect/Allow, reconnecting without a new Allow (lost after 0.9 s, back 3 s after the app started), all four kinds of
+keys, and every step. The window does not show Show Ok and Show Alert. Triggers connected, disconnected and devices
+changed ran. Not tried: pressing a key, dials, touch, a Mac.
+
+- A picture the app cannot read gives no error and the key stays as it was, so Cuebot checks files first.
+- Titles set by the plugin are gone after the app restarts; the state stays.
+- Opening a plugin file with the installed version number does nothing, without a message.
+
 ## Versioning
 
 `protocol` is 1. A future incompatible change bumps it; the plugin then says "update the plugin" in its status line.

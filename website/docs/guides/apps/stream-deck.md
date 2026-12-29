@@ -34,8 +34,8 @@ keys: [StreamController](streamcontroller.md) with Cuebot's StreamController plu
 You need the Elgato Stream Deck app, version 7.1 or newer.
 
 !!! warning "Partly checked"
-    The plugin has connected to Cuebot in the real Stream Deck app on Windows. Not every key, dial and touch action has
-    been tried with real hardware yet. See [What's experimental](../help/experimental.md).
+    The plugin was tried in the real Stream Deck app 8.0 on Windows, without a device: connecting, every kind of key and
+    changing keys from Cuebot. Pressing a key, dials and the touch strip were not tried there yet. See [What's experimental](../help/experimental.md).
 
 On **Buttons > Stream Deck**, scroll past the **Direct USB** card and open the **Set up** card. It has four numbered
 parts, and you go through them in order.
@@ -256,7 +256,9 @@ Your actions can change Stream Deck keys while you stream. Each step has a **But
 | **Show Alert** | Shows a short warning sign on the key. |
 | **Show Ok** | Shows a short green tick on the key. |
 
-Each step also saves how many keys it reached in `%streamDeckButtons%`. Every setting is in the
+Each step also saves how many keys it reached in `%streamDeckButtons%`. It is 0 when no such key is on screen or the
+Stream Deck app is closed; the step still counts as done.
+A title Cuebot has set is gone after the Stream Deck app restarts: run the action again to set it. Every setting is in the
 [Stream Deck sub-actions](../../reference/sub-actions/stream-deck.md).
 
 ## Something wrong?

@@ -90,11 +90,15 @@ public class ProtocolTests
         Assert.Equal("data:image/png;base64,AAAA", StreamDeckProtocol.ResolveImage("data:image/png;base64,AAAA"));
 
         var path = Path.Combine(Path.GetTempPath(), $"cuebot-sd-{Guid.NewGuid():N}.png");
-        File.WriteAllBytes(path, [1, 2, 3]);
+        File.WriteAllBytes(path, [0xFF, 0xD8, 0xFF]);
         try
         {
-            Assert.Equal("data:image/png;base64,AQID", StreamDeckProtocol.ResolveImage($"\"{path}\""));
+            Assert.Equal("data:image/png;base64,/9j/", StreamDeckProtocol.ResolveImage($"\"{path}\""));
             Assert.Throws<ArgumentException>(() => StreamDeckProtocol.ResolveImage(path, maxBytes: 2));
+            File.WriteAllText(path, "no picture");
+            Assert.Contains("is not a picture", Assert.Throws<ArgumentException>(() => StreamDeckProtocol.ResolveImage(path)).Message);
+            File.WriteAllText(path, "<?xml version=\"1.0\"?><svg xmlns=\"http://www.w3.org/2000/svg\"/>");
+            Assert.StartsWith("data:image/", StreamDeckProtocol.ResolveImage(path));
         }
         finally
         {

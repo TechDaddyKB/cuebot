@@ -88,6 +88,9 @@ the user disconnects or the credentials are refused (`IntegrationAuthException`,
     `customDataBase64` (PNG/JPG/GIF by magic bytes, at most 5 MB) and a generated `fileName`
     `cuebot<12 hex of SHA-256>.<ext>` (8-32 alphanumeric, as required); the `LoadCustomImagesAsItems` permission is
     requested once per session first.
+    Tried 2026-12-28 with VTube Studio 1.35.10 on Windows: PNG, JPG and GIF, placing, moving, pinning, throwing and
+    removing. Its item events name such a picture `api_temp_item_...`, not the name that was sent, and the Added event
+    always has position 0, 0. A picture outside 64-2048 pixels gives error 758.
   - ItemUnloadRequest `{unloadAllInScene, unloadAllLoadedByThisPlugin, allowUnloadingItemsLoadedByUserOrOtherPlugins,
     instanceIDs, fileNames}`. VTube Studio ignores unknown entries, so an entry that is neither a cached instance id
     nor a known file name goes in both lists (animation folders and Live2D items have file names without a dot).

@@ -738,7 +738,9 @@
           "name": "Stream Deck app plugin",
           "maturity": "partly",
           "pages": ["Stream Deck"],
-          "note": "The plugin connected in the real Stream Deck app on Windows. Not every key, dial and touch action was tried."
+          "lastVerified": "2026-12-28",
+          "evidence": "src/Cuebot.StreamDeck/PROTOCOL.md",
+          "note": "Works in the real Stream Deck app on Windows, tried without a device. Pressing a key, dials and touch were not tried."
         },
         {
           "id": "stream-deck.opendeck",
@@ -1115,8 +1117,8 @@
       "covers": ["stream-deck.plugin"],
       "feature": "[Stream Deck with the Stream Deck app](../apps/stream-deck.md#way-1-the-stream-deck-app-and-cuebots-plugin)",
       "where": "**Buttons > Stream Deck**",
-      "checked": "The plugin connected to Cuebot in the real Stream Deck app on Windows",
-      "notChecked": "Not every key, dial and touch action"
+      "checked": "The Stream Deck app 8.0 on Windows, without a device: connecting with one click, all four kinds of keys, every step except how Show Ok and Show Alert look, and three of the four triggers",
+      "notChecked": "Pressing a key (so the trigger **Key or dial used**), dials and the touch strip; the Stream Deck app on a Mac"
     },
     {
       "covers": ["stream-deck.opendeck"],
