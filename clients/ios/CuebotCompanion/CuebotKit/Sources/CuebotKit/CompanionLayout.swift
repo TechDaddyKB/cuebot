@@ -1,3 +1,5 @@
+// Without this, Swift 6.3 crashes in the App Store build when it optimizes DeckLayout into the app.
+import CoreGraphics
 import Foundation
 
 public enum CompanionLayout {

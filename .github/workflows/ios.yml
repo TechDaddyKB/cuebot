@@ -36,6 +36,13 @@ jobs:
       - name: CuebotKit tests (macOS)
         working-directory: clients/ios/CuebotCompanion/CuebotKit
         run: swift test
+      # The tests use the debug build. Only the optimized one for real devices is what ios-release.yml sends to Apple.
+      - name: Release build, unsigned
+        run: |
+          xcode=$(find /Applications -maxdepth 1 -type d -name 'Xcode_*.app' | grep -E '/Xcode_[0-9]+(\.[0-9]+)*\.app$' | sort -V | tail -1)
+          DEVELOPER_DIR="${xcode:?No stable Xcode on this runner}/Contents/Developer" xcodebuild build \
+            -project CuebotCompanion.xcodeproj -scheme CuebotCompanion -configuration Release \
+            -destination generic/platform=iOS CODE_SIGNING_ALLOWED=NO
       - name: Pick an iPhone and an iPad simulator
         id: sims
         run: |
