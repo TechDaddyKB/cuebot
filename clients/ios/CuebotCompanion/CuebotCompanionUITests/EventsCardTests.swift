@@ -31,7 +31,7 @@ final class EventsCardTests: XCTestCase {
         app.buttons["Bot"].tap()
         XCTAssertTrue(identity.label.contains("Bot"))
         let input = app.textFields["chat-input"]
-        input.tap()
+        input.tapUntilItHasTheKeyboard()
         input.typeText("Unsent test")
         app.buttons["All"].tap()
         XCTAssertEqual(input.value as? String, "Unsent test")

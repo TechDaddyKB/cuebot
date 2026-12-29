@@ -68,7 +68,13 @@ final class LaunchTests: XCTestCase {
         for _ in 0..<8 where !row.exists || !row.isHittable {
             if list.exists { list.swipeUp() } else { app.swipeUp() }
         }
-        row.tap()
+        // A slow simulator can swallow the tap while the list still moves.
+        let form = app.navigationBars["Send feedback"]
+        for _ in 0..<3 where !form.exists {
+            row.tap()
+            _ = form.waitForExistence(timeout: 10)
+        }
+        XCTAssertTrue(form.exists, "The feedback form did not open")
         let send = app.buttons["feedback-send"]
         for _ in 0..<6 where !send.isHittable { app.swipeUp() }
         XCTAssertTrue(send.waitForExistence(timeout: wait))
@@ -117,12 +123,7 @@ final class LaunchTests: XCTestCase {
             }
         }
         XCTAssertTrue(stable, "Feedback field never settled in the visible part of the form")
-        field.tap()
-        let deadline = Date().addingTimeInterval(wait)
-        while !field.hasFocus && !keyboard.exists && Date() < deadline {
-            try await Task.sleep(for: .milliseconds(100))
-        }
-        XCTAssertTrue(field.hasFocus || keyboard.exists, "Feedback field did not receive keyboard focus")
+        field.tapUntilItHasTheKeyboard()
     }
 
     @MainActor
@@ -156,11 +157,11 @@ final class LaunchTests: XCTestCase {
         if app.buttons["Enter the details instead"].waitForExistence(timeout: 3) { app.buttons["Enter the details instead"].tap() }
         let host = app.textFields["pair-host"]
         XCTAssertTrue(host.waitForExistence(timeout: wait))
-        host.tap()
+        host.tapUntilItHasTheKeyboard()
         host.typeText("127.0.0.1")
         let token = app.secureTextFields["pair-token"]
         if !token.isHittable { host.swipeUp() }
-        token.tap()
+        token.tapUntilItHasTheKeyboard()
         token.typeText("test-token")
         app.buttons["pair-confirm"].tap()
         let row = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "127.0.0.1:7475")).firstMatch
@@ -203,5 +204,20 @@ enum SideMenuHelper {
     static func waitUntilGone(_ element: XCUIElement, timeout: TimeInterval) -> Bool {
         let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: element)
         return XCTWaiter.wait(for: [gone], timeout: timeout) == .completed
+    }
+}
+
+extension XCUIElement {
+    /// Taps a field until it can be typed in. A slow simulator can swallow the first tap, for example while a menu closes,
+    /// and an open keyboard is not enough: it can still belong to another field.
+    @MainActor
+    func tapUntilItHasTheKeyboard(file: StaticString = #filePath, line: UInt = #line) {
+        func hasKeyboard() -> Bool { value(forKey: "hasKeyboardFocus") as? Bool ?? false }
+        for _ in 0..<3 where !hasKeyboard() {
+            tap()
+            let deadline = Date().addingTimeInterval(5)
+            while !hasKeyboard() && Date() < deadline { RunLoop.current.run(until: Date().addingTimeInterval(0.2)) }
+        }
+        XCTAssertTrue(hasKeyboard(), "The field did not get the keyboard", file: file, line: line)
     }
 }
