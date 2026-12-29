@@ -10,8 +10,8 @@ internal sealed record RumbleTimings(
     TimeSpan SendCooldown)
 {
     /// <summary>
-    /// Rumble asks for at most one Live Stream API request every 5 seconds. The chat stream sends keep-alives;
-    /// 90 seconds of silence means a dead connection. Chat rejects messages sent less than 3 seconds apart.
+    /// Rumble's page gives no limit for the Live Stream API; the cocorum project says Rumble asks for at most one request
+    /// every 5 seconds. The chat stream sends keep-alives; 90 seconds of silence means a dead connection. Chat rejects messages sent less than 3 seconds apart.
     /// </summary>
     public static RumbleTimings Default { get; } = new(
         MinimumPollInterval: TimeSpan.FromSeconds(5),

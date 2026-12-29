@@ -150,6 +150,7 @@ you like, for example **Play sound** or a scene switch.
 | **the server did not answer GetStatus like the GoXLR Utility** | Something else listens on that port. Check **Port** matches the GoXLR Utility's settings. |
 | Cuebot on another computer cannot connect | In the GoXLR Utility open **System** › **Utility Settings**, tick **Allow UI Network Access (requires restart)** and restart the Utility. Allow port 14564 in that computer's firewall. |
 | A step about effects, the sampler or the scribble strip does nothing | You have a GoXLR Mini, which has none of those. |
+| **Cannot Set state when Mute button is in 'Hold' Mode** | The GoXLR Utility does not let other programs set the cough button while it is on **Hold**. Set the button to **Toggle** in the Utility. |
 | **Set lighting animation** does nothing | Your GoXLR's firmware has no lighting animations. |
 
 !!! note "Tried with a real GoXLR"

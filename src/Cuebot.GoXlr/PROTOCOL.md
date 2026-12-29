@@ -161,5 +161,5 @@ The GoXLR Mini has no effects, sampler or scribble strips. Those sub-actions fai
     status parsing and diffing.
   - **Module:** DI registration, the engine running sub-actions, trigger filters, and script functions.
 - **UI test:** `tests/Cuebot.UiTests/GoXlr` (screenshots `goxlr-*.png`).
-- **Live test:** `GoXlrLiveTests` (`CUEBOT_LIVE_GOXLR=1`; see docs/LIVE_TESTING.md). It has not been run against a
-  real GoXLR yet: there is no GoXLR here.
+- **Live test:** `GoXlrLiveTests` (`CUEBOT_LIVE_GOXLR=1`; see docs/LIVE_TESTING.md). Cuebot was
+  tried with a real GoXLR and the GoXLR Utility on Linux (`src/Cuebot.Core/Status/integrations-status.json`).

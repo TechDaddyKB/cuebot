@@ -2599,7 +2599,7 @@
       }
     },
     "crowdcontrol.effectRetry": {
-      "description": "Runs when the game asked Crowd Control to try a viewer's effect again.",
+      "description": "Runs when you (the streamer) asked Crowd Control to try a viewer's effect again.",
       "fields": {
         "effectName": "Only run for these effects. Type effect names (or ids) separated by commas, like \"Spawn Creeper\". Leave empty for any effect.",
         "gameName": "Only run for these games. Type game names (or ids) separated by commas. Leave empty for any game.",

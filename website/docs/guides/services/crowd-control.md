@@ -59,7 +59,7 @@ becomes a trigger. Example: a viewer sends "Spawn Creeper", and Cuebot plays a h
 | **Effect success** | The effect worked in your game. The best one for reactions. |
 | **Effect failure** | The effect could not happen (`%temporary%` is True when it may work later). |
 | **Effect refunded** | The viewer got their coins back. |
-| **Effect retry** | The game asked Crowd Control to try again. |
+| **Effect retry** | You asked Crowd Control to try an effect again. |
 | **Timed effect started** / **Timed effect ended** / **Timed effect update (paused / resumed)** | A lasting effect starts, ends, pauses or resumes. |
 | **Coin exchange** | Someone got coins, bought or free. |
 | **Game session start** / **Game session end** / **Game session paused / resumed** | You start, stop or pause a Crowd Control session. |
@@ -96,8 +96,8 @@ Full details: [Crowd Control triggers](../../reference/triggers/crowd-control.md
 [Crowd Control sub-actions](../../reference/sub-actions/crowd-control.md) and the script functions
 [crowdcontrol.*](../../reference/script-functions/crowdcontrol.md).
 
-Cuebot can listen, but it cannot send effects, answer them or start a session. Crowd Control only allows that for
-apps it has approved, with their own sign-in, and Cuebot is not one.
+Cuebot can listen, but it cannot send effects, answer them or start a session. That needs an app
+registered with Crowd Control, with its own sign-in, and Cuebot does not have one.
 
 ## Examples
 
@@ -140,5 +140,6 @@ apps it has approved, with their own sign-in, and Cuebot is not one.
 Cuebot opens a websocket (an always-open line) to Crowd Control's PubSub server
 ([Crowd Control: sockets](https://developer.crowdcontrol.live/sockets/)) and subscribes with the key from your overlay
 link, just like Crowd Control's own overlay. Crowd Control closes quiet connections after 10 minutes, so Cuebot sends a
-ping every 8 minutes and reconnects when the answer is missing. The link is stored locked in `integrations.json` in
+ping every 8 minutes and reconnects when the answer is missing. It also starts a new connection a little before the 2 hours
+are over. The link is stored locked in `integrations.json` in
 your [profile folder](../help/your-data.md).
