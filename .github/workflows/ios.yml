@@ -22,7 +22,7 @@ permissions:
 jobs:
   test:
     runs-on: macos-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     defaults:
       run:
         working-directory: clients/ios/CuebotCompanion
@@ -66,17 +66,20 @@ jobs:
                   break
           PY
           cat "$GITHUB_OUTPUT"
+      # One simulator after the other: with both at once this small Mac loses taps, times out and even kills the test runner.
       - name: CuebotKit tests on iPhone and iPad simulators
         working-directory: clients/ios/CuebotCompanion/CuebotKit
         run: |
           xcodebuild test -scheme CuebotKit \
             -destination "${{ steps.sims.outputs.iphone }}" -destination "${{ steps.sims.outputs.ipad }}" \
+            -disable-concurrent-destination-testing \
             -resultBundlePath "$RUNNER_TEMP/CuebotKit.xcresult" CODE_SIGNING_ALLOWED=NO
       - name: App build and UI smoke tests on iPhone and iPad simulators
         run: |
           xcodebuild test \
             -project CuebotCompanion.xcodeproj -scheme CuebotCompanion \
             -destination "${{ steps.sims.outputs.iphone }}" -destination "${{ steps.sims.outputs.ipad }}" \
+            -disable-concurrent-destination-testing \
             -resultBundlePath "$RUNNER_TEMP/CuebotCompanion.xcresult" \
             CODE_SIGNING_ALLOWED=NO
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
