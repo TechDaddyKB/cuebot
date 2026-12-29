@@ -132,9 +132,9 @@ uses what TreatStream actually sends).
 | "TreatStream rejected the access token. Sign in again." | The sign-in ran out or was taken back. Click **Sign in with TreatStream**. |
 | "Sign in to TreatStream first (or paste an access token)." | You clicked **Connect** before signing in. |
 
-!!! warning "Not checked yet"
-    Signing in and connecting to TreatStream has not been confirmed with a real account, and no real treat has come
-    in through Cuebot. Cuebot was built from TreatStream's own documentation. Please tell us if it does not work. See
+!!! warning "Partly checked"
+    Signing in and connecting work with a real account, also after a restart. No real treat has come in through Cuebot
+    yet. Please tell us if it does not work. See
     [What's experimental](../help/experimental.md).
 
 ## How it works (for the curious)

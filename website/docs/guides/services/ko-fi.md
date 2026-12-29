@@ -233,5 +233,6 @@ Look at the **Last delivery** line on the Ko-fi card, or **Recent deliveries** o
 | Each tip is thanked twice in chat | Turn off Ko-fi's own Twitch chatbot alerts (see above). |
 
 !!! warning "Partly checked"
-    Cuebot was tested with Ko-fi's documented example messages. No real Ko-fi payment has come in yet. See
+    Ko-fi's own test buttons were tried for real: tip, first month, membership tier and shop order all reached Cuebot.
+    No real Ko-fi payment has come in yet. See
     [What's experimental](../help/experimental.md).

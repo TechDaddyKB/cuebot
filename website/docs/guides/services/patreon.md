@@ -220,8 +220,8 @@ Look at the **Last delivery** line on the Patreon card, or **Recent deliveries**
 
 ## What is not checked yet
 
-No real Patreon message has reached Cuebot yet; everything was built from Patreon's documentation and example
-messages. These need a real campaign to confirm:
+Patreon's own test button was tried for real, and every kind of its test messages reached Cuebot. No message about a
+real member has come in yet. These need a real campaign to confirm:
 
 - whether webhook messages name the campaign's currency;
 - whether a free trial also sends a "pledge created";

@@ -147,6 +147,7 @@ webhook** step in [Discord bot](discord-bot.md).
     stream.
 
 !!! warning "Partly checked"
-    The relay was tried for real: a message sent to it reached Cuebot. The services' own documented example messages
-    were checked too, but no real message from Ko-fi, Patreon, Throne, Fourthwall or Shopify has come in yet. See
+    The test buttons of Ko-fi, Patreon and Throne were tried for real, through the shared relay, and reached Cuebot.
+    Fourthwall and Shopify were only checked with their documented example messages. No real payment, pledge, gift or
+    order has come in yet. See
     [What's experimental](../help/experimental.md).

@@ -371,6 +371,17 @@ a token are `NotConfigured`, switched-off hooks `Ignored`. Event `webhook.custom
 and the body's top-level JSON keys (scalars as values, objects/arrays as JSON text) or form fields as arguments of
 their own (never overwriting Cuebot's own names). Dedupe on the relay delivery id only.
 
+## Tried with the services' own test buttons
+
+2026-12-28, through the shared relay, into Cuebot on Windows. No real payment was tried.
+
+- **Ko-fi:** tip (type "Donation"), first month, membership tier (as a resubscription) and shop order; all with `isTest` true.
+- **Patreon:** every kind of its test messages, with `isTest` true. The post ids are numbers, and post messages have no
+  campaign id.
+- **Throne:** its test gift.
+
+A test counts in the totals of "this stream" only.
+
 ## Activity feed, speech, credits
 
 | Event | Feed kind |

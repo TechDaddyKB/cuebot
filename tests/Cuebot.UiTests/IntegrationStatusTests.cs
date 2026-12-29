@@ -259,8 +259,8 @@ public sealed class IntegrationStatusTests : IAsyncDisposable
 
         vm.SelectedPage = vm.Pages.OfType<DonationsViewModel>().Single();
         Pump();
-        Assert.Equal(["treatstream"], window.GetVisualDescendants().OfType<MaturityTag>()
-            .Where(t => t.IsEffectivelyVisible).Select(t => t.Status!).Order());
+        // Every donation service was tried at least in part, so none is marked in the list.
+        Assert.Empty(window.GetVisualDescendants().OfType<MaturityTag>().Where(t => t.IsEffectivelyVisible).Select(t => t.Status!));
         Speech.UiPump.Save(window, "maturity-donations");
         window.Close();
     }

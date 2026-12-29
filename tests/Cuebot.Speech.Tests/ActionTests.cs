@@ -250,6 +250,21 @@ public class ActionTests
         Assert.Equal(0, h.Service.QueueLength);
     }
 
+    [Fact]
+    public async Task Stop_user_finds_the_texts_of_a_script()
+    {
+        await using var h = await SpeechHarness.StartAsync();
+        h.Service.Paused = true;
+        var context = new ActionRunContext(new ActionDefinition(), new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
+            { ["user"] = "Bob", ["userId"] = "b1", ["platform"] = "Twitch" }, null!, null!, null!, 0);
+        var speak = new SpeechScriptFunctions(h.Service).GetFunctions().Single(f => f.Name == "speech.speak");
+
+        await speak.Invoke(context, JsonSerializer.SerializeToElement(new { text = "from a script" }), CancellationToken.None);
+
+        Assert.Equal(0, h.Service.StopUser("Twitch", "someone else", null));
+        Assert.Equal(1, h.Service.StopUser("Twitch", "b1", null));
+    }
+
     [Theory]
     [InlineData("twitch.userBanned")]
     [InlineData("twitch.userTimedOut")]

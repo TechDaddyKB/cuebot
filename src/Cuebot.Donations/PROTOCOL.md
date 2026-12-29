@@ -442,6 +442,8 @@ are test fixtures, copied verbatim, in `tests/Cuebot.Donations.Tests/DocumentedP
 
 ### TreatStream
 
+- **Tried 2026-12-28** with a real account: signing in, connecting, and coming back after restarts without a new
+  sign-in. A real treat did not come in yet.
 - **Sources:** https://treatstream.com/api/details (fetched 2026-10-28).
 - **Verified:** `Oauth2/Authorize` (`response_type`, `client_id`, `redirect_uri`, `state`, `scope=userinfo`),
   `Oauth2/Authorize/token` and `Oauth2/RefreshToken` fields and responses (`expires_in` 864000 in the examples although

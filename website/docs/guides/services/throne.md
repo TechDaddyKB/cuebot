@@ -131,8 +131,8 @@ Look at the **Last delivery** line on the Throne card, or **Recent deliveries** 
 | Gifts made while Cuebot was closed are missing | The shared relay drops messages while Cuebot is closed, and Throne does not send them again. [Your own relay](webhooks.md#or-your-own-relay) keeps them for 24 hours. |
 
 !!! warning "Partly checked"
-    The relay was tried for real, and Cuebot checks Throne's documented message format and signature. But no real
-    message from Throne has come in yet. See [What's experimental](../help/experimental.md).
+    Throne's own test button was tried for real, through the shared relay, and reached Cuebot. No real gift has come in
+    yet. See [What's experimental](../help/experimental.md).
 
 ## How it works (for the curious)
 

@@ -422,10 +422,12 @@
     {
       "id": "treatstream",
       "name": "TreatStream",
-      "maturity": "untested",
+      "maturity": "partly",
       "pages": ["Donations"],
       "types": ["treatstream."],
-      "note": "Connecting to TreatStream is not confirmed, and a real tip coming in was not tried yet."
+      "lastVerified": "2026-12-28",
+      "evidence": "src/Cuebot.Donations/PROTOCOL.md",
+      "note": "Signing in and connecting with a real account works. A real treat coming in was not tried yet."
     },
     {
       "id": "pally",
@@ -451,7 +453,9 @@
       "maturity": "partly",
       "pages": ["Webhooks"],
       "types": ["kofi."],
-      "note": "The relay passes messages on, and Ko-fi's own test messages were checked. A real message from Ko-fi was not tried yet."
+      "lastVerified": "2026-12-28",
+      "evidence": "src/Cuebot.Webhooks/PROTOCOL.md",
+      "note": "Ko-fi's own test button works, through Cuebot's relay. A real payment was not tried yet."
     },
     {
       "id": "patreon",
@@ -459,7 +463,9 @@
       "maturity": "partly",
       "pages": ["Webhooks"],
       "types": ["patreon."],
-      "note": "The relay passes messages on, and Patreon's own test messages were checked. A real message from Patreon was not tried yet."
+      "lastVerified": "2026-12-28",
+      "evidence": "src/Cuebot.Webhooks/PROTOCOL.md",
+      "note": "Patreon's own test button works, through Cuebot's relay. A real payment was not tried yet."
     },
     {
       "id": "throne",
@@ -467,7 +473,9 @@
       "maturity": "partly",
       "pages": ["Webhooks"],
       "types": ["throne."],
-      "note": "The relay passes messages on, and Throne's own test messages were checked. A real message from Throne was not tried yet."
+      "lastVerified": "2026-12-28",
+      "evidence": "src/Cuebot.Webhooks/PROTOCOL.md",
+      "note": "Throne's own test button works, through Cuebot's relay. A real payment was not tried yet."
     },
     {
       "id": "buymeacoffee",
@@ -1089,15 +1097,15 @@
       "covers": ["streamlabs", "streamelements", "tipeeestream", "donordrive", "treatstream", "pally", "streamlabs.undocumented"],
       "feature": "[Tips and donations](../services/tips-and-donations.md): Streamlabs, StreamElements, TipeeeStream, DonorDrive, TreatStream, Pally.gg",
       "where": "**Connect > Donations**",
-      "checked": "Streamlabs, StreamElements, TipeeeStream and Pally.gg connected; Pally.gg's own test tip arrived; DonorDrive read a real Extra Life team.",
-      "notChecked": "A real tip or donation coming in. Not confirmed: connecting to TreatStream. Streamlabs charity donations, merch, loyalty store redemptions and Prime gifts are not documented by Streamlabs, so their shape is a guess (unverified)."
+      "checked": "Streamlabs, StreamElements, TipeeeStream, TreatStream and Pally.gg connected; Pally.gg's own test tip arrived; DonorDrive read a real Extra Life team.",
+      "notChecked": "A real tip or donation coming in. Streamlabs charity donations, merch, loyalty store redemptions and Prime gifts are not documented by Streamlabs, so their shape is a guess (unverified)."
     },
     {
       "covers": ["kofi", "patreon", "throne", "fourthwall", "shopify"],
       "feature": "[Webhooks](../services/webhooks.md): Ko-fi, Patreon, Throne, Fourthwall, Shopify",
       "where": "**Connect > Webhooks**",
-      "checked": "The relay: a message sent to a real relay reached Cuebot. The services' own test messages were checked against Cuebot.",
-      "notChecked": "A real message sent from each service to Cuebot"
+      "checked": "Ko-fi's, Patreon's and Throne's own test buttons, through Cuebot's shared relay. Fourthwall's and Shopify's example messages were checked against Cuebot.",
+      "notChecked": "A real payment, pledge, gift or order from any of them"
     },
     {
       "covers": ["streamloots"],
