@@ -25,13 +25,15 @@ public sealed class NizimaServiceTests : IAsyncLifetime
         return sent.GetProperty("Data");
     }
 
+    private const string Sparkles = """{"EffectGroups":[{"Name":"Sparkles","GroupId":"g1","SceneId":"0","Target":"","Enabled":false}]}""";
+
     private Task Event(string method, string data)
     {
         _socket.Push(Message("Event", method, null, data));
         return Task.CompletedTask;
     }
 
-    private async Task AnswerRefreshAsync()
+    private async Task AnswerRefreshAsync(string effects = Sparkles)
     {
         await AnswerAsync("NotifyCurrentModelChanged");
         await AnswerAsync("NotifyModelsChanged");
@@ -41,7 +43,7 @@ public sealed class NizimaServiceTests : IAsyncLifetime
         await AnswerAsync("GetRegisteredModels", """{"RegisteredModels":[{"Name":"Natori","ModelPath":"C:/m/natori.model3.json","IconPath":""}]}""");
         await AnswerAsync("GetRegisteredItems", """{"RegisteredItems":[{"Name":"Cat ears","ItemType":"Still","ItemPath":"C:/i/ears.png"}]}""");
         await AnswerAsync("GetItems", """{"Items":[{"Name":"Cat ears","ItemType":"Still","ItemId":"9","SceneId":"0"}]}""");
-        await AnswerAsync("GetEffectGroups", """{"EffectGroups":[{"Name":"Sparkles","GroupId":"g1","SceneId":"0","Target":"","Enabled":false}]}""");
+        await AnswerAsync("GetEffectGroups", effects);
         await AnswerAsync("GetExpressions", """{"Expressions":[{"Name":"Smile","ExpressionPath":"exp/smile.exp3.json","Active":false},{"Name":"Angry","ExpressionPath":"exp/angry.exp3.json","Active":true}]}""");
         await AnswerAsync("GetMotions", """{"Motions":[{"Name":"Wave","MotionPath":"mtn/wave.motion3.json"}]}""");
         await Wait.UntilAsync(() => _nizima.StatusMessage.Contains("motions"), "lists");
@@ -67,6 +69,19 @@ public sealed class NizimaServiceTests : IAsyncLifetime
     {
         await _nizima.DisposeAsync();
         _env.Dispose();
+    }
+
+    [Fact]
+    public async Task Effects_that_are_empty_while_nizima_LIVE_starts_are_read_again()
+    {
+        await _nizima.DisconnectAsync();
+        await _nizima.ConnectAsync();
+        _socket = await _env.Server.NextAsync();
+        await AnswerAsync("EstablishConnection", """{"Enabled":true}""");
+        await AnswerRefreshAsync("""{"EffectGroups":[]}""");
+        await AnswerAsync("GetEffectGroups", """{"EffectGroups":[]}""");
+        await AnswerAsync("GetEffectGroups", Sparkles);
+        await Wait.UntilAsync(() => _nizima.EffectNames.Count == 1, "effects");
     }
 
     [Fact]

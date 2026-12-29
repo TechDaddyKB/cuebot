@@ -833,6 +833,8 @@ Animaze is covered by unit tests only (it is Windows-only and installs through S
     - `AvatarChanged` never came, not after `LoadAvatar` and not after a click in Animaze. So each step reads its list
       again before it looks a name up.
     - While Animaze is still starting it answers with no avatars and no animations: Cuebot asks again until it has them.
+    - `GetAvatars` can stay empty until Animaze's Avatars panel was opened once (`GetScenes` stayed empty even then).
+      `LoadAvatar` with an exact name works all the same.
 
 ### VMC (`Vmc/`)
 
@@ -872,7 +874,8 @@ under Wine it aborts at start (unimplemented `GDI32.D3DKMTSetProcessSchedulingPr
       `InvalidModelPath` **and takes the model on screen away**, so Cuebot never sends one.
     - After `ChangeModel` the new model is selected (with a new id) before the new model list comes.
     - The effect groups `colorCorrection` and `shaderEffect` exist three times each (background, model, overall). Cuebot
-      adds `Target` to the name, or the id when `Target` is empty; the real `Target` values were not seen yet.
+      adds `Target` to the name, or the id when `Target` is empty; the values are `background`, `model` and `overall`.
+    - While it is still starting, the list of effect groups is empty: Cuebot asks again until it is not.
     - An item from a picture is "Hat.png" in the item list and "Hat" on screen.
     - `TriggerModelHotkey` gives no error for a hotkey the model does not have.
     - Not tried: two models on screen, and effects that need a download.

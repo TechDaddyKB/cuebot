@@ -184,6 +184,7 @@ public sealed class NizimaService : StreamAppConnection
             await RequestAsync("NotifyModelsChanged", new { Enabled = true }, ct).ConfigureAwait(false);
             await RequestAsync("NotifyItemsChanged", new { Enabled = true }, ct).ConfigureAwait(false);
             await RefreshAsync(ct).ConfigureAwait(false);
+            if (_effectGroups.Count == 0) Background(WaitForEffectsAsync);
         }
         catch (Exception ex) when (ex is TimeoutException or StreamAppRequestException)
         {
@@ -204,6 +205,18 @@ public sealed class NizimaService : StreamAppConnection
         _items = [];
         _effectGroups = [];
         DataChanged?.Invoke();
+    }
+
+    /// <summary>nizima LIVE lists no effects while it is still starting (seen with 2.7.2, 2026-12-28): it is asked again until it does.</summary>
+    private async Task WaitForEffectsAsync(CancellationToken ct)
+    {
+        for (var tries = 0; tries < 60 && _effectGroups.Count == 0; tries++)
+        {
+            await Task.Delay(Timings.ReconnectDelay, ct).ConfigureAwait(false);
+            if (!IsConnected || !_enabled) return;
+            await ReadEffectGroupsAsync(ct).ConfigureAwait(false);
+            if (_effectGroups.Count > 0) DataChanged?.Invoke();
+        }
     }
 
     private async Task PumpAsync(IWebSocketTransport transport, CancellationToken ct)

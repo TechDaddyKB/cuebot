@@ -105,7 +105,7 @@ public sealed class AnimazeService : StreamAppConnection
         try
         {
             MarkConnected($"Connected to Animaze at {Host}:{Port}");
-            await ReadListsAsync(ct).ConfigureAwait(false);
+            await ReadListsAsync(pump, ct).ConfigureAwait(false);
             await pump.ConfigureAwait(false);
         }
         finally
@@ -124,11 +124,12 @@ public sealed class AnimazeService : StreamAppConnection
 
     /// <summary>
     /// Reads the lists. Animaze answers while it is still starting, but with no avatars and no animations (seen with the
-    /// Steam version, 2026-12-28), so then it is asked again until it has them.
+    /// Steam version, 2026-12-28), so then it is asked again until it has them. It can also have no avatars until its
+    /// Avatars panel was opened once, which may be much later: after two minutes it is asked less often.
     /// </summary>
-    private async Task ReadListsAsync(CancellationToken ct)
+    private async Task ReadListsAsync(Task pump, CancellationToken ct)
     {
-        for (var tries = 0; tries < 60; tries++)
+        for (var tries = 0; ; tries++)
         {
             try
             {
@@ -146,8 +147,10 @@ public sealed class AnimazeService : StreamAppConnection
             {
                 if (tries == 0) Log.Warn(Name, $"Could not read the avatars and animations: {ex.Message}");
             }
-            if (!IsConnected) return;
-            await Task.Delay(Timings.ReconnectDelay, ct).ConfigureAwait(false);
+            // The pump ends when Animaze closes: then there is nobody left to ask.
+            await Task.WhenAny(pump, Task.Delay(tries < 60 ? Timings.ReconnectDelay : Timings.MaxReconnectDelay, ct)).ConfigureAwait(false);
+            if (pump.IsCompleted || !IsConnected) return;
+            ct.ThrowIfCancellationRequested();
         }
     }
 
@@ -258,9 +261,11 @@ public sealed class AnimazeService : StreamAppConnection
         _idles = await TryItemsAsync("GetIdleAnims", ct).ConfigureAwait(false);
         if (IsConnected)
             SetStatus(ConnectionState.Connected,
-                $"Connected to Animaze at {Host}:{Port}: {_avatars.Count} avatars, {_emotes.Count} emotes, {_specialActions.Count} special actions");
+                $"Connected to Animaze at {Host}:{Port}: {AvatarCount()}, {_emotes.Count} emotes, {_specialActions.Count} special actions");
         DataChanged?.Invoke();
     }
+
+    private string AvatarCount() => _avatars.Count > 0 ? $"{_avatars.Count} avatars" : "0 avatars (open Avatars in Animaze once to list them)";
 
     private async Task<IReadOnlyList<AnimazeEmote>> ReadEmotesAsync(CancellationToken ct)
     {

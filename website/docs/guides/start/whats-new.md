@@ -30,6 +30,8 @@ Cuebot is easier to find your way in. Everything you made keeps working, and not
 - **PolyPop starts with the plugin's own port,** `38031`, so there is nothing to change. A port you already saved stays. See [PolyPop](../apps/polypop.md).
 - **Recent deliveries say why.** The list on the webhooks' **Relay** tab now shows the reason when a message was refused or skipped. It no longer shows the Throne URL token. Patreon's own **Send test** now counts as a test, not as money.
 - **Fixed: text from a Speak step kept talking.** **Stop user's speech** now also stops texts from actions that viewer started. A ban, a timeout or a deleted message stops them too, when they repeat what the viewer wrote.
+- **Fixed: a new Stream Deck plugin was not installed over the old one.** The Stream Deck app skipped it because both had the same version number. The plugin now has Cuebot's version.
+- **Fixed: screen readers** read program names for the rows of some lists. They now read the words in the row.
 - **Fixed: eSpeak NG left out the last character** of a text without a full stop at the end: "It costs 25" was read as "It costs two".
 - **Fixed: Now Playing** did not start on Windows.
 - **Fixed: the Stream Deck plugin lost a pasted API token** when you clicked another key right after pasting. It is now saved at once.

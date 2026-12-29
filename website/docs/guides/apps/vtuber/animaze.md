@@ -30,6 +30,8 @@ new follower makes your avatar wave. New to this? See [VTuber apps](index.md) fo
 2. In Cuebot open the **Animaze** card. Leave **Host** at `127.0.0.1` when Animaze runs on this PC.
 3. Press **Connect**. The status says something like "Connected to Animaze at 127.0.0.1:9000: 12 avatars, 8 emotes,
    3 special actions", and a line shows "Avatar: …" with the avatar you are using.
+   It says 0 avatars? Open **Avatars** in Animaze once (close its news window first). Cuebot then lists them by itself
+   within half a minute. A step with an avatar's exact name works without the list too.
 4. Your avatar's emotes appear with a **Play** button each. Press one to check that it works.
 5. In an action, use the steps under **Animaze** (see below). The name boxes suggest what your avatar has once you
    are connected.
