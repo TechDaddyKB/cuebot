@@ -448,7 +448,7 @@
       }
     },
     "obs.audioMonitorChanged": {
-      "description": "Runs when the monitoring of an audio source changes (whether you hear it in your headphones).",
+      "description": "Runs when the monitoring of an audio source changes (whether you hear it in your headphones). On OBS 33 and newer it does not run for a change between MonitorOnly and MonitorAndOutput, because OBS only sees the audio tracks change: use Audio tracks changed for that.",
       "fields": {
         "connection": "Only react to this OBS connection (type its name from your OBS settings in Cuebot). Leave empty to react to all of them.",
         "input": "Only react to this audio source, typed exactly as OBS shows it. Leave empty for any."
@@ -456,7 +456,7 @@
       "variables": {
         "obsConnection": "The name of the OBS connection this came from",
         "inputName": "The audio source",
-        "monitorType": "None, MonitorOnly or MonitorAndOutput"
+        "monitorType": "None, MonitorOnly or MonitorAndOutput. On OBS 33 and newer, MonitorOnly means that you hear it but all its audio tracks are off"
       }
     },
     "obs.audioBalanceChanged": {
@@ -1019,7 +1019,7 @@
       "description": "Saves a picture of a source or scene to a file on the OBS computer.",
       "fields": {
         "connection": "Which OBS to use, if you connected more than one. Type its name from your OBS settings in Cuebot. Leave empty to use your main OBS.",
-        "source": "The source or scene to photograph, exactly as OBS shows it. Leave empty for the scene that is live now.",
+        "source": "The source or scene to photograph, exactly as OBS shows it. Leave empty for the scene that is live now. Fill it in when you choose a Canvas: only the main canvas has a live scene.",
         "file": "Where to save it, as a full path on the OBS computer, like \"C:\\Pictures\\shot.png\". The ending (png, jpg, bmp or webp) picks the picture type.",
         "width": "Picture width in pixels, 8 to 4096. Leave empty to keep the normal size.",
         "height": "Picture height in pixels, 8 to 4096. Leave empty to keep the normal size.",
@@ -1161,7 +1161,7 @@
       "fields": {
         "connection": "Which OBS to use, if you connected more than one. Type its name from your OBS settings in Cuebot. Leave empty to use your main OBS.",
         "input": "The audio source exactly as OBS shows it, like \"Music\" or \"Mic/Aux\".",
-        "monitorType": "None: you do not hear it. MonitorOnly: only you hear it (not the stream). MonitorAndOutput: you and the stream hear it."
+        "monitorType": "None: you do not hear it. MonitorOnly: only you hear it (not the stream or the recording). MonitorAndOutput: you and the stream hear it. OBS 33 and newer has no \"monitor only\" of its own: Cuebot then switches off all audio tracks of the source, and puts them back when you later choose None or MonitorAndOutput with this step. If you change the monitoring in OBS itself, tick the tracks there too."
       },
       "variables": {}
     },
@@ -1194,7 +1194,7 @@
         "obsAudioVolumeDb": "The volume in dB",
         "obsAudioBalance": "0 left, 0.5 middle, 1 right",
         "obsAudioSyncOffset": "The delay in milliseconds",
-        "obsAudioMonitorType": "None, MonitorOnly or MonitorAndOutput",
+        "obsAudioMonitorType": "None, MonitorOnly or MonitorAndOutput. On OBS 33 and newer, MonitorOnly means that you hear it but all its audio tracks are off",
         "obsAudioTracks": "Which tracks are on, as JSON text"
       }
     },
@@ -1291,7 +1291,7 @@
         "connection": "Which OBS to use, if you connected more than one. Type its name from your OBS settings in Cuebot. Leave empty to use your main OBS.",
         "scene": "The scene the source is in.",
         "source": "The source, exactly as OBS shows it, like \"Webcam\".",
-        "destinationScene": "The scene to put the copy in. Leave empty for the same scene.",
+        "destinationScene": "The scene to put the copy in. Leave empty for the same scene. With a Canvas chosen, Cuebot looks for it on that canvas first, then on your main canvas.",
         "resultArgument": "The name of the variable that will hold the copy's number. Leave empty to not keep it. The default is obsSceneItemId."
       },
       "variables": {
@@ -1419,7 +1419,7 @@
       "description": "Takes a picture of a source or scene and keeps it in a variable (as a data: link) instead of saving a file. Good for sending it to Discord.",
       "fields": {
         "connection": "Which OBS to use, if you connected more than one. Type its name from your OBS settings in Cuebot. Leave empty to use your main OBS.",
-        "source": "The source or scene to photograph. Leave empty for the scene that is live now.",
+        "source": "The source or scene to photograph. Leave empty for the scene that is live now. Fill it in when you choose a Canvas: only the main canvas has a live scene.",
         "format": "The picture type: png, jpg, webp or bmp.",
         "width": "Picture width in pixels, 8 to 4096. Leave empty for the normal size.",
         "height": "Picture height in pixels, 8 to 4096. Leave empty for the normal size.",

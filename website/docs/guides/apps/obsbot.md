@@ -154,7 +154,7 @@ Some steps only fit one camera family; the name says so, like **(Tiny)**, **(Tai
 | **Go to preset position** | Moves to saved position 1, 2 or 3. |
 | **Set zoom** / **Zoom to maximum / minimum** | **Zoom (0-100)**, 0 widest; **Speed (optional, 0-11)**, empty means instant. Or all the way in or out. |
 | **Set field of view** | 86° (widest), 78° or 65°. OBSBOT Center only. |
-| **Wake / sleep camera** | Wakes the camera, puts it to sleep, or toggles. OBSBOT Center only. |
+| **Wake / sleep camera** | Wakes the camera, puts it to sleep, or toggles. OBSBOT Center only. **Toggle** needs the camera to be the selected one: OBSBOT Center does not tell if another camera is awake. |
 | **AI tracking lock (Tiny)** | Locks tracking onto the person it follows, unlocks, or toggles. |
 | **Set AI mode** | How the camera tracks. The numbers differ per model: see [AI mode numbers](#ai-mode-numbers). |
 | **AI tracking on/off (Tail 2 reached directly)** | Switches tracking **On** or **Off** on a Tail 2 reached directly. Through OBSBOT Center it stops with a message; use **Set AI mode** there. |
@@ -240,6 +240,8 @@ action.
 | **A Tail 2 reached directly has no … (it is an OBSBOT Center command). Connect through OBSBOT Center, or send raw OSC.** | That step needs OBSBOT Center. Connect through it, or use **Send OSC message (advanced)**. |
 | **Only a Tail 2 reached directly can switch AI tracking on or off. Through OBSBOT Center, use Set AI mode.** | Use **Set AI mode** with 0 (no tracking), where your camera has it. |
 | **AI mode … does not exist for this camera series (valid: …)** | Use one of the numbers in the message. |
+| **Toggle cannot be used for camera 2 now: ...** | OBSBOT Center only tells if the selected camera is awake. Choose **Wake** or **Sleep**, or put a **Select camera** step first. |
+| **OBSBOT Center did not tell if AI tracking of camera 2 is locked. ...** | Choose **Lock** or **Unlock** instead of **Toggle**. |
 | **Camera must be a number from 1 to 4** | Type 1, 2, 3 or 4 in **Camera**, or leave it empty. |
 | **Could not send … to OBSBOT Center: …** | The message could not go out. Check the connection. |
 | A step says it is done, but nothing happens | Over UDP Cuebot cannot see whether a message arrived. Check that the card says **OBSBOT Center answered**. |

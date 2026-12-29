@@ -168,6 +168,17 @@ public sealed class ObsIntegrationTests : IAsyncLifetime
         Assert.All(_obsState.Filters["Webcam"], f => Assert.True(f.Enabled));
     }
 
+    [Theory]
+    [InlineData("StreamStateChanged", "OBS_WEBSOCKET_OUTPUT_RECONNECTING", "obsStreaming")]   // still live for the viewers' platform
+    [InlineData("RecordStateChanged", "OBS_WEBSOCKET_OUTPUT_PAUSED", "obsRecording")]
+    public async Task A_paused_recording_and_a_reconnecting_stream_are_not_over(string obsEvent, string outputState, string status)
+    {
+        // obs-websocket says outputActive false for both states.
+        await _server.SendEventAsync(obsEvent, new { outputActive = false, outputState });
+        await _recorder.WaitForAsync(ObsEvents.Event);
+        Assert.Equal(true, (await Run("obs.getStatus", new()))[status]);
+    }
+
     [Fact]
     public async Task Status_comes_from_the_cached_output_state()
     {

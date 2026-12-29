@@ -290,6 +290,57 @@ public sealed class ObsbotServiceTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Toggle_never_uses_the_state_of_another_camera()
+    {
+        await StartAsync(ObsbotTransport.Udp);   // camera 1 is selected, awake and not locked
+        await _env.WaitForEventAsync(ObsbotService.ConnectedEvent);
+        await Wait.UntilAsync(() => _obsbot.Current.AiLocked == false, "state");
+        _center.AiLockedOf[1] = 1;
+        await using var runner = new ActionRunner(ObsbotSubActions.Create(_obsbot));
+        _center.Clear();
+
+        // Camera 2 is locked, so its toggle unlocks it, and the selected camera's state stays as it was.
+        var (ok, args) = await runner.RunAsync(("obsbot.aiLock", new() { ["state"] = "Toggle", ["device"] = "2" }));
+        Assert.True(ok, runner.LastError);
+        Assert.Equal([1, 0], (await _center.NextAsync(P.Tiny + "ToggleAILock")).Args);
+        Assert.Equal(false, args["obsbot.aiLocked"]);
+        Assert.False(_obsbot.Current.AiLocked);
+        Assert.Empty(_env.Events(ObsbotService.AiTrackingChangedEvent));
+
+        // Nothing tells whether camera 2 is awake: say so instead of guessing.
+        Assert.False((await runner.RunAsync(("obsbot.wakeSleep", new() { ["state"] = "Toggle", ["device"] = "2" }))).Ok);
+        Assert.Contains("camera 2 is not selected", runner.LastError);
+        Assert.Equal(P.General + "WakeSleep", (await RunWake("Wake")).Address);   // the refused toggle sent nothing before this
+
+        // Once camera 2 is selected its state is known, also before the next poll.
+        (_center.Selected, _center.Awake) = (1, 0);
+        Assert.Equal([1, 1], (await RunWake("Toggle")).Args);
+        (_center.Selected, _center.Awake) = (0, 1);
+        var (_, selected) = await runner.RunAsync(("obsbot.wakeSleep", new() { ["state"] = "Toggle" }));
+        Assert.Equal([0], (await _center.NextAsync(P.General + "WakeSleep")).Args);
+        Assert.Equal(false, selected["obsbot.awake"]);
+
+        async Task<OscMessage> RunWake(string state)
+        {
+            var (done, _) = await runner.RunAsync(("obsbot.wakeSleep", new() { ["state"] = state, ["device"] = "2" }));
+            Assert.True(done, runner.LastError);
+            var sent = await _center.NextAsync(P.General + "WakeSleep");
+            Assert.Equal(1, sent.Args[^1]);
+            return sent;
+        }
+    }
+
+    [Fact]
+    public async Task Ai_lock_toggle_of_a_camera_that_does_not_answer_is_refused()
+    {
+        await StartAsync(ObsbotTransport.Udp);
+        await _env.WaitForEventAsync(ObsbotService.ConnectedEvent);
+        await using var runner = new ActionRunner(ObsbotSubActions.Create(_obsbot));
+        Assert.False((await runner.RunAsync(("obsbot.aiLock", new() { ["state"] = "Toggle", ["device"] = "3" }))).Ok);
+        Assert.Contains("Choose Lock or Unlock", runner.LastError);
+    }
+
+    [Fact]
     public async Task A_tail_2_reached_directly_gets_its_own_addresses_no_device_index_and_stays_connected()
     {
         _env.Settings.Value.Obsbot.Series = ObsbotSeries.Tail2Direct;

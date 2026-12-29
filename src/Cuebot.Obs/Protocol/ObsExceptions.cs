@@ -11,7 +11,10 @@ public sealed class ObsAuthenticationException(string message) : ObsConnectionEx
 /// <summary>OBS answered a request with a failure status.</summary>
 public sealed class ObsRequestException : Exception
 {
-    private const int ResourceNotFound = 600;
+    internal const int ResourceNotFound = 600;
+
+    /// <summary>OBS is still loading, changing the scene collection or closing; the request was not run and may be tried again.</summary>
+    internal const int NotReady = 207;
 
     public ObsRequestException(string requestType, int code, string? comment)
         : base($"OBS request '{requestType}' failed (code {code}){(string.IsNullOrEmpty(comment) ? "" : $": {comment}")}")

@@ -501,6 +501,12 @@ Streamlabs Desktop 1.22.2, 2026-10-28, passes.
 By hand with OBS 33.0.3 on Windows 11, 2026-12-28: 95 of 99 OBS steps worked and 49 triggers fired. Starting a stream was
 left out on purpose; the caption, plugin request and source list steps only showed their error.
 
+Monitoring, measured with OBS 33.0.3 and obs-websocket 5.7.6 on 2026-12-28 by listening to a recording: a request for
+`MONITOR_ONLY` gives `MONITOR_AND_OUTPUT`, and the sound is in the recording at full level. With all six audio tracks off
+and monitoring on, the recording is silent and the sound still goes to the monitoring device. OBS keeps both across a
+restart. `InputAudioMonitorTypeChanged` never says `MONITOR_ONLY` there. Not measured: a real stream, and other kinds of
+sources. Cuebot's **MonitorOnly** on OBS 33 is built on this, but the finished step has not run against a real OBS yet.
+
 ### Meld Studio, PolyPop
 
 `StreamAppsLiveTests` (nothing goes live). **Meld Studio** runs with `CUEBOT_LIVE_MELD=1`: turn on File → Preferences →

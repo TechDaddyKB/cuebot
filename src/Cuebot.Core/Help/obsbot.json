@@ -85,7 +85,7 @@
     "obsbot.wakeSleep": {
       "description": "Wakes the camera up or puts it to sleep. Handy to switch the camera off when you end your stream.",
       "fields": {
-        "state": "Wake wakes it, Sleep puts it to sleep, Toggle flips the current state.",
+        "state": "Wake wakes it, Sleep puts it to sleep, Toggle flips the current state. OBSBOT Center only tells Cuebot if the selected camera is awake, so Toggle with a camera number stops with a message when that camera is not the selected one. Use Wake or Sleep for the others.",
         "device": "Which camera, from 1 to 4, in the order OBSBOT Center lists them. Leave empty to use the camera that is selected in OBSBOT Center."
       },
       "variables": {
@@ -183,7 +183,7 @@
     "obsbot.aiLock": {
       "description": "Locks AI tracking onto the subject now in view, or lets go again. For Tiny cameras.",
       "fields": {
-        "state": "Lock keeps following the current subject. Unlock lets the camera choose again. Toggle flips the current state.",
+        "state": "Lock keeps following the current subject. Unlock lets the camera choose again. Toggle flips the current state: Cuebot first asks OBSBOT Center for the state of that camera, and stops with a message when it gets no answer.",
         "device": "Which camera, from 1 to 4, in the order OBSBOT Center lists them. Leave empty to use the camera that is selected in OBSBOT Center."
       },
       "variables": {

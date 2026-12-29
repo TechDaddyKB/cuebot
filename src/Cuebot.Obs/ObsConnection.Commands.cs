@@ -445,7 +445,7 @@ public sealed partial class ObsConnection
         };
         if (width is > 0) request["imageWidth"] = Math.Clamp(width.Value, 8, 4096);
         if (height is > 0) request["imageHeight"] = Math.Clamp(height.Value, 8, 4096);
-        await RequestAsync("SaveSourceScreenshot", request, ct).ConfigureAwait(false);
+        await RequestScreenshotAsync("SaveSourceScreenshot", request, sourceName, ct).ConfigureAwait(false);
         return filePath;
     }
 

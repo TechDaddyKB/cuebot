@@ -442,6 +442,12 @@ Commands take an optional first int selecting the device (0-3; omitted = the cam
 value(s). PC recording/snapshot/high-fps recording, `Connected`, `Disconnected` and `SelectDevice` take one argument.
 A Tail reached directly takes no device index.
 
+**Toggle** reads the state first, never from the last poll: the selected camera may have changed since. `DeviceInfo` has
+the run state of the selected camera only and no query gives it for another one, so toggling wake/sleep of a camera that
+is not selected is refused. The AI lock is asked per camera (`GetAiTrackingInfo ,ii <device> 0`); only an answer with that
+device index counts (or one without an index when it is the selected camera), otherwise the toggle is refused. Not tried
+with two real cameras.
+
 ### Mapping
 
 Streamer.bot's OBSBOT page (docs.streamer.bot/guide/integrations/obsbot) is an empty "missing documentation" stub and

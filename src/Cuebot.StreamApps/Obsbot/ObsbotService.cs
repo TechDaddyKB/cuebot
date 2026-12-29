@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Net.Sockets;
 using Cuebot.Core;
 using Cuebot.Core.Events;
@@ -165,13 +166,41 @@ public sealed class ObsbotService : IConnectable, IAsyncDisposable
         var before = Interlocked.Read(ref _messageCount);
         var queries = ObsbotProtocol.Queries(Series).ToArray();
         await SendAllAsync(queries, ct).ConfigureAwait(false);
-        var deadline = DateTime.UtcNow + TimeSpan.FromMilliseconds(Math.Min(1500, _timings.RequestTimeout.TotalMilliseconds));
+        var deadline = DateTime.UtcNow + AnswerTimeout;
         // Replies arrive within a few ms; stop once at least the general three came back (or time runs out).
         while (DateTime.UtcNow < deadline && Interlocked.Read(ref _messageCount) - before < 3)
             await Task.Delay(20, ct).ConfigureAwait(false);
         await Task.Delay(30, ct).ConfigureAwait(false);
         return _state;
     }
+
+    private sealed record Question(Func<OscMessage, bool> IsAnswer, bool KeepOutOfState, TaskCompletionSource<OscMessage> Answer);
+
+    private readonly ConcurrentDictionary<Question, byte> _questions = new();
+
+    /// <summary>Sends a query and waits briefly for its answer (null when none came). The answer is in <see cref="Current"/> by then.</summary>
+    /// <param name="keepOutOfState">The answer is about a camera that is not the selected one, so it must not change
+    /// <see cref="Current"/> or fire triggers.</param>
+    internal async Task<OscMessage?> AskAsync(OscMessage query, Func<OscMessage, bool> isAnswer, bool keepOutOfState, CancellationToken ct)
+    {
+        var question = new Question(isAnswer, keepOutOfState, new(TaskCreationOptions.RunContinuationsAsynchronously));
+        _questions[question] = 0;
+        try
+        {
+            await SendAsync(query, ct).ConfigureAwait(false);
+            return await question.Answer.Task.WaitAsync(AnswerTimeout, ct).ConfigureAwait(false);
+        }
+        catch (TimeoutException)
+        {
+            return null;
+        }
+        finally
+        {
+            _questions.TryRemove(question, out _);
+        }
+    }
+
+    private TimeSpan AnswerTimeout => TimeSpan.FromMilliseconds(Math.Min(1500, _timings.RequestTimeout.TotalMilliseconds));
 
     /// <summary>The state as trigger/sub-action variables (obsbot.zoom, obsbot.deviceName, ...).</summary>
     public static Dictionary<string, object?> StateArgs(ObsbotState s)
@@ -367,10 +396,18 @@ public sealed class ObsbotService : IConnectable, IAsyncDisposable
 
     private void OnMessage(OscMessage message, string display)
     {
+        var answered = _questions.Keys.Where(q => q.IsAnswer(message)).ToArray();
+        HandleMessage(message, display, keepOutOfState: answered.Any(q => q.KeepOutOfState));
+        foreach (var question in answered) question.Answer.TrySetResult(message);
+    }
+
+    private void HandleMessage(OscMessage message, string display, bool keepOutOfState)
+    {
         Interlocked.Exchange(ref _lastHeardTicks, DateTime.UtcNow.Ticks);
         Interlocked.Increment(ref _messageCount);
         LastMessage = message;
         if (!_connected) MarkConnected($"OBSBOT Center answered at {display}");
+        if (keepOutOfState) return;
 
         var before = _state;
         var after = ObsbotProtocol.Apply(before, message, Settings.Series);

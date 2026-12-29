@@ -128,7 +128,8 @@ More steps for things OBS can do:
 key in the step itself, so treat actions with that step like a password and never share them.
 
 **A second canvas** (OBS 32.1+, from a plugin such as a vertical canvas): steps that work with scenes and sources have a
-**Canvas** field. Leave it empty for your main canvas.
+**Canvas** field. Leave it empty for your main canvas. With a canvas chosen, a screenshot needs its **Source** filled in,
+because only the main canvas has a live scene.
 
 ### Renaming in OBS
 
@@ -177,10 +178,17 @@ These are the texts Cuebot shows under the **Connect** button.
 | OBS ended the session (someone disconnected Cuebot under ... Connected clients). Click Connect to reconnect. | Someone kicked Cuebot in OBS's **WebSocket Server Settings** (the **Connected clients** list). OBS's rules say a kicked program must not come back by itself, so Cuebot waits, even with auto-connect on. Click **Connect** when you want it back. |
 | OBS and Cuebot do not speak the same obs-websocket version | Update OBS to 28 or newer (and Cuebot). |
 | Another OBS connection is already named '...' | Each connection needs its own **Name**. Pick another one. |
+| ... Waiting for OBS to finish loading... | Nothing: OBS is still starting. Cuebot asks again for up to a minute, and only then runs your **OBS connected** actions. |
+| ... but OBS is still not ready ... | OBS took more than a minute to load. When it is done, click **Disconnect** and then **Connect**. |
 | ... Reconnecting... | The link to OBS dropped (for example OBS crashed). With auto-connect on, Cuebot keeps trying. |
 
 **Good to know about OBS**
 
+- **Set audio monitoring** with **MonitorOnly** (only you hear it): OBS 33 and newer no longer has this choice and would
+  send the sound to your stream. There, Cuebot switches off all **audio tracks** of the source first, so your stream and
+  recording do not get it. Choose **None** or **MonitorAndOutput** with the same step to get the tracks back. If you
+  changed the tracks yourself in the meantime, Cuebot leaves them as they are. Is a source silent on stream? Look at
+  **Advanced Audio Properties** in OBS and tick its tracks.
 - **Pausing a recording** does not work in OBS while the recording quality is **Same as stream**. The step then says so.
   Choose another quality in OBS under **Settings > Output > Recording**.
 - The **filter settings changed** trigger does not run for changes that Cuebot or another connected program made: OBS

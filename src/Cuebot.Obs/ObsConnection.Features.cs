@@ -114,9 +114,6 @@ public sealed partial class ObsConnection
 
     // ---- Audio ----
 
-    public Task SetAudioMonitorTypeAsync(string inputName, ObsMonitorType type, CancellationToken ct = default) =>
-        RequestAsync("SetInputAudioMonitorType", new { inputName, monitorType = MonitorTypeName(type) }, ct);
-
     /// <summary>Sets the balance: 0 = left, 0.5 = center, 1 = right.</summary>
     public Task SetAudioBalanceAsync(string inputName, double balance, CancellationToken ct = default) =>
         RequestAsync("SetInputAudioBalance", new { inputName, inputAudioBalance = Math.Clamp(balance, 0, 1) }, ct);
@@ -128,10 +125,11 @@ public sealed partial class ObsConnection
     /// <summary>Every audio setting of an input in one batch: mute, volume, balance, sync offset, monitoring and tracks.</summary>
     public async Task<Dictionary<string, object?>> GetAudioSettingsAsync(string inputName, CancellationToken ct = default)
     {
-        string[] requests = ["GetInputMute", "GetInputVolume", "GetInputAudioBalance", "GetInputAudioSyncOffset", "GetInputAudioMonitorType", "GetInputAudioTracks"];
+        string[] requests = ["GetInputMute", "GetInputVolume", "GetInputAudioBalance", "GetInputAudioSyncOffset", "GetInputAudioMonitorType", "GetInputAudioTracks", "GetVersion"];
         var results = await RequestBatchAsync(requests.Select(r => (object)new { requestType = r, requestData = new { inputName } }).ToArray(), ct: ct)
             .ConfigureAwait(false);
         var answers = Answers(results, failOn: "GetInputMute");
+        var hasTracks = answers.GetValueOrDefault("GetInputAudioTracks").TryGetProperty("inputAudioTracks", out var tracks);
         return new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
         {
             ["obsAudioMuted"] = answers.GetValueOrDefault("GetInputMute").GetBoolOrNull("inputMuted") ?? false,
@@ -139,10 +137,9 @@ public sealed partial class ObsConnection
             ["obsAudioVolumeMul"] = answers.GetValueOrDefault("GetInputVolume").GetDoubleOrNull("inputVolumeMul"),
             ["obsAudioBalance"] = answers.GetValueOrDefault("GetInputAudioBalance").GetDoubleOrNull("inputAudioBalance"),
             ["obsAudioSyncOffset"] = answers.GetValueOrDefault("GetInputAudioSyncOffset").GetDoubleOrNull("inputAudioSyncOffset"),
-            ["obsAudioMonitorType"] = MonitorTypeFromName(answers.GetValueOrDefault("GetInputAudioMonitorType").GetStringOrNull("monitorType")),
-            ["obsAudioTracks"] = answers.GetValueOrDefault("GetInputAudioTracks").TryGetProperty("inputAudioTracks", out var tracks)
-                ? tracks.GetRawText()
-                : "{}",
+            ["obsAudioMonitorType"] = DescribeMonitoring(answers.GetValueOrDefault("GetInputAudioMonitorType").GetStringOrNull("monitorType"),
+                tracks, answers.GetValueOrDefault("GetVersion").GetStringOrNull("obsVersion")),
+            ["obsAudioTracks"] = hasTracks ? tracks.GetRawText() : "{}",
         };
     }
 
@@ -238,11 +235,23 @@ public sealed partial class ObsConnection
     public async Task<int> DuplicateSceneItemAsync(string sceneName, string sourceName, string? destinationScene, CancellationToken ct = default)
     {
         var id = await GetSceneItemIdAsync(sceneName, sourceName, ct).ConfigureAwait(false);
-        var data = await RequestAsync("DuplicateSceneItem", string.IsNullOrWhiteSpace(destinationScene)
-            ? new { sceneName, sceneItemId = id }
-            : new { sceneName, sceneItemId = id, destinationSceneName = destinationScene.Trim() }, ct).ConfigureAwait(false);
+        var request = new Dictionary<string, object> { ["sceneName"] = sceneName, ["sceneItemId"] = id };
+        if (destinationScene?.Trim() is { Length: > 0 } destination)
+        {
+            // canvasUuid is only for the scene the item is in: by name alone OBS looks for the target on the main canvas.
+            // The name goes along with the UUID, because obs-websocket ignores destinationSceneUuid without it.
+            request["destinationSceneName"] = destination;
+            if (AmbientCanvas.Value is not null && await FindSceneUuidAsync(destination, ct).ConfigureAwait(false) is { } uuid)
+                request["destinationSceneUuid"] = uuid;
+        }
+        var data = await RequestAsync("DuplicateSceneItem", request, ct).ConfigureAwait(false);
         return data.GetIntOrNull("sceneItemId") ?? 0;
     }
+
+    /// <summary>The UUID of a scene on the canvas in use; null when that canvas has no scene with this name.</summary>
+    private async Task<string?> FindSceneUuidAsync(string sceneName, CancellationToken ct) =>
+        (await RequestAsync("GetSceneList", new { }, ct).ConfigureAwait(false)).GetArray("scenes")
+        .FirstOrDefault(s => s.GetStringOrNull("sceneName") == sceneName).GetStringOrNull("sceneUuid");
 
     /// <summary>Whether a source (or scene) is on the live output (videoActive) and showing anywhere (videoShowing).</summary>
     public async Task<(bool Active, bool Showing)> GetSourceActiveAsync(string sourceName, CancellationToken ct = default)
@@ -319,9 +328,22 @@ public sealed partial class ObsConnection
         };
         if (width is > 0) request["imageWidth"] = Math.Clamp(width.Value, 8, 4096);
         if (height is > 0) request["imageHeight"] = Math.Clamp(height.Value, 8, 4096);
-        var data = (await RequestAsync("GetSourceScreenshot", request, ct).ConfigureAwait(false)).GetStringOrNull("imageData") ?? "";
+        var data = (await RequestScreenshotAsync("GetSourceScreenshot", request, sourceName, ct).ConfigureAwait(false)).GetStringOrNull("imageData") ?? "";
         // obs-websocket already answers with a data: URL; keep it, or add the prefix for one that does not.
         return data.StartsWith("data:", StringComparison.Ordinal) ? data : $"data:image/{(imageFormat == "jpg" ? "jpeg" : imageFormat)};base64,{data}";
+    }
+
+    // Only the main canvas has a live scene, so an empty source on another canvas usually finds nothing.
+    private async Task<JsonElement> RequestScreenshotAsync(string requestType, object request, string? sourceName, CancellationToken ct)
+    {
+        try
+        {
+            return await RequestAsync(requestType, request, ct).ConfigureAwait(false);
+        }
+        catch (ObsRequestException ex) when (ex.Code == ObsRequestException.ResourceNotFound && AmbientCanvas.Value is not null && string.IsNullOrWhiteSpace(sourceName))
+        {
+            throw new ArgumentException("Fill in Source when you choose a Canvas: only OBS's main canvas has a live scene to take a picture of.");
+        }
     }
 
     /// <summary>Sends CEA-608 caption text with the stream (only while streaming).</summary>

@@ -212,7 +212,8 @@ public sealed class ObsClient : IAsyncDisposable
 
     /// <summary>
     /// Changes the event subscriptions of the running session (Reidentify, op 3), e.g. to add the high-volume
-    /// <c>InputVolumeMeters</c> only while a trigger needs it. OBS sends no answer.
+    /// <c>InputVolumeMeters</c> only while a trigger needs it. OBS answers with another
+    /// Identified (op 2), which Cuebot does not wait for.
     /// </summary>
     public async Task ReidentifyAsync(int eventSubscriptions, CancellationToken ct = default)
     {

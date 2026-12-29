@@ -167,6 +167,7 @@ internal sealed class FakeObsServer : IAsyncDisposable
                 {
                     Subscriptions = message.GetProperty("d").GetProperty("eventSubscriptions").GetInt32();
                     ReidentifyCount++;
+                    await SendAsync(session, 2, new { negotiatedRpcVersion = NegotiatedRpcVersion });
                 }
             }
         }
