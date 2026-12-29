@@ -90,7 +90,10 @@
   /** Only http(s) addresses and Cuebot's own assets are used for media. */
   function safeUrl(url) {
     url = String(url || "").trim();
-    return /^https?:\/\//i.test(url) || url.indexOf("/assets/") === 0 ? url : "";
+    // The start is written out here, so an address can never bring its own scheme such as javascript:.
+    if (/^https:\/\//i.test(url)) return "https://" + url.slice(8);
+    if (/^http:\/\//i.test(url)) return "http://" + url.slice(7);
+    return url.indexOf("/assets/") === 0 ? "/assets/" + url.slice(8) : "";
   }
 
   /**
@@ -125,7 +128,7 @@
   }
 
   function media(tag, url, s) {
-    var el = document.createElement(tag);
+    var el = tag === "video" ? document.createElement("video") : document.createElement("img");
     el.className = "cuebot-media";
     el.style.objectFit = ["contain", "cover", "fill"].indexOf(s.fit) !== -1 ? s.fit : "contain";
     if (url) el.src = url;
@@ -275,7 +278,7 @@
           }, { once: true });
           frame.src = location.protocol + "//" + location.hostname + ":" + config.widgetPort + doc.src;
         })
-        .catch(function (e) { console.error("[Cuebot] could not load layer " + layer.name, e); });
+        .catch(function (e) { console.error("[Cuebot] could not load layer", layer.name, e); });
     });
     if (state.wheels) Object.values(layers).forEach(entry => {
       const view = wheelDetail(entry);

@@ -76,6 +76,13 @@
     entry.box.appendChild(frame);
   }
 
+  // Cuebot checks the address too. The start is written out here, so it can never bring its own scheme.
+  function safeUrl(url) {
+    if (/^https:\/\//i.test(url)) return "https://" + url.slice(8);
+    if (/^http:\/\//i.test(url)) return "http://" + url.slice(7);
+    return url.indexOf("/assets/") === 0 ? "/assets/" + url.slice(8) : "";
+  }
+
   function create(stage, state, send, enabled) {
     var item = state.item;
     var box = document.createElement("div");
@@ -101,7 +108,8 @@
       label.textContent = item.content;
       box.appendChild(label);
     } else {
-      var el = document.createElement({ Image: "img", Sound: "audio", Video: "video" }[item.kind]);
+      var el = item.kind === "Image" ? document.createElement("img") :
+        item.kind === "Sound" ? document.createElement("audio") : document.createElement("video");
       el.className = "cuebot-media";
       el.style.objectFit = "contain";
       if (!item.width) el.style.width = "auto";
@@ -127,7 +135,7 @@
         });
       }
       audio(entry, enabled);
-      el.src = item.content;
+      el.src = safeUrl(item.content);
       box.appendChild(el);
     }
     return entry;

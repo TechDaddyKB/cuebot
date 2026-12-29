@@ -209,6 +209,22 @@ public sealed class OverlayLivePageTests
     }
 
     [NodeFact]
+    public async Task Once_only_loads_web_addresses_and_own_files()
+    {
+        var actual = await WidgetNode.RunAsync(WidgetNode.Runtime("once.js"), """
+            const contents = ["HTTPS://example.invalid/a.png", "http://example.invalid/a.png", "/assets/a.png", "javascript:alert(1)", "//example.invalid/a.png"];
+            return { urls: contents.map((content, i) => {
+              const stage = H.element("div");
+              cuebotItems(stage, [{ id: "item" + i, elapsed: 0, duration: 6, item: { kind: "Image", content,
+                x: 0, y: 0, enter: "none", exit: "none", volume: 0, start: 0, seconds: 5 } }], false, () => {});
+              return stage.children[0].children[0].src;
+            }) };
+            """, "globalThis.location = { origin: 'http://localhost' };");
+        Assert.Equal(["https://example.invalid/a.png", "http://example.invalid/a.png", "/assets/a.png", "", ""],
+            actual["urls"]!.AsArray().Select(u => (string?)u));
+    }
+
+    [NodeFact]
     public async Task Once_draws_plain_text_seeks_late_media_and_cleans_up()
     {
         var actual = await WidgetNode.RunAsync(WidgetNode.Runtime("once.js"), """

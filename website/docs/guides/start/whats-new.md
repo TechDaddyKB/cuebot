@@ -38,6 +38,7 @@ keeps working, and nothing was taken out. Update Cuebot, and update the phone ap
 - **Fixed: screen readers** read program names for the rows of some lists. They now read the words in the row.
 - **Fixed: eSpeak NG left out the last character** of a text without a full stop at the end: "It costs 25" was read as "It costs two".
 - **Fixed: Now Playing** did not start on Windows.
+- **Fixed: Kokoro voices** could not be downloaded any more, because the voice package changed. See [free voices on your computer](../sound/text-to-speech.md#the-voice-library-free-voices-on-your-computer).
 - **Fixed: the Stream Deck plugin lost a pasted API token** when you clicked another key right after pasting. It is now saved at once.
 - **Cards you need first are open.** A sign-in card is open until you are signed in, and folds away after that.
 - **Plainer words.** "Live readiness" is now **Ready to stream?**, sub-actions are called **steps**, "Input" is **MIDI & Controllers**, "Stream Data" is **Totals & Corrections**.
