@@ -61,6 +61,21 @@ public sealed class CreditsCollector : ICreditsSource, IPeriodicService, Users.I
         }
     }
 
+    /// <summary>Changes the settings and has them on disk when it returns; otherwise nothing is changed and it throws.</summary>
+    internal void ImportSettings(Action<CreditsSettings> change)
+    {
+        lock (_gate)
+        {
+            var before = Json.Clone(_data.Settings);
+            change(_data.Settings);
+            Save();
+            if (_file?.TrySave() is not { } error) return;
+            _data.Settings = before;
+            Save();
+            throw new IOException($"credits.json could not be saved: {error.Message}", error);
+        }
+    }
+
     public CreditsSnapshot Snapshot()
     {
         lock (_gate) return Ordered(Json.Clone(_data.Current));

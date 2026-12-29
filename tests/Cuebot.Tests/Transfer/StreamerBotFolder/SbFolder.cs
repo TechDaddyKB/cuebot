@@ -1,4 +1,5 @@
 using System.IO.Compression;
+using Cuebot.Core.Transfer.StreamerBot.Folder;
 using LiteDB;
 
 namespace Cuebot.Tests.Transfer.StreamerBotFolder;
@@ -32,6 +33,14 @@ internal sealed class SbFolder : IDisposable
         foreach (var file in Directory.GetFiles(Data)) zip.CreateEntryFromFile(file, prefix + Path.GetFileName(file));
         return path;
     }
+
+    public StreamerBotSource Open() => StreamerBotSource.Open(Root);
+
+    /// <summary>What a part gets to write with, when no action matters.</summary>
+    public static StreamerBotWrite Write(bool replace = false) => new() { Replace = replace, Ids = new Dictionary<Guid, Guid>(), Actions = [] };
+
+    /// <summary>Everything a plan and its result say, to look for what must not be in it.</summary>
+    public static string Says(StreamerBotPartPlan plan, StreamerBotPartDone done) => string.Join("\n", [plan.Title, plan.Text, .. plan.Notes, .. done.Lines, .. done.ToDo ?? []]);
 
     public void Dispose() => Directory.Delete(Root, recursive: true);
 

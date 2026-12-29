@@ -23,6 +23,7 @@ public static class MidiServiceCollectionExtensions
         services.AddSettingsFile<MidiSettings>("midi.json");
         services.AddSingleton(sp => new MidiService(sp.GetRequiredService<JsonFile<MidiSettings>>(), sp.GetRequiredService<EventBus>(),
             sp.GetRequiredService<AppLog>(), sp.GetService<IMidiBackend>()));
+        services.AddSingleton<Cuebot.Core.Transfer.StreamerBot.Folder.IStreamerBotPart, StreamerBotMidiPart>();
         services.AddSingleton<IConnectionStatus>(sp => sp.GetRequiredService<MidiService>());
         services.AddSingleton<ITriggerProvider>(sp => new MidiTriggers(sp.GetRequiredService<MidiService>()));
 

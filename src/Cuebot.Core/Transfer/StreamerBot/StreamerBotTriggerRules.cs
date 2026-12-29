@@ -66,10 +66,14 @@ public sealed partial class StreamerBotMappingTable
             t.Add(new SbTriggerRule(name, target, [name, code], (s, c) => Trigger(target, s, settings(s, c, label))));
         }
         void Obs(string code, string label, string target, SbSettings? settings = null) =>
+            With(code, label, target, (s, c, l) => [("connection", ObsConnection(s, c)), .. (settings?.Invoke(s, c, l) ?? [])]);
+        // The field holds an id, and the trigger's setting a name.
+        void Named(string code, string label, string target, string setting, string field) =>
             With(code, label, target, (s, c, l) =>
             {
-                ObsConnection(s, c);
-                return [("connection", ""), .. (settings?.Invoke(s, c, l) ?? [])];
+                if (StreamerBotMappingTable.Named(s) is { } name) return [(setting, name)];
+                Unsupported(s, c, l, field);
+                return [];
             });
 
         // ---------------------------------------------------------------- core
@@ -85,11 +89,11 @@ public sealed partial class StreamerBotMappingTable
             Signatures = [["commandId"]],
         });
         With("402", "Command Cooldown", "command.cooldown", (s, c, _) => [("command", c.CommandRef(Str(s, "commandId")))]);
-        Plain("511", "File Tail Changed", "core.fileTailLine", "fileTailId");
-        Plain("501", "File Watcher Changed", "core.fileChanged", "watcherId");
-        Plain("502", "File Watcher Created", "core.fileCreated", "watcherId");
-        Plain("503", "File Watcher Deleted", "core.fileDeleted", "watcherId");
-        Plain("504", "File Watcher Renamed", "core.fileRenamed", "watcherId");
+        Named("511", "File Tail Changed", "core.fileTailLine", "watcher", "fileTailId");
+        Named("501", "File Watcher Changed", "core.fileChanged", "watcher", "watcherId");
+        Named("502", "File Watcher Created", "core.fileCreated", "watcher", "watcherId");
+        Named("503", "File Watcher Deleted", "core.fileDeleted", "watcher", "watcherId");
+        Named("504", "File Watcher Renamed", "core.fileRenamed", "watcher", "watcherId");
         With("709", "Global Variable Updated", "variables.globalUpdated", GlobalVariable);
         With("711", "Global Variable Created", "variables.globalCreated", GlobalVariable);
         With("712", "Global Variable Deleted", "variables.globalDeleted", GlobalVariable);
@@ -124,15 +128,24 @@ public sealed partial class StreamerBotMappingTable
         Plain("602", "Show Quote", "quotes.shown");
         Plain("42001", "Clipboard Changed", "desktop.clipboardChanged");
         With("708", "Toast Activation", "desktop.toastActivated", (s, _, _) => [("toastId", Str(s, "toastId") ?? "")]);
-        Plain("301", "Voice Control Dictation", "voiceControl.dictation", "commandId");
-        Plain("302", "Voice Control Command", "voiceControl.command", "commandId");
-        Plain("803", "Websocket Client Opened", "websocket.clientOpen", "clientId");
-        Plain("804", "Websocket Client Closed", "websocket.clientClose", "clientId");
-        Plain("805", "Websocket Client Message", "websocket.clientMessage", "clientId");
-        Plain("2001", "Custom Server Connection Opened", "websocket.serverOpen", "serverId");
-        Plain("2002", "Custom Server Connection Closed", "websocket.serverClose", "serverId");
-        Plain("2003", "Custom Server Message", "websocket.serverMessage", "serverId");
-        Plain("15001", "MIDI Message", "midi.message", "midiDevice", "midiEvent");
+        Named("301", "Voice Control Dictation", "voiceControl.dictation", "command", "commandId");
+        Named("302", "Voice Control Command", "voiceControl.command", "command", "commandId");
+        Named("803", "Websocket Client Opened", "websocket.clientOpen", "client", "clientId");
+        Named("804", "Websocket Client Closed", "websocket.clientClose", "client", "clientId");
+        Named("805", "Websocket Client Message", "websocket.clientMessage", "client", "clientId");
+        Named("2001", "Custom Server Connection Opened", "websocket.serverOpen", "server", "serverId");
+        Named("2002", "Custom Server Connection Closed", "websocket.serverClose", "server", "serverId");
+        Named("2003", "Custom Server Message", "websocket.serverMessage", "server", "serverId");
+        With("15001", "MIDI Message", "midi.message", (s, c, l) =>
+        {
+            if (StreamerBotMappingTable.Named(s) is not { } device)
+            {
+                Unsupported(s, c, l, "midiDevice", "midiEvent");
+                return [];
+            }
+            Unsupported(s, c, l, "midiEvent");
+            return [("device", device)];
+        });
         // Custom events (CPH.TriggerEvent) and registered code triggers (CPH.TriggerCodeEvent) both name an event; Cuebot
         // fires both through its "Custom code event" trigger. 18002 is not in Streamer.bot 1.0.7's trigger menu.
         t.Add(new SbTriggerRule("CustomEvent", "custom.codeEvent", ["Custom", "CustomEvent", "18001", "CustomCodeEvent", "18002"],
@@ -555,6 +568,7 @@ public sealed partial class StreamerBotMappingTable
         foreach (var field in fields)
         {
             if (Get(s, field) is not { } node || IsUnsetFilter(field, node)) continue;
+            if (field is "sdId" or "meldStudioId" && Named(s) is not null) continue;   // the one connection Cuebot has
             c.Warn($"'{c.ActionName}': a {label} trigger filters on '{field}' ({AsString(node) ?? node.ToJsonString()}), which Cuebot's trigger "
                    + "cannot match; it was imported without that filter.");
         }
@@ -708,6 +722,7 @@ public sealed partial class StreamerBotMappingTable
     /// <summary>Streamer.bot watches a process by name; Cuebot by a named process watcher.</summary>
     private static (string Key, string Value)[] ProcessWatcher(JsonObject s, ISbMapContext c, string label)
     {
+        if (Named(s) is { } name) return [("watcher", name)];
         if (Str(s, "processName") is { Length: > 0 } process)
             c.Warn($"'{c.ActionName}': a {label} trigger watches '{process}'; add a process watcher for it in Cuebot and pick it in the trigger.");
         return [("watcher", "")];
@@ -727,8 +742,7 @@ public sealed partial class StreamerBotMappingTable
 
     private static TriggerDefinition ObsTrigger(TriggerDefinition trigger, JsonObject s, ISbMapContext c)
     {
-        ObsConnection(s, c);
-        trigger.Settings["connection"] = "";
+        trigger.Settings["connection"] = ObsConnection(s, c);
         return trigger;
     }
 

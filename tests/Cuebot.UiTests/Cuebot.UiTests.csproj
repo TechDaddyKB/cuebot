@@ -41,4 +41,8 @@
     <Compile Include="..\Cuebot.Obs.Tests\Fakes\FakeObsState.cs" Link="Fakes\Obs\FakeObsState.cs" />
     <Compile Include="..\Cuebot.Obs.Tests\Fakes\FakeStreamlabsServer.cs" Link="Fakes\Obs\FakeStreamlabsServer.cs" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- Builds a made-up Streamer.bot folder. -->
+    <Compile Include="..\Cuebot.Tests\Transfer\StreamerBotFolder\SbFolder.cs" Link="Fakes\SbFolder.cs" />
+  </ItemGroup>
 </Project>

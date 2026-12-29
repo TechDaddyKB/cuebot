@@ -46,6 +46,7 @@ public static class VoiceControlServiceCollectionExtensions
         services.AddSingleton(sp => new VoiceFunctions(sp.GetRequiredService<ActionEngine>(), sp.GetRequiredService<Registry>(), sp.GetRequiredService<EventBus>()));
         services.AddSingleton(sp => new WakeWordService(sp.GetRequiredService<VoiceControlService>(), sp.GetRequiredService<VoiceFunctions>(),
             new SpokenReplies(sp.GetRequiredService<SpeechService>()), sp.GetService<IVoiceAssistant>(), sp.GetRequiredService<EventBus>(), sp.GetRequiredService<AppLog>()));
+        services.AddSingleton<Cuebot.Core.Transfer.StreamerBot.Folder.IStreamerBotPart, StreamerBotVoiceControlPart>();
         services.AddSingleton<IConnectionStatus>(sp => sp.GetRequiredService<VoiceControlService>());
         services.AddSingleton<ITriggerProvider>(sp => new VoiceControlTriggers(sp.GetRequiredService<VoiceControlService>()));
         services.AddSingleton(sp => new SubActionSet(VoiceControlSubActions.Create(sp.GetRequiredService<VoiceControlService>(), sp.GetRequiredService<WakeWordService>)));

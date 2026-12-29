@@ -36,6 +36,9 @@ Users can add or override codes with a `streamerbot-mapping.json` file
   message, 2097152 Kick message; read off 1.0.7. Any other bit: every source, reported).
 - **Timers**: `interval`, `randomInterval`, `upperInterval` (0 = unused), `lines`, `repeat`.
 - OBS steps reference connections by `connectionId` / `obsId`; Cuebot uses the default connection and warns.
+- A whole Streamer.bot folder also has the names behind the ids of OBS connections, WebSocket clients and servers, watchers, file
+  tails, voice commands and MIDI devices, so its steps and triggers name the right one and there is no warning. An export text has
+  only the ids; "reported" and "default connection" below are about that.
 
 ## Sub-actions
 

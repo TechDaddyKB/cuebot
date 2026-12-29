@@ -94,6 +94,11 @@ public sealed class ServerManager : IAsyncDisposable
     /// <summary>Raised (from any thread) when a server starts, stops or its clients change.</summary>
     public event Action? StatusChanged;
 
+    /// <summary>Raised (from any thread) when an import changed the settings.</summary>
+    public event Action? SettingsImported;
+
+    internal void RaiseSettingsImported() => SettingsImported?.Invoke();
+
     /// <summary>Live settings; call <see cref="SaveSettings"/> after changing them and <see cref="ApplyAsync"/> to restart.</summary>
     public ServerSettings Settings => _file?.Value ?? _memorySettings;
 

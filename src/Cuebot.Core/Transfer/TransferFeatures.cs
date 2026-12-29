@@ -41,6 +41,12 @@ public static class TransferFeatures
         services.AddSingleton<StreamerBot.Folder.IStreamerBotPart>(sp => new StreamerBot.Folder.StreamerBotSupportPart(sp.GetRequiredService<Spending.SpendingLedger>(),
             sp.GetRequiredService<Users.UserRegistry>(), sp.GetRequiredService<Users.YouTube.YouTubeViewerKeeper>()));
         services.AddSingleton<StreamerBot.Folder.IStreamerBotPart>(sp => new StreamerBot.Folder.StreamerBotHistoryPart(sp.GetRequiredService<Variables.UserVariables>()));
+        services.AddSingleton<StreamerBot.Folder.IStreamerBotPart>(sp => new StreamerBot.Folder.StreamerBotWatchersPart(sp.GetRequiredService<SystemTools.WatcherService>()));
+        services.AddSingleton<StreamerBot.Folder.IStreamerBotPart>(sp => new StreamerBot.Folder.StreamerBotEmotesPart(sp.GetRequiredService<Storage.JsonFile<Chat.Emotes.EmoteSettings>>()));
+        services.AddSingleton<StreamerBot.Folder.IStreamerBotPart>(sp => new StreamerBot.Folder.StreamerBotCreditsPart(sp.GetRequiredService<Credits.CreditsCollector>()));
+        services.AddSingleton<StreamerBot.Folder.IStreamerBotPart, StreamerBot.Folder.StreamerBotLeftoversPart>();
+        services.AddSingleton<StreamerBot.Folder.IStreamerBotPart>(sp => new StreamerBot.Folder.StreamerBotFilesPart(sp.GetRequiredService<ProfileService>(), sp.GetRequiredService<AppPaths>()));
+        services.AddSingleton<StreamerBot.Folder.IStreamerBotPart>(sp => new StreamerBot.Folder.StreamerBotSignInsPart(sp.GetRequiredService<ProfileService>(), sp.GetServices<ImportAccount>));
         services.AddSingleton<IImportDependencySource>(sp => new CoreDependencySource(sp.GetServices<ImportAccount>, sp.GetServices<IConnectionStatus>,
             sp.GetService<OverlayStore>, sp.GetService<ElementStore>));
         services.AddSingleton<IScriptFunctionProvider>(sp => new TransferScriptFunctions(sp.GetRequiredService<TransferService>(),

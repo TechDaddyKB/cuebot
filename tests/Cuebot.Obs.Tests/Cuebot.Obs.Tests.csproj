@@ -13,4 +13,8 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Cuebot.Obs\Cuebot.Obs.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- Builds a made-up Streamer.bot folder. -->
+    <Compile Include="..\Cuebot.Tests\Transfer\StreamerBotFolder\SbFolder.cs" Link="Fakes\SbFolder.cs" />
+  </ItemGroup>
 </Project>

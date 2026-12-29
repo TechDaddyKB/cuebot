@@ -31,6 +31,8 @@ public static class ObsServiceCollectionExtensions
         services.AddSingleton<ITriggerProvider, ObsTriggers>();
         services.AddSingleton<IScriptFunctionProvider, ObsScriptFunctions>();
         services.AddSingleton<Cuebot.Core.Transfer.IImportDependencySource, ObsDependencySource>();
+        services.AddSingleton<Cuebot.Core.Transfer.StreamerBot.Folder.IStreamerBotPart, StreamerBotObsPart>();
+        services.AddSingleton<Cuebot.Core.Transfer.StreamerBot.Folder.IStreamerBotPart, StreamerBotStreamlabsPart>();
 
         services.AddStreamlabsDesktop();
         return services;

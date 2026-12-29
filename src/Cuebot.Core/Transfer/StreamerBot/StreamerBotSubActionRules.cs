@@ -94,11 +94,7 @@ public sealed partial class StreamerBotMappingTable
             Custom(code, label, target, (s, c) => Step(target, s, parameters(s, c, label)));
         void Plain(string code, string label, string target) => Custom(code, label, target, (s, _) => Step(target, s));
         void Obs(string code, string label, string target, SbParams? parameters = null) =>
-            Custom(code, label, target, (s, c) =>
-            {
-                ObsConnection(s, c);
-                return Step(target, s, [("connection", ""), .. parameters?.Invoke(s, c, label) ?? []]);
-            });
+            Custom(code, label, target, (s, c) => Step(target, s, [("connection", ObsConnection(s, c)), .. parameters?.Invoke(s, c, label) ?? []]));
         void Slobs(string code, string label, string target, SbParams? parameters = null) =>
             Custom(code, label, target, (s, c) =>
             {
@@ -688,6 +684,7 @@ public sealed partial class StreamerBotMappingTable
     {
         var id = Str(s, field);
         if (!IsRealId(id)) return "";
+        if (Named(s) is { } name) return name;
         c.Warn($"'{c.ActionName}': a {label} step names {what} id {id}; Cuebot cannot match Streamer.bot ids. Choose it in Cuebot.");
         return id!.Trim();
     }
@@ -704,7 +701,7 @@ public sealed partial class StreamerBotMappingTable
     /// <summary>A connection chosen by id (Streamlabs Desktop, Meld Studio): Cuebot uses its one connection.</summary>
     private static void Connection(JsonObject s, ISbMapContext c, string label, string app)
     {
-        if (IsRealId(Str(s, "connectionId")))
+        if (IsRealId(Str(s, "connectionId")) && Named(s) is null)
             c.Warn($"'{c.ActionName}': a {label} step uses a specific {app} connection (id {Str(s, "connectionId")}); Cuebot uses its {app} connection.");
     }
 
@@ -763,9 +760,9 @@ public sealed partial class StreamerBotMappingTable
 
     private static (string, string)[] Midi(JsonObject s, ISbMapContext c, string label)
     {
-        if (IsRealId(Str(s, "device")))
+        if (IsRealId(Str(s, "device")) && Named(s) is null)
             c.Warn($"'{c.ActionName}': a {label} step sends to MIDI device id {Str(s, "device")}; Cuebot sends to the device named in the step. Choose it in Cuebot.");
-        return [("name", Str(s, "name") ?? ""), ("device", ""), ("channel", Str(s, "channel") ?? "")];
+        return [("name", Str(s, "name") ?? ""), ("device", Named(s) ?? ""), ("channel", Str(s, "channel") ?? "")];
     }
 
     /// <summary>Wave Link mixer: com.elgato.mix.local / .stream, else both.</summary>

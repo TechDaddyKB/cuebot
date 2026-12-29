@@ -21,11 +21,25 @@ public sealed partial class ServersViewModel : PageViewModel
     {
         _servers = servers;
         Remote = remote;
+        ReadLists();
+        servers.StatusChanged += () => OnUi(Refresh);
+        servers.SettingsImported += () => OnUi(() =>
+        {
+            ReadLists();
+            Refresh();
+            OnPropertyChanged(string.Empty);
+        });
+        Refresh();
+    }
+
+    private void ReadLists()
+    {
+        Mappings.Clear();
+        CustomServers.Clear();
+        CustomClients.Clear();
         foreach (var mapping in Settings.Http.Mappings) Mappings.Add(new HttpMappingViewModel(this, mapping));
         foreach (var server in Settings.CustomServers) CustomServers.Add(new CustomServerViewModel(this, server));
         foreach (var client in Settings.CustomClients) CustomClients.Add(new CustomClientViewModel(this, client));
-        servers.StatusChanged += () => OnUi(Refresh);
-        Refresh();
     }
 
     internal ServerManager Manager => _servers;

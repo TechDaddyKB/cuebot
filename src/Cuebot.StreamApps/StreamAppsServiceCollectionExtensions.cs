@@ -23,6 +23,7 @@ public static class StreamAppsServiceCollectionExtensions
     public static IServiceCollection AddStreamApps(this IServiceCollection services)
     {
         services.AddSettingsFile<StreamAppsSettings>("streamapps.json");
+        services.AddSingleton<Cuebot.Core.Transfer.StreamerBot.Folder.IStreamerBotPart, StreamerBotStreamAppsPart>();
         services.AddSingleton(sp => new MeldStudioService(Settings(sp), sp.GetRequiredService<EventBus>(), sp.GetRequiredService<AppLog>()));
         services.AddSingleton(sp => new PolyPopService(Settings(sp), sp.GetRequiredService<EventBus>(), sp.GetRequiredService<AppLog>()));
         services.AddSingleton<IConnectionStatus>(sp => sp.GetRequiredService<MeldStudioService>());

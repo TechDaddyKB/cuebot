@@ -24,6 +24,7 @@ public static class ServerServiceCollectionExtensions
         services.AddSingleton(sp => new ServerServices(sp));
         services.AddSingleton(sp => new ServerManager(sp.GetRequiredService<JsonFile<ServerSettings>>(), sp.GetRequiredService<ServerServices>()));
 
+        services.AddSingleton<Cuebot.Core.Transfer.StreamerBot.Folder.IStreamerBotPart, StreamerBotServersPart>();
         services.AddSingleton<ITriggerProvider, CustomWebSocketTriggers>();
         services.AddSingleton<ISubActionHandler, CustomServerSendSubAction>();
         services.AddSingleton<ISubActionHandler, CustomServerStateSubAction>();
