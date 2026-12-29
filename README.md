@@ -60,8 +60,8 @@ a Stream Deck button or a timer. Text-to-speech, chat moderation and your stream
   REST API, a Speaker.bot-compatible API and an MCP server for AI apps.
 - **Setup help.** A built-in assistant can set things up for you, using the AI service you choose, or a free model
   on your own computer through Ollama (smaller and less reliable; see the docs).
-- **Coming from Streamer.bot?** Paste a Streamer.bot import string into Cuebot to bring your actions across, also to
-  Linux and Mac. See [how the two compare](https://techdaddydigital.com/cuebot/vs-streamer-bot/).
+- **Coming from Streamer.bot?** Choose your Streamer.bot folder or one of its backups, and Cuebot brings your setup
+  across, also to Linux and Mac. A Streamer.bot import string works too. See [how the two compare](https://techdaddydigital.com/cuebot/vs-streamer-bot/).
 
 Some integrations are built and unit-tested but not yet tried against the real app or service (for example the
 Discord bot, Spotify, VRChat and most cloud voices). The docs mark them; see

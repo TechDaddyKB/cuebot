@@ -1,6 +1,8 @@
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
+using Avalonia.Threading;
 using Cuebot.App.ViewModels.Transfer;
 using Cuebot.Core.Transfer;
 
@@ -11,7 +13,52 @@ public partial class ImportExportView : UserControl
     private static readonly FilePickerFileType CuebotType = new("Cuebot bundle") { Patterns = ["*" + TransferCodec.FileExtension] };
     private static readonly FilePickerFileType TextType = new("Import string") { Patterns = ["*.txt", "*.sb"], MimeTypes = ["text/plain"] };
 
-    public ImportExportView() => InitializeComponent();
+    private static readonly FilePickerFileType ZipType = new("Zip") { Patterns = ["*.zip"], MimeTypes = ["application/zip"] };
+
+    public ImportExportView()
+    {
+        InitializeComponent();
+        // The keyboard stays on the page while it changes: to Cancel, then to what comes next.
+        var worked = false;   // opening the page hides the panel too, and must not move the keyboard
+        WorkPanel.PropertyChanged += (_, e) =>
+        {
+            if (e.Property != IsVisibleProperty || !(worked || WorkPanel.IsVisible)) return;
+            worked = WorkPanel.IsVisible;
+            if (worked) FolderWork.CancelWork.FocusWhenShown();
+            else Dispatcher.UIThread.Post(() => (Vm is { HasPlan: true } ? ImportSelected : Vm is { HasResult: true } ? CloseReview : ChooseFolder).FocusWhenShown());
+        };
+        ImportPane.AddHandler(DragDrop.DragOverEvent, OnDragOver);
+        ImportPane.AddHandler(DragDrop.DropEvent, OnDrop);
+        AttachedToVisualTree += (_, _) => Dispatcher.UIThread.Post(() => _ = Vm?.Folder?.LookAsync());
+    }
+
+    private void OnDragOver(object? sender, DragEventArgs e)
+    {
+        if (e.DataTransfer.TryGetFiles() is not { Length: > 0 }) return;
+        e.DragEffects = Vm is { IsWorking: false, Folder: not null } ? DragDropEffects.Copy : DragDropEffects.None;
+        e.Handled = true;
+    }
+
+    private async void OnDrop(object? sender, DragEventArgs e)
+    {
+        if (Vm is not { IsWorking: false, Folder: { } folder } || e.DataTransfer.TryGetFiles() is not { Length: > 0 } files) return;
+        e.Handled = true;
+        await folder.DropAsync([.. files.Select(f => f.TryGetLocalPath())]);
+    }
+
+    private async void OnChooseFolder(object? sender, RoutedEventArgs e)
+    {
+        if (Vm?.Folder is not { } folder || TopLevel.GetTopLevel(this)?.StorageProvider is not { } storage) return;
+        var picked = await storage.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = "Choose the Streamer.bot folder", AllowMultiple = false });
+        if (picked.Count > 0) await folder.ChooseAsync(picked[0].TryGetLocalPath());
+    }
+
+    private async void OnChooseZip(object? sender, RoutedEventArgs e)
+    {
+        if (Vm?.Folder is not { } folder || TopLevel.GetTopLevel(this)?.StorageProvider is not { } storage) return;
+        var picked = await storage.OpenFilePickerAsync(new FilePickerOpenOptions { Title = "Choose a Streamer.bot backup", AllowMultiple = false, FileTypeFilter = [ZipType, FilePickerFileTypes.All] });
+        if (picked.Count > 0) await folder.ChooseAsync(picked[0].TryGetLocalPath());
+    }
 
     private ImportExportViewModel? Vm => DataContext as ImportExportViewModel;
 
@@ -27,6 +74,11 @@ public partial class ImportExportView : UserControl
         {
             vm.SelectedTab = ImportExportViewModel.OtherBotTab;
             await otherBot.CheckAsync(backup);
+            return;
+        }
+        if (vm.Folder is { } folder && files[0].Name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+        {
+            await folder.ChooseAsync(files[0].TryGetLocalPath());
             return;
         }
         try

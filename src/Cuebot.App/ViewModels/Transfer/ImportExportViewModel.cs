@@ -5,11 +5,12 @@ using Cuebot.Core.Actions;
 using Cuebot.Core.Commands;
 using Cuebot.Core.Desktop.Clipboard;
 using Cuebot.Core.Transfer;
+using Cuebot.Core.Transfer.StreamerBot.Folder;
 
 namespace Cuebot.App.ViewModels.Transfer;
 
 /// <summary>
-/// "Import / Export": paste or open a Cuebot or Streamer.bot import string, review it as a tree (include checkboxes,
+/// "Import / Export": read a whole Streamer.bot folder, or paste or open a Cuebot or Streamer.bot import string, review it as a tree (include checkboxes,
 /// conflict markers, add as copy / overwrite / skip), settle what it needs (OBS scenes, files, voices, accounts), import,
 /// then pick what to switch on (all automation comes in off). The review stays until it is closed. The export tab builds a
 /// Cuebot string or .cuebot file from selected actions, commands, timers and global variables.
@@ -22,6 +23,7 @@ public sealed class ImportExportViewModel : PageViewModel
     private readonly GlobalVariables _globals;
     private readonly IClipboardService? _clipboard;
     private ImportPlan? _plan;
+    private StreamerBotFolderPlan? _folderPlan;
     private ImportChanges? _imported;
     private string _importText = "";
     private string _importStatus = "";
@@ -54,8 +56,11 @@ public sealed class ImportExportViewModel : PageViewModel
     /// <summary>"Import from another bot": the report on a backup. Null hides the tab.</summary>
     public MoveReportViewModel? OtherBot { get; }
 
+    /// <summary>"Bring everything from Streamer.bot". Null hides it.</summary>
+    public StreamerBotFolderViewModel? Folder { get; }
+
     public ImportExportViewModel(TransferService transfer, ProfileService profile, CommandStore commands, GlobalVariables globals,
-        IClipboardService? clipboard = null, MoveReportViewModel? otherBots = null) : base("Import / Export")
+        IClipboardService? clipboard = null, MoveReportViewModel? otherBots = null, StreamerBotFolderViewModel? folder = null) : base("Import / Export")
     {
         _transfer = transfer;
         _profile = profile;
@@ -63,6 +68,16 @@ public sealed class ImportExportViewModel : PageViewModel
         _globals = globals;
         _clipboard = clipboard;
         OtherBot = otherBots;
+        Folder = folder;
+        if (folder is not null)
+        {
+            folder.Opened += ShowFolder;
+            folder.Said += text => ImportStatus = text;
+            folder.Work.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(MoveWork.IsOn)) OnPropertyChanged(nameof(IsWorking));
+            };
+        }
         PreviewCommand = new RelayCommand(Preview);
         ImportCommand = new AsyncRelayCommand(ImportAsync, () => HasPlan && !_importing);
         ImportWithoutBackupCommand = new AsyncRelayCommand(() => ImportAsync(withoutBackup: true), () => HasPlan && !_importing);
@@ -104,8 +119,22 @@ public sealed class ImportExportViewModel : PageViewModel
         private set => SetProperty(ref _previewHeader, value);
     }
 
-    public bool HasPlan => _plan is not null;
+    public bool HasPlan => _plan is not null || _folderPlan is not null;
+
+    /// <summary>The actions, commands and timers under review. Null also for a Streamer.bot folder that has none.</summary>
     public ImportPlan? Plan => _plan;
+    public bool HasItems => _plan is not null;
+
+    /// <summary>A whole Streamer.bot folder is under review, so the box for a code is not needed.</summary>
+    public bool IsFolder => _folderPlan is not null;
+
+    /// <summary>Nothing is under review or reported: the page offers the Streamer.bot folder first.</summary>
+    public bool ShowsFolderStart => Folder is not null && !HasReport;
+
+    public MoveWork? FolderWork => Folder?.Work;
+
+    /// <summary>A Streamer.bot folder is read or imported.</summary>
+    public bool IsWorking => Folder is { Work.IsOn: true };
 
     public ObservableCollection<ImportGroupViewModel> PreviewGroups { get; } = [];
     public ObservableCollection<string> ReportMapped { get; } = [];
@@ -210,17 +239,41 @@ public sealed class ImportExportViewModel : PageViewModel
             RaisePlanChanged();
             return;
         }
+        Show(plan, null);
+    }
+
+    private void ShowFolder(StreamerBotFolderPlan folder)
+    {
+        ImportText = "";
+        Show(folder.Items, folder);
+    }
+
+    private void Show(ImportPlan? plan, StreamerBotFolderPlan? folder)
+    {
         ClearPreview();
         ClearReport();
         _plan = plan;
+        _folderPlan = folder;
+        Folder?.Show(folder);
+        if (plan is not null) ShowItems(plan);
+        if (folder is not null)
+        {
+            PreviewHeader = (folder.Source.Root is null ? "From your Streamer.bot zip" : "From your Streamer.bot folder")
+                + (folder.Source.SavedAt is { } saved ? $" · last saved {saved.ToLocalTime():d MMMM yyyy}" : "");
+            if (folder.Parts.Count > 0) ImportStatus = (plan is null ? "" : ImportStatus + " ") + "Look at Also in this folder, too.";
+        }
+        RaisePlanChanged();
+    }
 
-        var header = _plan.Bundle.Header;
+    private void ShowItems(ImportPlan plan)
+    {
+        var header = plan.Bundle.Header;
         PreviewHeader = string.Join(" · ", new[]
         {
             header.Name.Length > 0 ? header.Name : "Untitled import",
             header.Author.Length > 0 ? "by " + header.Author : "",
             header.BundleVersion.Length > 0 ? "v" + header.BundleVersion : "",
-            _plan.Source == PayloadKind.StreamerBot ? "from Streamer.bot" : "Cuebot bundle",
+            plan.Source == PayloadKind.StreamerBot ? "from Streamer.bot" : "Cuebot bundle",
         }.Where(s => s.Length > 0)) + (header.Description.Length > 0 ? "\n" + header.Description : "");
 
         foreach (var (kind, title) in new[]
@@ -229,34 +282,40 @@ public sealed class ImportExportViewModel : PageViewModel
                      (TransferKind.Timer, "Timers"), (TransferKind.TimerGroup, "Timer groups"), (TransferKind.ChatGame, "Chat games"), (TransferKind.Global, "Global variables"),
                  })
         {
-            var items = _plan.Of(kind).Select(i => new ImportItemViewModel(i)).ToList();
+            var items = plan.Of(kind).Select(i => new ImportItemViewModel(i)).ToList();
             if (items.Count > 0) PreviewGroups.Add(new ImportGroupViewModel(title, items, RefreshNeeds));
         }
         RefreshNeeds();
-        foreach (var line in _plan.Report.Mapped) ReportMapped.Add(line);
-        foreach (var p in _plan.Report.Placeholders) ReportPlaceholders.Add($"{p.ActionName}: {p.ItemKind} type {p.OriginalType}");
-        foreach (var w in _plan.Report.Warnings) ReportWarnings.Add(w);
-        var conflicts = _plan.Items.Count(i => i.HasConflict);
-        ImportStatus = $"{_plan.Items.Count} item(s) ready to import" + (conflicts > 0 ? $", {conflicts} conflict(s): yours stay as they are unless you choose Overwrite" : "")
+        foreach (var line in plan.Report.Mapped) ReportMapped.Add(line);
+        foreach (var p in plan.Report.Placeholders) ReportPlaceholders.Add($"{p.ActionName}: {p.ItemKind} type {p.OriginalType}");
+        foreach (var w in plan.Report.Warnings) ReportWarnings.Add(w);
+        var conflicts = plan.Items.Count(i => i.HasConflict);
+        ImportStatus = $"{plan.Items.Count} item(s) ready to import" + (conflicts > 0 ? $", {conflicts} conflict(s): yours stay as they are unless you choose Overwrite" : "")
                        + (ReportPlaceholders.Count > 0 ? $", {ReportPlaceholders.Count} placeholder(s)" : "")
                        + (Needs.Any(n => n.IsUnresolved) ? ". Look at What it needs before you import" : "") + ".";
-        RaisePlanChanged();
     }
 
     public Task ImportAsync() => ImportAsync(withoutBackup: false);
 
     private async Task ImportAsync(bool withoutBackup)
     {
-        if (_plan is null) return;
+        if (!HasPlan) return;
+        var isFolder = IsFolder;
         _importing = true;
         BackupProblem = null;
         NotifyImport();
         try
         {
-            var changes = await _transfer.ApplyAsync(_plan, new ImportOptions { ContinueWithoutBackup = withoutBackup });
+            var options = new ImportOptions { ContinueWithoutBackup = withoutBackup };
+            StreamerBotFolderResult? folder = null;
+            if (isFolder && (folder = await Folder!.ApplyAsync(options)) is null) return;
+            var changes = folder?.Items ?? await _transfer.ApplyAsync(_plan!, options);
+            var hadItems = HasItems;
             ClearPreview();   // the report stays, to read what still needs a look
-            ImportStatus = "Imported: " + changes.Summary + ".";
+            ImportStatus = hadItems ? "Imported: " + changes.Summary + "." : "Imported your Streamer.bot data.";
             ResultLines.Add(ImportStatus);
+            foreach (var line in folder?.Lines ?? []) ResultLines.Add(line);
+            Folder?.ShowToDo(folder?.ToDo ?? []);
             if (changes.Renamed.Count > 0) ResultLines.Add("Renamed: " + string.Join("; ", changes.Renamed));
             if (changes.Backup is { } backup) ResultLines.Add($"A backup of what you had before is in Settings > Backups ({backup}).");
             else if (withoutBackup) ResultLines.Add("No backup was made before this import.");
@@ -276,8 +335,13 @@ public sealed class ImportExportViewModel : PageViewModel
         }
         catch (ImportBackupException ex)
         {
-            BackupProblem = ex.Message + " Import anyway? Things you chose to overwrite cannot be brought back without a backup.";
+            BackupProblem = ex.Message + (isFolder ? " Import anyway? Without a backup you cannot go back to how it was."
+                : " Import anyway? Things you chose to overwrite cannot be brought back without a backup.");
             ImportStatus = "Not imported yet: the backup failed.";
+        }
+        catch (ImportFailedException ex) when (ex is { RolledBack: true, InnerException: OperationCanceledException })
+        {
+            ImportStatus = "Stopped. Nothing was imported; everything is as it was before.";
         }
         catch (Exception ex) when (ex is ImportFailedException or ImportProfileChangedException)
         {
@@ -435,6 +499,8 @@ public sealed class ImportExportViewModel : PageViewModel
     private void ClearPreview()
     {
         _plan = null;
+        _folderPlan = null;
+        Folder?.Show(null);
         PreviewHeader = "";
         PreviewGroups.Clear();
         Needs.Clear();
@@ -448,6 +514,7 @@ public sealed class ImportExportViewModel : PageViewModel
         ReportPlaceholders.Clear();
         ReportWarnings.Clear();
         ResultLines.Clear();
+        Folder?.ShowToDo([]);
         UnresolvedLines.Clear();
         _imported = null;
         EnableItems.Clear();
@@ -458,6 +525,9 @@ public sealed class ImportExportViewModel : PageViewModel
     {
         OnPropertyChanged(nameof(HasPlan));
         OnPropertyChanged(nameof(Plan));
+        OnPropertyChanged(nameof(HasItems));
+        OnPropertyChanged(nameof(IsFolder));
+        OnPropertyChanged(nameof(ShowsFolderStart));
         OnPropertyChanged(nameof(HasPlaceholders));
         OnPropertyChanged(nameof(HasReportWarnings));
         OnPropertyChanged(nameof(HasMapped));

@@ -129,7 +129,7 @@
           </ItemsControl>
           <WrapPanel ItemSpacing="8" LineSpacing="6">
             <Button Content="Blank command" Command="{Binding NewCommandCommand}" ToolTip.Tip="Creates a new chat command, like !hello." />
-            <Button Content="Import from Streamer.bot…" Command="{Binding ImportCommandsCommand}" ToolTip.Tip="Opens the Import / Export page." />
+            <Button Content="Import from Streamer.bot…" Command="{Binding ImportCommandsCommand}" ToolTip.Tip="Opens the Import / Export page. There you choose your Streamer.bot folder, or paste an import code." />
           </WrapPanel>
         </StackPanel>
       </Border>

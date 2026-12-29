@@ -1,11 +1,11 @@
 ---
-description: "How to bring your Streamer.bot actions, commands, timers and C# code to Cuebot, on Windows, Mac or Linux, and what does not come along."
+description: "Bring your whole Streamer.bot setup to Cuebot on Windows, Mac or Linux: actions, commands, viewers, counters and settings, and what stays behind."
 ---
 
 # Moving from Streamer.bot
 
 Cuebot works the way Streamer.bot does: actions, sub-actions, triggers, `%arguments%`, `~globals~` and queues. You
-can bring your Streamer.bot actions across. Text-to-speech is built in, so you do not need Speaker.bot either.
+can bring your whole Streamer.bot setup across. Text-to-speech is built in, so you do not need Speaker.bot either.
 
 !!! note
     Cuebot is its own project, written from scratch. It is not made by the Streamer.bot team.
@@ -13,11 +13,64 @@ can bring your Streamer.bot actions across. Text-to-speech is built in, so you d
 !!! tip "Where to find it"
     **Settings** (left rail, at the bottom) › **Import / Export** › tab **Import**. ++ctrl+alt+i++ opens the page too. Or press
     ++ctrl+k++ and type "import". **Chat › Chat Commands** › **Import from Streamer.bot…** and **Home › Dashboard** ›
-    **Import your actions** lead there too. New to these paths? See [Finding your way around](finding-your-way.md).
+    **Bring your setup** lead there too. New to these paths? See [Finding your way around](finding-your-way.md).
 
-![Settings › Import / Export › Import: the big box, and the buttons Preview, Paste, Open file…, Clear and Import selected](../../assets/shots/start/settings-import-export.png)
+![Settings › Import / Export › Import: the card for the Streamer.bot folder, the big box for a code, and the buttons Preview, Paste, Open file…, Clear and Import selected](../../assets/shots/start/settings-import-export.png)
 
-## Bring your actions across
+## Bring everything across
+
+The easy way: give Cuebot the whole Streamer.bot folder. It reads your actions, commands and timers, and also what
+Streamer.bot's own export leaves out, like viewers, counters and settings. Cuebot only reads the folder. Nothing in it
+changes, so you can go on using Streamer.bot.
+
+1. **Close Streamer.bot.** Your newest changes may not be in its folder while it runs. If it still runs, Cuebot tells you.
+2. In Cuebot's left rail click **Settings**, then **Import / Export**, then the **Import** tab.
+3. Click **Choose the Streamer.bot folder…** and pick the folder that has `Streamer.bot.exe` in it. You can also drop the
+   folder on the page. On Windows, Cuebot offers the right folder itself if it saw Streamer.bot running:
+   **Use the folder it runs from**.
+4. Look at what comes along. Nothing is changed yet:
+    - The list at the top has your actions, queues, commands and timers. Untick what you do not want.
+    - **Also in this folder** has everything else, one line for each kind. Open the **notes** to read what stays behind
+      and why.
+    - Does Cuebot already have some of it, with something else in it? Then choose **Keep what Cuebot has** (already
+      chosen) or **Use Streamer.bot's**.
+    - **What it needs**, on the right, lists scenes, files and voices you do not have ([more below](#settle-what-it-needs)).
+5. Click **Import selected**. Cuebot makes a [backup](../help/backups.md) first.
+6. Under **Enable imported items**, tick what should be on and click **Switch on ticked**
+   ([more below](#switch-on-what-you-imported)).
+7. **Still to do** lists what only you can do, like signing in. Click **Copy the list** to keep it. It is gone when you
+   close the review.
+
+**Is Streamer.bot on another computer?** Click **Choose a zip…** and pick one of the backups Streamer.bot made itself, in
+its `backup` folder. Or zip the whole Streamer.bot folder there and pick that zip.
+
+You can do this again later, for example on the day you switch. What you already have is not added twice.
+
+### What comes over
+
+| From Streamer.bot | In Cuebot |
+| --- | --- |
+| Actions, queues, commands and timers | The same, switched off until you turn them on |
+| Global variables, and variables of your viewers | [Variables](../actions/variables.md) |
+| Viewers, groups and quotes | [Users & Groups](../chat/users-and-groups.md) and [Quotes](../chat/quotes.md) |
+| Counters of commands and rewards | The counters of the same commands and rewards |
+| History of support, like Bits, subs and Super Chats | Your totals. Old support never starts an alert, a goal or an action |
+| Settings, like OBS connections, servers, hotkeys and file watchers | The page of each one. Nothing connects or starts by itself |
+
+What you see depends on what is in your folder. **Also in this folder** always shows what comes over for you, and its
+notes say what does not.
+
+### What cannot come over
+
+- **Your sign-ins.** Cuebot never opens the file they are in. [Sign in again](#after-the-import) after the import.
+- Files your actions use, like sounds and pictures. They stay where they are, so keep that folder. On another computer,
+  copy the files and [pick the new place](#settle-what-it-needs).
+- Steps and triggers that Cuebot does not have. They are kept, switched off ([see the report](#read-the-import-report)).
+
+## Or bring only some actions
+
+Use Streamer.bot's export text for a few actions, or for actions somebody shared with you. It holds only actions, queues,
+commands and timers.
 
 ### In Streamer.bot: make the export
 
@@ -40,16 +93,20 @@ Streamer.bot's own steps ([Streamer.bot: Import/Export](https://docs.streamer.bo
 5. Under **Enable imported items**, tick what should be on and click **Switch on ticked**
    ([more below](#switch-on-what-you-imported)).
 
-From Streamer.bot, Cuebot brings across actions (with their sub-actions, triggers and queues), commands and timers.
 The box takes Streamer.bot's export text, plain JSON, and `.sb` or `.txt` files. The same box also takes a Cuebot code
 (it starts with `CUEBOT1:`) or a `.cuebot` file from a friend; a Cuebot code can also carry global variables.
 
-Other things in a Streamer.bot export, like WebSocket servers and clients, are not brought across. **Please check**
-names each of them, so you can set them up again in Cuebot (WebSocket servers and clients are on the
-[Servers page](../developers/servers.md)).
+Other things in a Streamer.bot export text, like WebSocket servers and clients, are not brought across this way. **Please
+check** names each of them. Import the whole folder instead, or set them up again in Cuebot (WebSocket servers and clients
+are on the [Servers page](../developers/servers.md)).
+
+## Good to know for both ways
 
 Speaker.bot steps (**Speak**, **Set Enabled State**, **Set Paused State**, **Stop Speaking**) become Cuebot's own
 speech steps. Speaker.bot's Connected and Disconnected triggers have nothing like them in Cuebot.
+
+A trigger for subs of only some tiers comes in for every tier, and **Please check** names it. Choose the **Tier** in that
+trigger's settings.
 
 ### Settle what it needs
 
@@ -86,6 +143,8 @@ import, close Cuebot or switch profile. An import never goes into another profil
 
 Each such item has a list with the choices:
 
+From a whole Streamer.bot folder, everything you already have starts on **Skip**. From a code:
+
 - **Add as copy** (already chosen for most): keeps yours and adds the imported one next to it, like "Raid alert (2)".
 - **Overwrite**: replaces yours with the imported one.
 - **Skip**: keeps yours and leaves the imported one out. A **queue** you already have starts with this choice, and the
@@ -96,7 +155,7 @@ A **global variable** you already have gets only **Overwrite** and **Skip**, and
 While **Settings › Settings › Backups** › **Back up before an import replaces data** is ticked (it is at first), Cuebot
 makes a [backup](../help/backups.md) of your data folder before an import overwrites anything, so you can go back. If
 that backup fails, nothing is imported yet: the card **Import without a backup?** asks first, with **Cancel** and
-**Import without a backup**.
+**Import without a backup**. A whole Streamer.bot folder always gets a backup first, also when that box is not ticked.
 
 An import is all or nothing. If something cannot be saved, for example because the disk is full, Cuebot puts everything
 back as it was and tells you what went wrong.
@@ -134,6 +193,8 @@ needs; **Check again** looks again. It can have three more lists:
   parts of the export Cuebot did not bring across.
 
 ## After the import
+
+Did you import the whole folder? Then start with the list **Still to do** on the page.
 
 1. **Sign in again.** Streamer.bot sign-ins do not come across. Sign in on each page under **Connect** (see
    [Your platforms](../platforms/index.md)).

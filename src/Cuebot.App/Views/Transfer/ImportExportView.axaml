@@ -8,23 +8,48 @@
     <StackPanel>
       <TextBlock Classes="h1" Text="Import / Export" />
       <TextBlock Classes="muted" TextWrapping="Wrap" Margin="0,0,0,8" IsVisible="{Binding ShowsIntro}"
-                 Text="Share your actions (with their steps, triggers and queues), commands, timers and global variables with friends, or load theirs. You can import a Cuebot code (starts with CUEBOT1:), a .cuebot file or a Streamer.bot import code. Nothing is run while importing, and everything that could start by itself comes in switched off." />
+                 Text="Share your actions (with their steps, triggers and queues), commands, timers and global variables with friends, or load theirs. You can import your whole Streamer.bot folder, a Streamer.bot import code, a Cuebot code (starts with CUEBOT1:) or a .cuebot file. Nothing is run while importing, and everything that could start by itself comes in switched off." />
     </StackPanel>
     <TabControl Grid.Row="1" x:Name="Tabs" SelectedIndex="{Binding SelectedTab}">
       <TabItem Header="Import">
-        <Grid ColumnDefinitions="*,16,360" RowDefinitions="Auto,Auto,*" Margin="0,8,0,0">
-          <TextBox x:Name="ImportBox" Text="{Binding ImportText}" AcceptsReturn="True" TextWrapping="Wrap" Height="90"
-                   FontFamily="monospace" PlaceholderText="Paste a Cuebot or Streamer.bot import string here, or open a file"
+        <Panel x:Name="ImportPane" Background="Transparent" DragDrop.AllowDrop="True" Margin="0,8,0,0">
+        <Panel x:Name="WorkPanel" IsVisible="{Binding IsWorking}">
+          <tv:MoveWorkView x:Name="FolderWork" DataContext="{Binding FolderWork}" />
+        </Panel>
+        <Grid ColumnDefinitions="*,16,360" RowDefinitions="Auto,Auto,Auto,*" IsVisible="{Binding !IsWorking}">
+          <!-- Moving from Streamer.bot: the whole folder first, a code second. -->
+          <Border x:Name="FolderCard" Classes="card" IsVisible="{Binding ShowsFolderStart}">
+            <StackPanel Spacing="10" DataContext="{Binding Folder}">
+              <TextBlock Classes="h2" Text="Coming from Streamer.bot? Bring everything" Margin="0" />
+              <TextBlock TextWrapping="Wrap" Text="Close Streamer.bot, then choose its folder (the one with Streamer.bot.exe in it) or drop it here. Cuebot brings your actions, commands and timers, and what else it finds in there, like viewers, counters and settings. You see it all before anything changes. Your sign-ins stay behind." />
+              <WrapPanel ItemSpacing="8" LineSpacing="8">
+                <Button x:Name="ChooseFolder" Content="Choose the Streamer.bot folder…" Classes="accent" Click="OnChooseFolder" ToolTip.Tip="Opens a window to pick the folder that has Streamer.bot.exe in it. Cuebot only reads it." />
+                <Button x:Name="ChooseZip" Content="Choose a zip…" Click="OnChooseZip" ToolTip.Tip="For a backup that Streamer.bot made itself (in its backup folder), or its folder as a zip. It is only read." />
+                <Button x:Name="UseFound" Content="Use the folder it runs from" Command="{Binding UseFoundCommand}" IsVisible="{Binding HasFoundFolder, FallbackValue=False}" ToolTip.Tip="{Binding FoundText}" />
+              </WrapPanel>
+              <TextBlock Classes="hint" Text="{Binding FoundText}" IsVisible="{Binding HasFoundFolder, FallbackValue=False}" />
+              <StackPanel x:Name="CloseFirst" Spacing="8" IsVisible="{Binding AsksToClose, FallbackValue=False}">
+                <TextBlock Classes="warning" AutomationProperties.LiveSetting="Assertive" Text="Close Streamer.bot first. It is running now, and your newest changes may not be in its folder yet." />
+                <WrapPanel ItemSpacing="8" LineSpacing="8">
+                  <Button x:Name="ClosedIt" Content="I closed it, go on" Classes="accent" Command="{Binding ClosedCommand}" ToolTip.Tip="Checks again and reads the folder you chose." />
+                  <Button Content="Read it anyway" Command="{Binding ReadAnywayCommand}" ToolTip.Tip="Reads the folder as it is now. The newest changes may be missing." />
+                  <Button Content="Cancel" Command="{Binding DoNotReadCommand}" ToolTip.Tip="Does not read the folder." />
+                </WrapPanel>
+              </StackPanel>
+            </StackPanel>
+          </Border>
+          <TextBox Grid.Row="1" x:Name="ImportBox" IsVisible="{Binding !IsFolder}" AutomationProperties.Name="Import code" Text="{Binding ImportText}" AcceptsReturn="True" TextWrapping="Wrap" Height="90"
+                   FontFamily="monospace" PlaceholderText="Got a code instead? Paste a Cuebot or Streamer.bot import string here, or open a file"
                    ToolTip.Tip="Paste the long import code you were given here. Then press Preview to see what is inside before anything is added." />
-          <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="8" Margin="0,8">
-            <Button Content="Preview" Classes="accent" Command="{Binding PreviewCommand}" ToolTip.Tip="Shows what is inside the code without changing anything. You can then tick what you want to import." />
-            <Button Content="Paste" Command="{Binding PasteCommand}" ToolTip.Tip="Pastes the text you last copied into the box." />
-            <Button Content="Open file…" Click="OnOpenFile" ToolTip.Tip="Loads an import code from a file on your computer, like a .cuebot file." />
+          <WrapPanel Grid.Row="2" ItemSpacing="8" LineSpacing="8" Margin="0,8">
+            <Button Content="Preview" Classes="accent" Command="{Binding PreviewCommand}" IsVisible="{Binding !IsFolder}" ToolTip.Tip="Shows what is inside the code without changing anything. You can then tick what you want to import." />
+            <Button Content="Paste" Command="{Binding PasteCommand}" IsVisible="{Binding !IsFolder}" ToolTip.Tip="Pastes the text you last copied into the box." />
+            <Button Content="Open file…" Click="OnOpenFile" IsVisible="{Binding !IsFolder}" ToolTip.Tip="Loads an import code from a file on your computer, like a .cuebot file." />
             <Button Content="Clear" Command="{Binding ClearImportCommand}" ToolTip.Tip="Empties the box and the preview." />
-            <Button Content="Import selected" Classes="accent" Command="{Binding ImportCommand}" ToolTip.Tip="Adds everything that is ticked in the preview to Cuebot. Imported items with the same name as yours follow the choice next to them (Add as copy, Overwrite or Skip)." />
-          </StackPanel>
-          <Grid Grid.Row="2" RowDefinitions="Auto,Auto,Auto,*">
-            <TextBlock Text="{Binding ImportStatus}" TextWrapping="Wrap" Margin="0,0,0,4" />
+            <Button x:Name="ImportSelected" Content="Import selected" Classes="accent" Command="{Binding ImportCommand}" ToolTip.Tip="Adds everything that is ticked in the preview to Cuebot. Imported items with the same name as yours follow the choice next to them (Add as copy, Overwrite or Skip)." />
+          </WrapPanel>
+          <Grid Grid.Row="3" RowDefinitions="Auto,Auto,Auto,*">
+            <TextBlock x:Name="ImportStatusText" Text="{Binding ImportStatus}" TextWrapping="Wrap" Margin="0,0,0,4" AutomationProperties.LiveSetting="Polite" />
             <Border Grid.Row="1" x:Name="BackupProblemCard" Classes="card" IsVisible="{Binding HasBackupProblem}">
               <StackPanel Spacing="8">
                 <TextBlock Classes="h2" Text="Import without a backup?" />
@@ -36,7 +61,9 @@
               </StackPanel>
             </Border>
             <TextBlock Grid.Row="2" Classes="h2" Text="{Binding PreviewHeader}" TextWrapping="Wrap" IsVisible="{Binding HasPlan}" />
-            <TreeView Grid.Row="3" x:Name="PreviewTree" ItemsSource="{Binding PreviewGroups}" Margin="0,8,0,0">
+            <ScrollViewer Grid.Row="3" Margin="0,8,0,0">
+            <StackPanel Spacing="12" Margin="0,0,12,0">
+            <TreeView x:Name="PreviewTree" ItemsSource="{Binding PreviewGroups}" IsVisible="{Binding HasItems}">
               <TreeView.DataTemplates>
                 <TreeDataTemplate DataType="vm:ImportGroupViewModel" ItemsSource="{Binding Items}">
                   <CheckBox IsChecked="{Binding IncludeAll}" IsThreeState="False" Content="{Binding Header}" FontWeight="SemiBold"
@@ -68,12 +95,66 @@
                 </DataTemplate>
               </TreeView.DataTemplates>
             </TreeView>
+            <!-- What a Streamer.bot folder has next to its actions, commands and timers. -->
+            <StackPanel x:Name="FolderParts" Spacing="8" DataContext="{Binding Folder}" IsVisible="{Binding HasParts, FallbackValue=False}">
+              <TextBlock Classes="h2" Text="Also in this folder" Margin="0" />
+              <StackPanel x:Name="ClashChoice" Spacing="2" IsVisible="{Binding HasClashes, FallbackValue=False}">
+                <TextBlock Text="{Binding ClashText}" TextWrapping="Wrap" />
+                <RadioButton x:Name="KeepMine" GroupName="StreamerBotClashes" Content="Keep what Cuebot has" IsChecked="{Binding KeepsMine}" ToolTip.Tip="Only what Cuebot does not have yet is added." />
+                <RadioButton x:Name="TakeTheirs" GroupName="StreamerBotClashes" Content="Use Streamer.bot's" IsChecked="{Binding TakesTheirs}" ToolTip.Tip="Replaces what is different in Cuebot. The backup made before the import still has yours." />
+              </StackPanel>
+              <ItemsControl x:Name="PartList" ItemsSource="{Binding Parts}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="vm:StreamerBotPartViewModel">
+                    <StackPanel Margin="0,0,0,10">
+                      <CheckBox IsChecked="{Binding Include}" AutomationProperties.Name="{Binding Title}" AutomationProperties.HelpText="{Binding Text}">
+                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                      </CheckBox>
+                      <StackPanel Margin="28,0,0,0" Spacing="4">
+                        <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
+                        <TextBlock Classes="warning" Text="{Binding ClashText}" FontSize="12" IsVisible="{Binding HasClashes}" />
+                        <Expander Header="{Binding NotesHeader}" IsVisible="{Binding HasNotes}" HorizontalAlignment="Stretch" AutomationProperties.Name="{Binding NotesSpoken}">
+                          <ItemsControl ItemsSource="{Binding Notes}">
+                            <ItemsControl.ItemTemplate>
+                              <DataTemplate x:DataType="x:String">
+                                <TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="0,0,0,4" />
+                              </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                          </ItemsControl>
+                        </Expander>
+                      </StackPanel>
+                    </StackPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+            <Border x:Name="ToDoCard" Classes="card" DataContext="{Binding Folder}" IsVisible="{Binding HasToDo, FallbackValue=False}">
+              <StackPanel Spacing="8">
+                <TextBlock Classes="h2" Text="Still to do" Margin="0" />
+                <ItemsControl ItemsSource="{Binding ToDo}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="x:String">
+                      <Grid ColumnDefinitions="16,*" Margin="0,0,0,4">
+                        <TextBlock Text="•" />
+                        <TextBlock Grid.Column="1" Text="{Binding}" TextWrapping="Wrap" />
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <Button x:Name="CopyToDo" Content="Copy the list" Command="{Binding CopyToDoCommand}" ToolTip.Tip="Copies the list, so you can keep it in a note. It is gone here when you close the review." />
+                  <TextBlock Classes="muted" Text="{Binding CopyStatus}" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+                </StackPanel>
+              </StackPanel>
+            </Border>
+            </StackPanel>
+            </ScrollViewer>
           </Grid>
-          <ScrollViewer Grid.Column="2" Grid.RowSpan="3">
+          <ScrollViewer Grid.Column="2" Grid.RowSpan="4">
             <StackPanel Spacing="8">
               <TextBlock Classes="h2" Text="Import report" />
               <TextBlock Classes="muted" Text="Nothing to report yet." IsVisible="{Binding !HasReport}" />
-              <StackPanel x:Name="NeedsPanel" Spacing="8" IsVisible="{Binding HasPlan}">
+              <StackPanel x:Name="NeedsPanel" Spacing="8" IsVisible="{Binding HasItems}">
                 <TextBlock Text="What it needs" FontWeight="SemiBold" />
                 <TextBlock Classes="muted" Text="{Binding NeedsSummary}" TextWrapping="Wrap" />
                 <TextBlock Classes="muted" TextWrapping="Wrap" IsVisible="{Binding HasNeeds}"
@@ -186,6 +267,7 @@
             </StackPanel>
           </ScrollViewer>
         </Grid>
+        </Panel>
       </TabItem>
       <TabItem Header="Export">
         <Grid ColumnDefinitions="*,16,380" Margin="0,8,0,0">

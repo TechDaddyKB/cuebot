@@ -68,7 +68,7 @@ overlay server is off; its button then says **Start overlay server**. Doing a st
 
 At the bottom of the card:
 
-- **Import your actions** (next to "Coming from Streamer.bot?") opens **Import / Export**. See
+- **Bring your setup** (next to "Coming from Streamer.bot?") opens **Import / Export**. See
   [Moving from Streamer.bot](moving-from-streamer-bot.md).
 - **Hide this checklist** puts the card away. The **Setup checklist** link, at the bottom of the right side, brings it
   back.

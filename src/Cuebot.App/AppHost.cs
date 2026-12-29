@@ -42,8 +42,9 @@ public sealed class AppHost : IAsyncDisposable
 
     private AppHost(ServiceProvider services) => _services = services;
 
-    /// <summary>The tab "Import from another bot".</summary>
+    /// <summary>The tab "Import from another bot", and the Streamer.bot folder on the tab "Import".</summary>
     internal static void AddImportPage(IServiceCollection services) => services
+        .AddSingleton<ViewModels.Transfer.StreamerBotFolderViewModel>()
         .AddSingleton<ViewModels.Transfer.MoveReportViewModel>()
         .AddSingleton<ViewModels.Transfer.MoveImportViewModel>()
         .AddSingleton<ViewModels.Transfer.MoveAfterViewModel>()
