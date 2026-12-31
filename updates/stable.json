@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "serial": 7,
-  "issued": "2026-12-31T23:00:00Z",
+  "serial": 8,
+  "issued": "2026-12-31T23:01:59Z",
   "channel": "stable",
   "latest": {
     "version": "1.2.1",
@@ -12,7 +12,7 @@
   },
   "withdrawn": [],
   "packages": {
-    "flatpak": "1.1.1",
+    "flatpak": "1.2.1",
     "aur": null
   }
 }
